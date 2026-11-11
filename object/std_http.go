@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/contrib/v3/monitor"
@@ -44,8 +45,51 @@ import (
 
 const fiberNetworkStateKey = "blue.network"
 
-// Used to catch interrupt to shutdown server
-var interruptCh = make(chan os.Signal, 1)
+var (
+	interruptOnce sync.Once
+	shutdownMu    sync.Mutex
+	shutdownApps  = map[*fiber.App]struct{}{}
+)
+
+func listenForInterrupts() {
+	interruptOnce.Do(func() {
+		interruptCh := make(chan os.Signal, 1)
+		signal.Notify(interruptCh, os.Interrupt)
+		go func() {
+			for range interruptCh {
+				shutdownServers()
+			}
+		}()
+	})
+}
+
+func registerShutdown(app *fiber.App) {
+	shutdownMu.Lock()
+	shutdownApps[app] = struct{}{}
+	shutdownMu.Unlock()
+}
+
+func unregisterShutdown(app *fiber.App) {
+	shutdownMu.Lock()
+	delete(shutdownApps, app)
+	shutdownMu.Unlock()
+}
+
+func shutdownServers() {
+	shutdownMu.Lock()
+	apps := make([]*fiber.App, 0, len(shutdownApps))
+	for app := range shutdownApps {
+		apps = append(apps, app)
+	}
+	shutdownMu.Unlock()
+	if len(apps) == 0 {
+		return
+	}
+	fmt.Println("Interupt... Shutting down http server")
+	for _, app := range apps {
+		_ = app.Shutdown()
+	}
+}
 
 type sseStream interface {
 	Event(event sse.Event) error
@@ -321,10 +365,10 @@ func sseLastEventID(stream *sse.Stream) *Stringo {
 
 // NewSSEConnection returns the map passed to a server-sent events handler.
 func NewSSEConnection(stream *sse.Stream) *Map {
-	m := NewOrderedMap[string, Object]()
-	m.Set("t", &Stringo{Value: "sse"})
-	m.Set("v", NewGoObj(stream))
-	m.Set("last_event_id", &Builtin{
+	m := NewMapWithSize(3)
+	m.SetStrKey("t", &Stringo{Value: "sse"})
+	m.SetStrKey("v", NewGoObj(stream))
+	m.SetStrKey("last_event_id", &Builtin{
 		Name: "last_event_id",
 		Fun: func(args ...Object) Object {
 			if len(args) != 0 {
@@ -339,7 +383,7 @@ func NewSSEConnection(stream *sse.Stream) *Map {
 			example:     "sse.last_event_id() => '42'",
 		}.String(),
 	})
-	return CreateMapObjectForGoMap(*m)
+	return m
 }
 
 func sendSSE(stream sseStream, funName string, valuePos int, valueArg, eventArg, idArg, retryArg Object) Object {
@@ -610,7 +654,7 @@ var HttpBuiltins = []*Builtin{
 		Name: "_new_server",
 		Fun: func(args ...Object) Object {
 			if len(args) != 5 {
-				return newInvalidArgCountError("new_server", len(args), 4, "")
+				return newInvalidArgCountError("new_server", len(args), 5, "")
 			}
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("new_server", 1, STRING_OBJ, args[0].Type())
@@ -671,12 +715,7 @@ var HttpBuiltins = []*Builtin{
 			}
 			useEmbeddedLibWeb := args[2].(*Boolean).Value
 			addrPort := args[1].(*Stringo).Value
-			signal.Notify(interruptCh, os.Interrupt)
-			go func() {
-				<-interruptCh
-				fmt.Println("Interupt... Shutting down http server")
-				_ = app.Value.Shutdown()
-			}()
+			listenForInterrupts()
 			if useEmbeddedLibWeb {
 				sub, err := fs.Sub(lib.WebEmbedFiles, "web")
 				if err != nil {
@@ -694,6 +733,8 @@ var HttpBuiltins = []*Builtin{
 			if err != nil {
 				disableStartupDebug = false
 			}
+			registerShutdown(app.Value)
+			defer unregisterShutdown(app.Value)
 			err = app.Value.Listen(addrPort, fiber.ListenConfig{
 				DisableStartupMessage: disableStartupDebug,
 				EnablePrintRoutes:     !disableStartupDebug,
@@ -717,11 +758,7 @@ var HttpBuiltins = []*Builtin{
 			if len(args) != 0 {
 				return newInvalidArgCountError("shutdown_server", len(args), 0, "")
 			}
-			// shutdown_server may be called more than once, use select to avoid failure
-			select {
-			case interruptCh <- os.Interrupt:
-			default:
-			}
+			shutdownServers()
 			return NULL
 		},
 		HelpStr: helpStrArgs{
@@ -1294,23 +1331,23 @@ var HttpBuiltins = []*Builtin{
 				if !ok {
 					return newPositionalTypeErrorForGoObj("inspect", 1, "*websocket.Conn", args[0])
 				}
-				mapObj := NewOrderedMap[string, Object]()
-				mapObj.Set("remote_addr", &Stringo{Value: c.Value.RemoteAddr().String()})
-				mapObj.Set("local_addr", &Stringo{Value: c.Value.LocalAddr().String()})
-				mapObj.Set("remote_addr_network", &Stringo{Value: c.Value.RemoteAddr().Network()})
-				mapObj.Set("local_addr_network", &Stringo{Value: c.Value.LocalAddr().Network()})
-				return CreateMapObjectForGoMap(*mapObj)
+				m := NewMapWithSize(4)
+				m.SetStrKey("remote_addr", &Stringo{Value: c.Value.RemoteAddr().String()})
+				m.SetStrKey("local_addr", &Stringo{Value: c.Value.LocalAddr().String()})
+				m.SetStrKey("remote_addr_network", &Stringo{Value: c.Value.RemoteAddr().Network()})
+				m.SetStrKey("local_addr_network", &Stringo{Value: c.Value.LocalAddr().Network()})
+				return m
 			case "ws/client":
 				c, ok := args[0].(*GoObj[*ws.Conn])
 				if !ok {
 					return newPositionalTypeErrorForGoObj("inspect", 1, "*ws.Conn", args[0])
 				}
-				mapObj := NewOrderedMap[string, Object]()
-				mapObj.Set("remote_addr", &Stringo{Value: c.Value.RemoteAddr().String()})
-				mapObj.Set("local_addr", &Stringo{Value: c.Value.LocalAddr().String()})
-				mapObj.Set("remote_addr_network", &Stringo{Value: c.Value.RemoteAddr().Network()})
-				mapObj.Set("local_addr_network", &Stringo{Value: c.Value.LocalAddr().Network()})
-				return CreateMapObjectForGoMap(*mapObj)
+				m := NewMapWithSize(4)
+				m.SetStrKey("remote_addr", &Stringo{Value: c.Value.RemoteAddr().String()})
+				m.SetStrKey("local_addr", &Stringo{Value: c.Value.LocalAddr().String()})
+				m.SetStrKey("remote_addr_network", &Stringo{Value: c.Value.RemoteAddr().Network()})
+				m.SetStrKey("local_addr_network", &Stringo{Value: c.Value.LocalAddr().Network()})
+				return m
 			default:
 				return newError("`inspect` error: expects type of 'ws'|'ws/client'")
 			}

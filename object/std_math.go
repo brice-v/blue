@@ -1,19 +1,6 @@
 package object
 
-import (
-	"math"
-	"math/rand"
-	"sync"
-	"time"
-)
-
-var mathRand = newRandSeeded()
-var mathRandLock sync.Mutex
-
-func newRandSeeded() *rand.Rand {
-	seed := time.Now().UnixNano()
-	return rand.New(rand.NewSource(seed))
-}
+import "math"
 
 // greatest common divisor (GCD) via Euclidean algorithm
 func gcd(a, b int64) int64 {
@@ -37,12 +24,7 @@ func lcm(a, b int64, integers ...int64) int64 {
 var MathBuiltins = []*Builtin{
 	{
 		Name: "_rand",
-		Fun: func(args ...Object) Object {
-			if len(args) != 0 {
-				return newInvalidArgCountError("rand", len(args), 0, "")
-			}
-			return &Float{Value: mathRand.Float64()}
-		},
+		Fun:  nil,
 		HelpStr: helpStrArgs{
 			explanation: "`rand` returns a FLOAT a pseudo-random number in the half-open interval [0.0,1.0)",
 			signature:   "rand() -> float",
@@ -456,10 +438,10 @@ var MathBuiltins = []*Builtin{
 				return newPositionalTypeError("frexp", 1, FLOAT_OBJ, args[0].Type())
 			}
 			frac, exp := math.Frexp(args[0].(*Float).Value)
-			mapObj := NewOrderedMap[string, Object]()
-			mapObj.Set("frac", &Float{Value: frac})
-			mapObj.Set("exp", &Integer{Value: int64(exp)})
-			return CreateMapObjectForGoMap(*mapObj)
+			m := NewMapWithSize(2)
+			m.SetStrKey("frac", &Float{Value: frac})
+			m.SetStrKey("exp", NewInteger(int64(exp)))
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`frexp` breaks f into a normalized fraction and an integral power of two. it returns frac and exp satisfying f == frac x 2**exp, with the absolute value of frac in the interval [1/2, 1)",
@@ -500,7 +482,7 @@ var MathBuiltins = []*Builtin{
 				return newPositionalTypeError("gcd", 2, INTEGER_OBJ, args[1].Type())
 			}
 			a, b := args[0].(*Integer).Value, args[1].(*Integer).Value
-			return &Integer{Value: gcd(a, b)}
+			return NewInteger(gcd(a, b))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`gcd` returns the greatest common divisor (GCD) via Euclidean algorithm",
@@ -542,7 +524,7 @@ var MathBuiltins = []*Builtin{
 				return newPositionalTypeError("ilogb", 1, FLOAT_OBJ, args[0].Type())
 			}
 			x := args[0].(*Float).Value
-			return &Integer{Value: int64(math.Ilogb(x))}
+			return NewInteger(int64(math.Ilogb(x)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`ilogb` returns the binary exponent of x as an INTEGER",
@@ -692,9 +674,9 @@ var MathBuiltins = []*Builtin{
 					ints[i] = e.(*Integer).Value
 				}
 				if len(ints) > 2 {
-					return &Integer{Value: lcm(ints[0], ints[1], ints[2:]...)}
+					return NewInteger(lcm(ints[0], ints[1], ints[2:]...))
 				}
-				return &Integer{Value: lcm(ints[0], ints[1])}
+				return NewInteger(lcm(ints[0], ints[1]))
 			}
 			if len(args) < 2 {
 				return newInvalidArgCountError("lcm", len(args), 2, "or more")
@@ -706,7 +688,7 @@ var MathBuiltins = []*Builtin{
 				if args[1].Type() != INTEGER_OBJ {
 					return newPositionalTypeError("lcm", 2, INTEGER_OBJ, args[1].Type())
 				}
-				return &Integer{Value: lcm(args[0].(*Integer).Value, args[1].(*Integer).Value)}
+				return NewInteger(lcm(args[0].(*Integer).Value, args[1].(*Integer).Value))
 			} else {
 				ints := make([]int64, len(args))
 				for i, e := range args {
@@ -715,7 +697,7 @@ var MathBuiltins = []*Builtin{
 					}
 					ints[i] = e.(*Integer).Value
 				}
-				return &Integer{Value: lcm(ints[0], ints[1], ints[2:]...)}
+				return NewInteger(lcm(ints[0], ints[1], ints[2:]...))
 			}
 		},
 		HelpStr: helpStrArgs{
@@ -758,10 +740,10 @@ var MathBuiltins = []*Builtin{
 				return newPositionalTypeError("lgamma", 1, FLOAT_OBJ, args[0].Type())
 			}
 			lgamma, sign := math.Lgamma(args[0].(*Float).Value)
-			mapObj := NewOrderedMap[string, Object]()
-			mapObj.Set("lgamma", &Float{Value: lgamma})
-			mapObj.Set("sign", &Integer{Value: int64(sign)})
-			return CreateMapObjectForGoMap(*mapObj)
+			m := NewMapWithSize(2)
+			m.SetStrKey("lgamma", &Float{Value: lgamma})
+			m.SetStrKey("sign", NewInteger(int64(sign)))
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`lgamma` returns the natural logarithm and sign (-1 or +1) of gamma(x)",
@@ -875,10 +857,10 @@ var MathBuiltins = []*Builtin{
 				return newPositionalTypeError("modf", 1, FLOAT_OBJ, args[0].Type())
 			}
 			i, frac := math.Modf(args[0].(*Float).Value)
-			mapObj := NewOrderedMap[string, Object]()
-			mapObj.Set("i", &Integer{Value: int64(i)})
-			mapObj.Set("frac", &Float{Value: frac})
-			return CreateMapObjectForGoMap(*mapObj)
+			m := NewMapWithSize(2)
+			m.SetStrKey("i", NewInteger(int64(i)))
+			m.SetStrKey("frac", &Float{Value: frac})
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`modf` returns INTEGER and fractional FLOAT numbers that sum to f. both values have the same sign as f",
@@ -1019,10 +1001,10 @@ var MathBuiltins = []*Builtin{
 				return newPositionalTypeError("sincos", 1, FLOAT_OBJ, args[0].Type())
 			}
 			sin, cos := math.Sincos(args[0].(*Float).Value)
-			mapObj := NewOrderedMap[string, Object]()
-			mapObj.Set("sin", &Float{Value: sin})
-			mapObj.Set("cos", &Float{Value: cos})
-			return CreateMapObjectForGoMap(*mapObj)
+			m := NewMapWithSize(2)
+			m.SetStrKey("sin", &Float{Value: sin})
+			m.SetStrKey("cos", &Float{Value: cos})
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`sincos` returns sin(x), cos(x)",
@@ -1298,19 +1280,7 @@ var MathBuiltins = []*Builtin{
 	},
 	{
 		Name: "_seed",
-		Fun: func(args ...Object) Object {
-			if len(args) != 1 {
-				return newInvalidArgCountError("seed", len(args), 1, "")
-			}
-			if args[0].Type() != INTEGER_OBJ {
-				return newPositionalTypeError("seed", 1, INTEGER_OBJ, args[0].Type())
-			}
-			n := args[0].(*Integer).Value
-			mathRandLock.Lock()
-			mathRand = rand.New(rand.NewSource(n))
-			mathRandLock.Unlock()
-			return TRUE
-		},
+		Fun:  nil,
 		HelpStr: helpStrArgs{
 			explanation: "`seed` sets the seed for the pseudo-random number generator and returns a BOOLEAN",
 			signature:   "seed(n: int) -> bool",
@@ -1320,21 +1290,7 @@ var MathBuiltins = []*Builtin{
 	},
 	{
 		Name: "_gauss",
-		Fun: func(args ...Object) Object {
-			if len(args) != 2 {
-				return newInvalidArgCountError("gauss", len(args), 2, "")
-			}
-			if args[0].Type() != FLOAT_OBJ {
-				return newPositionalTypeError("gauss", 1, FLOAT_OBJ, args[0].Type())
-			}
-			if args[1].Type() != FLOAT_OBJ {
-				return newPositionalTypeError("gauss", 2, FLOAT_OBJ, args[1].Type())
-			}
-			mean := args[0].(*Float).Value
-			stddev := args[1].(*Float).Value
-			v := mathRand.NormFloat64()
-			return &Float{Value: mean + stddev*v}
-		},
+		Fun:  nil,
 		HelpStr: helpStrArgs{
 			explanation: "`gauss` returns a FLOAT from a normal (Gaussian) distribution with given mean and standard deviation",
 			signature:   "gauss(mean: float, stddev: float) -> float",
@@ -1344,43 +1300,7 @@ var MathBuiltins = []*Builtin{
 	},
 	{
 		Name: "_weighted_choice",
-		Fun: func(args ...Object) Object {
-			if len(args) != 2 {
-				return newInvalidArgCountError("weighted_choice", len(args), 2, "")
-			}
-			items := args[0]
-			weights := args[1]
-			if items.Type() != LIST_OBJ {
-				return newPositionalTypeError("weighted_choice", 1, LIST_OBJ, items.Type())
-			}
-			if weights.Type() != LIST_OBJ {
-				return newPositionalTypeError("weighted_choice", 2, LIST_OBJ, weights.Type())
-			}
-			itemList := items.(*List)
-			weightList := weights.(*List)
-			if len(itemList.Elements) != len(weightList.Elements) {
-				return newError("`weighted_choice` error: items and weights must have the same length")
-			}
-			var totalWeight float64
-			for _, w := range weightList.Elements {
-				if w.Type() != FLOAT_OBJ {
-					return newError("`weighted_choice` error: all weights must be FLOAT")
-				}
-				totalWeight += w.(*Float).Value
-			}
-			if totalWeight == 0 {
-				return newError("`weighted_choice` error: weight sum must not be zero")
-			}
-			r := mathRand.Float64() * totalWeight
-			var cumulative float64
-			for i, w := range weightList.Elements {
-				cumulative += w.(*Float).Value
-				if r <= cumulative {
-					return itemList.Elements[i]
-				}
-			}
-			return itemList.Elements[len(itemList.Elements)-1]
-		},
+		Fun:  nil,
 		HelpStr: helpStrArgs{
 			explanation: "`weighted_choice` returns a randomly chosen item from the items list, weighted by the corresponding weights list",
 			signature:   "weighted_choice(items: list, weights: list[float]) -> any",

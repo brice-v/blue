@@ -83,10 +83,10 @@ func (s *Subscriber) PollMessage() Object {
 	}
 	select {
 	case msg := <-s.messages:
-		mapObj := NewOrderedMapWithSize[string, Object](2)
-		mapObj.Set("topic", &Stringo{Value: msg.getTopic()})
-		mapObj.Set("msg", msg.getMessage())
-		return CreateMapObjectForGoMap(*mapObj)
+		m := NewMapWithSize(2)
+		m.SetStrKey("topic", &Stringo{Value: msg.getTopic()})
+		m.SetStrKey("msg", msg.getMessage())
+		return m
 	case <-s.done:
 		return newError("`recv` error: subscriber is closed")
 	}
