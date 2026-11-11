@@ -48,7 +48,7 @@ func (c *Cloner) clone(obj Object) Object {
 			return v
 		}
 		pairs := NewOrderedMapWithSize[HashKey, MapPair](x.Pairs.Len())
-		v := &Map{Pairs: *pairs, IsEnvBuiltin: x.IsEnvBuiltin}
+		v := &Map{Pairs: *pairs, IsEnvBuiltin: x.IsEnvBuiltin, IsHTTPAction: x.IsHTTPAction}
 		c.seen[x] = v
 		for _, k := range x.Pairs.Keys {
 			mp, _ := x.Pairs.Get(k)

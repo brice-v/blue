@@ -430,13 +430,6 @@ func cloneHandlerClosure(fn *object.Closure) *object.Closure {
 	return cloneHandlerClosureWithFree(fn, true)
 }
 
-func cloneHandlerClosureSharedFree(fn *object.Closure) *object.Closure {
-	if fn.Fun == nil || len(fn.Fun.SpecialFunctionParameters) == 0 {
-		return fn
-	}
-	return cloneHandlerClosureWithFree(fn, false)
-}
-
 func cloneHandlerClosureWithFree(fn *object.Closure, cloneFree bool) *object.Closure {
 	var sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object
 	if fn.Fun.SpecialFunctionParameters != nil {

@@ -2,6 +2,7 @@ package object
 
 import (
 	"embed"
+	"sync"
 	"sync/atomic"
 
 	"github.com/puzpuzpuz/xsync/v3"
@@ -32,6 +33,7 @@ var SubscriberCount = atomic.Uint64{}
 var PubSubBroker = NewBroker()
 
 var KVMap = xsync.NewMapOf[string, *Map]()
+var kvMutex sync.RWMutex
 
 var GoObjId = atomic.Uint64{}
 
@@ -49,6 +51,8 @@ func ClearGlobalState() {
 	ProcessMap.Clear()
 	SubscriberCount.Store(0)
 	PubSubBroker.Clear()
+	kvMutex.Lock()
 	KVMap.Clear()
+	kvMutex.Unlock()
 	GoObjId.Store(0)
 }

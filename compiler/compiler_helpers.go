@@ -298,6 +298,13 @@ func (c *Compiler) compileAssignmentWithIndex(index *ast.IndexExpression, operat
 	if c.lastInstructionIs(code.OpIndex) {
 		c.removeLastInstruction()
 	}
+	_, direct := index.Left.(*ast.Identifier)
+	if direct && (sym.Scope == GlobalScope || sym.Scope == LocalScope || sym.Scope == FreeScope) {
+		c.emit(code.OpIndexSetResult)
+		c.emitSetSymbolOpcode(sym, false)
+		c.emit(code.OpNull)
+		return nil
+	}
 	c.emit(code.OpIndexSet)
 	return nil
 }
@@ -1116,6 +1123,8 @@ func (c *Compiler) emitSetSymbolOpcode(symbol Symbol, immutable bool) {
 		} else {
 			opcode = code.OpSetLocal
 		}
+	case FreeScope:
+		opcode = code.OpSetFree
 	}
 	c.emit(opcode, symbol.Index)
 }

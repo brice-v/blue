@@ -247,14 +247,15 @@ func (vm *VM) CloneForConnection(pid uint64) *VM {
 func (vm *VM) CloneForHTTPHandler(pid uint64) *VM {
 	frames := make([]Frame, handlerFramesFloor)
 	frames[0] = *NewFrame(emptyMainClosure, 0)
+	globals := object.CloneGlobals(vm.globals, vm.globalsHighWater)
 	return &VM{
 		constants:        vm.constants,
 		tokens:           vm.tokens,
 		stack:            make([]object.Object, lazyStackFloor),
 		sp:               0,
-		globals:          vm.globals,
-		globalsOwned:     false,
-		globalsHighWater: vm.globalsHighWater,
+		globals:          globals,
+		globalsOwned:     true,
+		globalsHighWater: len(globals),
 		frames:           frames,
 		framesIndex:      1,
 		lastNodePos:      -1,
@@ -729,6 +730,10 @@ func (vm *VM) Run() error {
 			localIndex := code.ReadUint8(ins[ip+1:])
 			ip += 1
 			vm.stack[frame.bp+int(localIndex)] = vm.pop()
+		case code.OpSetFree:
+			freeIndex := code.ReadUint8(ins[ip+1:])
+			ip += 1
+			frame.cl.Free[freeIndex] = vm.pop()
 		case code.OpGetLocal, code.OpGetLocalImm:
 			localIndex := code.ReadUint8(ins[ip+1:])
 			ip += 1
@@ -858,7 +863,7 @@ func (vm *VM) Run() error {
 			index := vm.pop()
 			left := vm.pop()
 			right := vm.pop()
-			err := vm.executeIndexSetOperator(left, index, right)
+			_, err := vm.executeIndexSetOperator(left, index, right, false)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
 				if err != nil {
@@ -866,6 +871,25 @@ func (vm *VM) Run() error {
 				}
 			} else {
 				err := vm.push(object.NULL)
+				if err != nil {
+					err = vm.PushAndReturnError(err)
+					if err != nil {
+						return err
+					}
+				}
+			}
+		case code.OpIndexSetResult:
+			index := vm.pop()
+			left := vm.pop()
+			right := vm.pop()
+			updated, err := vm.executeIndexSetOperator(left, index, right, true)
+			if err != nil {
+				err = vm.PushAndReturnError(err)
+				if err != nil {
+					return err
+				}
+			} else {
+				err := vm.push(updated)
 				if err != nil {
 					err = vm.PushAndReturnError(err)
 					if err != nil {
@@ -1090,7 +1114,7 @@ func (vm *VM) Run() error {
 			}
 		case code.OpSpecialIndexHelper:
 			maybeJumpPos := int(code.ReadUint16(ins[ip+1:]))
-			isSet := code.Opcode(ins[maybeJumpPos]) == code.OpIndexSet
+			isSet := code.Opcode(ins[maybeJumpPos]) == code.OpIndexSet || code.Opcode(ins[maybeJumpPos]) == code.OpIndexSetResult
 			ip += 2
 			// Should be the string constant of the 'indx'
 			indxStr := vm.peek().(*object.Stringo)
@@ -1793,21 +1817,17 @@ func (vm *VM) executeSpawn(args []object.Object, funArgIndex, listArgIndex int) 
 }
 
 func spawnFunction(vm *VM, nodeName string, fun *object.Closure, arg1 object.Object) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Printf("%spanic: %v\n", consts.PROCESS_ERROR_PREFIX, r)
+		}
+		if process, ok := object.ProcessMap.LoadAndDelete(object.Pk(nodeName, vm.PID)); ok {
+			close(process.Ch)
+		}
+	}()
 	elems := arg1.(*object.List).Elements
 	newObj := vm.applyFunctionFastWithMultipleArgs(fun, elems)
 	if isError(newObj) {
-		// err := newObj.(*object.Error)
-		// var buf bytes.Buffer
-		// buf.WriteString(err.Message)
-		// buf.WriteByte('\n')
-		// for newE.ErrorTokens.Len() > 0 {
-		// 	tok := newE.ErrorTokens.PopBack()
-		// 	fmt.Fprintf(&buf, "%s\n", lexer.GetErrorLineMessage(tok))
-		// }
 		fmt.Printf("%s%s\n", consts.PROCESS_ERROR_PREFIX, newObj.(*object.Error).Message)
-	}
-	// Delete from concurrent map and close channel (not 100% sure its necessary)
-	if process, ok := object.ProcessMap.LoadAndDelete(object.Pk(nodeName, vm.PID)); ok {
-		close(process.Ch)
 	}
 }

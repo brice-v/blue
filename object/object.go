@@ -662,6 +662,7 @@ type MapPair struct {
 type Map struct {
 	Pairs        OrderedMap2[HashKey, MapPair] // Pairs is the map of HashKey to other MapPair objects
 	IsEnvBuiltin bool
+	IsHTTPAction bool
 }
 
 // Type returns the map object type

@@ -2626,6 +2626,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_put", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
+			kvMutex.Lock()
+			defer kvMutex.Unlock()
 			var m *Map
 			m, ok := KVMap.Load(topic)
 			if !ok {
@@ -2659,6 +2661,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_get", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
+			kvMutex.RLock()
+			defer kvMutex.RUnlock()
 			var m *Map
 			m, ok := KVMap.Load(topic)
 			if !ok {
@@ -2690,6 +2694,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_delete", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
+			kvMutex.Lock()
+			defer kvMutex.Unlock()
 			if len(args) == 1 {
 				// If its 1 we want to delete a topic, and the associated map
 				KVMap.Delete(topic)

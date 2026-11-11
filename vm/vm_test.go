@@ -6,6 +6,7 @@ import (
 	"blue/object"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"blue/ast"
@@ -1100,6 +1101,22 @@ recv(p)
 	}
 }
 
+func TestSpawnPanicDoesNotTerminateVM(t *testing.T) {
+	got := runInspect(t, `
+fun child() {
+    self().send("before")
+    1 << -1
+}
+val p = spawn(child, [])
+val msg = recv(p)
+wait(p)
+msg
+`)
+	if got != "before" {
+		t.Fatalf("spawn panic result = %q, want %q", got, "before")
+	}
+}
+
 func TestProcessSendUsesSharedHelp(t *testing.T) {
 	v := New(&bluec.Bytecode{})
 	process := &object.Process{Ch: make(chan object.Object, 1)}
@@ -1330,7 +1347,7 @@ func TestHTTPHandlerStackGrowsLazily(t *testing.T) {
 	}
 }
 
-func TestCloneForHTTPHandlerSharesGlobalsUntilWrite(t *testing.T) {
+func TestCloneForHTTPHandlerIsolatesGlobals(t *testing.T) {
 	parent := New(&bluec.Bytecode{})
 	parent.globals = []object.Object{
 		object.NewInteger(1),
@@ -1340,38 +1357,60 @@ func TestCloneForHTTPHandlerSharesGlobalsUntilWrite(t *testing.T) {
 	parent.globalsHighWater = len(parent.globals)
 
 	child := parent.CloneForHTTPHandler(parent.PID)
-	if child.globalsOwned {
-		t.Fatal("handler clone should start with copy-on-write globals")
+	if !child.globalsOwned {
+		t.Fatal("handler clone should own its globals")
 	}
 	if len(child.globals) != len(parent.globals) {
 		t.Fatalf("handler globals length = %d, want %d", len(child.globals), len(parent.globals))
 	}
-	if &child.globals[0] != &parent.globals[0] {
-		t.Fatal("handler clone should share the parent globals slice before a write")
+	if &child.globals[0] == &parent.globals[0] {
+		t.Fatal("handler clone should not share the parent globals slice")
 	}
-	if child.globals[1] != parent.globals[1] {
-		t.Fatal("handler clone should share the global container before a write")
+	if child.globals[1] == parent.globals[1] {
+		t.Fatal("handler clone should not share mutable global containers")
 	}
 	if &child.stack[0] == &parent.stack[0] {
 		t.Fatal("handler clone should not share the value stack")
 	}
 
-	child.ensureGlobalWritable(0)
 	child.globals[0] = object.NewInteger(99)
+	child.globals[1].(*object.List).Elements[0] = object.NewInteger(3)
 
-	if !child.globalsOwned {
-		t.Fatal("handler globals should be owned after the first write")
-	}
-	if &child.globals[0] == &parent.globals[0] {
-		t.Fatal("handler write should clone the globals slice")
-	}
 	if got := parent.globals[0].(*object.Integer).Value; got != 1 {
 		t.Fatalf("parent global was mutated: got %d, want 1", got)
 	}
 	if got := child.globals[0].(*object.Integer).Value; got != 99 {
 		t.Fatalf("handler global = %d, want 99", got)
 	}
-	if child.globals[1] != parent.globals[1] {
-		t.Fatal("globals container should remain shared until it is mutated in place")
+	if got := parent.globals[1].(*object.List).Elements[0].(*object.Integer).Value; got != 2 {
+		t.Fatalf("parent list was mutated: got %d, want 2", got)
+	}
+	if got := child.globals[1].(*object.List).Elements[0].(*object.Integer).Value; got != 3 {
+		t.Fatalf("handler list = %d, want 3", got)
+	}
+}
+
+func TestConcurrentHTTPHandlerClonesHaveIndependentGlobals(t *testing.T) {
+	parent := New(&bluec.Bytecode{})
+	parent.globals = []object.Object{&object.Map{Pairs: object.NewPairsMap()}}
+	parent.globalsOwned = true
+	parent.globalsHighWater = 1
+
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			child := parent.CloneForHTTPHandler(parent.PID)
+			child.globals[0].(*object.Map).Set(
+				&object.Stringo{Value: fmt.Sprintf("key-%d", i)},
+				object.NewInteger(int64(i)),
+			)
+		}(i)
+	}
+	wg.Wait()
+
+	if got := parent.globals[0].(*object.Map).Pairs.Len(); got != 0 {
+		t.Fatalf("parent map has %d entries after handler clones mutated their own globals", got)
 	}
 }

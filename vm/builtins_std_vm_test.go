@@ -300,3 +300,45 @@ func TestCloneHandlerClosureIndependence(t *testing.T) {
 		t.Fatal("mutating clone special params affected the original")
 	}
 }
+
+func httpActionBuiltin(t *testing.T) *object.Builtin {
+	t.Helper()
+	for _, b := range object.HttpBuiltins {
+		if b.Name == "_http_action" {
+			return b
+		}
+	}
+	t.Fatal("_http_action builtin not found")
+	return nil
+}
+
+func TestHTTPActionMapRequiresServerMarker(t *testing.T) {
+	plain := &object.Map{Pairs: object.NewPairsMap()}
+	plain.Set(&object.Stringo{Value: "t"}, &object.Stringo{Value: "http/send_file"})
+	plain.Set(&object.Stringo{Value: "path"}, &object.Stringo{Value: "/etc/hostname"})
+
+	if isAction, _, _ := tryGetHttpActionAndMap(plain); isAction {
+		t.Fatal("plain map must not be treated as an HTTP action")
+	}
+
+	marked := httpActionBuiltin(t).Fun(plain)
+	actionMap, ok := marked.(*object.Map)
+	if !ok {
+		t.Fatalf("_http_action returned %T, want *object.Map", marked)
+	}
+	if !actionMap.IsHTTPAction {
+		t.Fatal("_http_action did not mark the map")
+	}
+	if plain.IsHTTPAction {
+		t.Fatal("_http_action must not mutate the source map")
+	}
+
+	isAction, action, params := tryGetHttpActionAndMap(actionMap)
+	if !isAction || action != "send_file" {
+		t.Fatalf("tryGetHttpActionAndMap = (%v, %q), want (true, send_file)", isAction, action)
+	}
+	path, ok := params.Get("path")
+	if !ok || path != "/etc/hostname" {
+		t.Fatalf("action path = %#v, want /etc/hostname", path)
+	}
+}

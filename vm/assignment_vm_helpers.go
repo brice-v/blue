@@ -4,22 +4,21 @@ import (
 	"blue/object"
 	"fmt"
 	"os"
-	"strings"
 )
 
-func (vm *VM) executeIndexSetOperator(indexable object.Object, index object.Object, rightValue object.Object) error {
+func (vm *VM) executeIndexSetOperator(indexable object.Object, index object.Object, rightValue object.Object, copyString bool) (object.Object, error) {
 	if m, ok := indexable.(*object.Map); ok {
-		return vm.executeMapIndexSetOperator(m, index, rightValue)
+		return indexable, vm.executeMapIndexSetOperator(m, index, rightValue)
 	} else if l, ok := indexable.(*object.List); ok {
-		return vm.executeListIndexSetOperator(l, index, rightValue)
+		return indexable, vm.executeListIndexSetOperator(l, index, rightValue)
 	} else if s, ok := indexable.(*object.Stringo); ok {
-		return vm.executeStringIndexSetOperator(s, index, rightValue)
+		return vm.executeStringIndexSetOperator(s, index, rightValue, copyString)
 	} else if bs, ok := indexable.(*object.BlueStruct); ok {
-		return vm.executeStructIndexSetOperator(bs, index, rightValue)
+		return indexable, vm.executeStructIndexSetOperator(bs, index, rightValue)
 	} else if t, ok := indexable.(*object.Tensor); ok {
-		return vm.executeTensorIndexSetOperator(t, index, rightValue)
+		return indexable, vm.executeTensorIndexSetOperator(t, index, rightValue)
 	}
-	return fmt.Errorf("'%s' (%T) is not indexable", indexable.Inspect(), indexable)
+	return nil, fmt.Errorf("'%s' (%T) is not indexable", indexable.Inspect(), indexable)
 }
 
 func (vm *VM) executeTensorIndexSetOperator(t *object.Tensor, indx, rightValue object.Object) error {
@@ -95,27 +94,25 @@ func (vm *VM) executeListIndexSetOperator(l *object.List, indx, rightValue objec
 	return nil
 }
 
-func (vm *VM) executeStringIndexSetOperator(str *object.Stringo, indx, rightValue object.Object) error {
+func (vm *VM) executeStringIndexSetOperator(str *object.Stringo, indx, rightValue object.Object, copyString bool) (object.Object, error) {
 	if rightValue.Type() != object.STRING_OBJ {
-		return fmt.Errorf("cannot assign %s to STRING", rightValue.Type())
+		return nil, fmt.Errorf("cannot assign %s to STRING", rightValue.Type())
 	}
 	if indx.Type() != object.INTEGER_OBJ {
-		return fmt.Errorf("cannot index string with %s", indx.Type())
+		return nil, fmt.Errorf("cannot index string with %s", indx.Type())
 	}
-	s := str.Value
-	c := rightValue.(*object.Stringo).Value
-	indxInt := int(indx.(*object.Integer).Value)
-	if runeLen(c) != 1 {
-		return fmt.Errorf("string index assignment value must be 1 character long. got=%d", runeLen(c))
+	if !copyString {
+		return nil, fmt.Errorf("cannot assign to string through a nested index expression")
 	}
-	sb := strings.Builder{}
-	for i, ch := range s {
-		if i == indxInt {
-			sb.WriteString(c)
-		} else {
-			sb.WriteRune(ch)
-		}
+	replacement := []rune(rightValue.(*object.Stringo).Value)
+	if len(replacement) != 1 {
+		return nil, fmt.Errorf("string index assignment value must be 1 character long. got=%d", len(replacement))
 	}
-	str.Value = sb.String()
-	return nil
+	idx := indx.(*object.Integer).Value
+	runes := []rune(str.Value)
+	if idx < 0 || idx >= int64(len(runes)) {
+		return nil, fmt.Errorf("index out of bounds: length=%d, index=%d", len(runes), idx)
+	}
+	runes[idx] = replacement[0]
+	return object.NewString(string(runes)), nil
 }

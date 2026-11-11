@@ -644,7 +644,7 @@ func prepareAndApplyHttpHandleFn(vm *VM, fn *object.Closure, c fiber.Ctx, method
 	isGet := method == "GET"
 	isDelete := method == "DELETE"
 	methodLower := strings.ToLower(method)
-	handlerFn := cloneHandlerClosureSharedFree(fn)
+	handlerFn := cloneHandlerClosure(fn)
 	if !isGet && !isDelete {
 		handleSpecialFunctionArgs2(handlerFn, methodLower+"_values", c)
 	}
@@ -931,6 +931,10 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 
 func tryGetHttpActionAndMap(respObj object.Object) (isAction bool, action string, m *object.OrderedMap2[string, any]) {
 	isAction, action, m = false, "", nil
+	mapObj, ok := respObj.(*object.Map)
+	if !ok || !mapObj.IsHTTPAction {
+		return
+	}
 	mObj, err := blueObjectToGoObject(respObj)
 	if err == nil {
 		if mm, ok := mObj.(*object.OrderedMap2[string, any]); ok {

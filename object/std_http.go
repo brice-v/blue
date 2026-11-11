@@ -577,6 +577,36 @@ var HttpBuiltins = []*Builtin{
 		}.String(),
 	},
 	{
+		Name: "_http_action",
+		Fun: func(args ...Object) Object {
+			if len(args) != 1 {
+				return newInvalidArgCountError("http_action", len(args), 1, "")
+			}
+			m, ok := args[0].(*Map)
+			if !ok {
+				return newPositionalTypeError("http_action", 1, MAP_OBJ, args[0].Type())
+			}
+			pairs := NewPairsMapWithSize(m.Pairs.Len())
+			action := &Map{
+				Pairs:        pairs,
+				IsHTTPAction: true,
+			}
+			for _, k := range m.Pairs.Keys {
+				pair, found := m.Pairs.Get(k)
+				if found {
+					action.Pairs.Set(k, pair)
+				}
+			}
+			return action
+		},
+		HelpStr: helpStrArgs{
+			explanation: "`http_action` marks a map as an HTTP response action",
+			signature:   "http_action(action: map) -> map",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "http_action({'t': 'http/next'}) => {'t': 'http/next'}",
+		}.String(),
+	},
+	{
 		Name: "_new_server",
 		Fun: func(args ...Object) Object {
 			if len(args) != 5 {

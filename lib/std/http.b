@@ -19,6 +19,7 @@ val __sse_send = _sse_send;
 val __sse_last_event_id = _sse_last_event_id;
 val __ws_send = _ws_send;
 val __ws_recv = _ws_recv;
+val __http_action = _http_action;
 # used as a websocket client
 val __new_ws = _new_ws;
 val __ws_client_send = _ws_client_send;
@@ -482,7 +483,7 @@ fun status(code) {
     if (type(code) != Type.INT) {
         return error("http status code must be #{Type.INT}, got=#{type(code)}");
     }
-    {'t':'http/status', 'code':code}
+    __http_action({'t':'http/status', 'code':code})
 }
 
 fun redirect(location, code=302) {
@@ -495,14 +496,14 @@ fun redirect(location, code=302) {
     if (type(location) != Type.STRING) {
         return error("http redirect location must be #{Type.STRING}, got=#{type(location)}");
     }
-    {'t':'http/redirect', 'location':location, 'code':code}
+    __http_action({'t':'http/redirect', 'location':location, 'code':code})
 }
 
 fun next() {
     ## `next` will send the http handler to the next handler available
     ##
     ## next() -> {'t':'http/next'}
-    {'t': 'http/next'}
+    __http_action({'t': 'http/next'})
 }
 
 fun send_file(path) {
@@ -511,7 +512,7 @@ fun send_file(path) {
     ##
     ## send_file(path: str) -> {'t':'http/send_file','path': str}
     assert(type(path) == Type.STRING);
-    {'t': 'http/send_file','path':path}
+    __http_action({'t': 'http/send_file','path':path})
 }
 
 

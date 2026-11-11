@@ -3,6 +3,7 @@ package object
 import (
 	"math/big"
 	"regexp"
+	"sync"
 	"testing"
 	"time"
 
@@ -406,11 +407,7 @@ func TestSubscriberRemoveNonExistentTopic(t *testing.T) {
 func TestSubscriberSignal(t *testing.T) {
 	_, sub := createNewSubscriber(1)
 	msg := NewMessage("sig-topic", &Integer{Value: 7})
-	done := make(chan struct{})
-	go func() {
-		sub.Signal(msg)
-		close(done)
-	}()
+	sub.Signal(msg)
 
 	select {
 	case received := <-sub.messages:
@@ -421,8 +418,8 @@ func TestSubscriberSignal(t *testing.T) {
 		if body.Value != 7 {
 			t.Errorf("expected body value 7, got %d", body.Value)
 		}
-	case <-done:
-		t.Fatal("Signal completed before message was received")
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("message was not delivered")
 	}
 }
 
@@ -437,16 +434,14 @@ func TestSubscriberSignalInactive(t *testing.T) {
 	}()
 	<-done
 
-	// After destruct, channel is closed and active is false.
-	// Signal should not send (though there's a known RLock race in production code).
-	// We just verify destruct completed and channel is closed.
 	select {
-	case _, ok := <-sub.messages:
-		if ok {
-			t.Error("expected channel to be closed after destruct")
-		}
+	case <-sub.done:
 	default:
-		t.Error("channel should be closed after destruct")
+		t.Fatal("subscriber done channel should be closed after destruct")
+	}
+	sub.Signal(NewMessage("sig-topic", &Integer{Value: 7}))
+	if _, ok := sub.PollMessage().(*Error); !ok {
+		t.Fatal("PollMessage on a closed subscriber should return an error")
 	}
 }
 
@@ -578,14 +573,13 @@ func TestBrokerPublishInactiveSubscriber(t *testing.T) {
 
 	b.Publish("test", &Integer{Value: 1})
 
-	// After destruct, channel is closed. Verify that.
 	select {
-	case _, ok := <-s.messages:
-		if ok {
-			t.Error("expected channel to be closed after destruct")
-		}
-	case <-time.After(100 * time.Millisecond):
-		// expected: channel is closed, non-blocking read returns immediately
+	case <-s.done:
+	default:
+		t.Fatal("subscriber done channel should be closed after destruct")
+	}
+	if _, ok := s.PollMessage().(*Error); !ok {
+		t.Fatal("PollMessage on a closed subscriber should return an error")
 	}
 }
 
@@ -654,6 +648,30 @@ func TestBrokerClear(t *testing.T) {
 	}
 	if b.GetNumSubscribersForTopic("news") != 0 {
 		t.Errorf("expected 0 subscribers for 'news' after clear")
+	}
+}
+
+func TestBrokerPublishUnsubscribeConcurrent(t *testing.T) {
+	b := NewBroker()
+	s := b.AddSubscriber(1)
+	b.Subscribe(s, "topic")
+
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			b.Publish("topic", &Integer{Value: 1})
+		}()
+		go func() {
+			defer wg.Done()
+			b.Unsubscribe(s, "topic")
+		}()
+	}
+	wg.Wait()
+
+	if got := b.GetNumSubscribersForTopic("topic"); got != 0 {
+		t.Fatalf("topic subscribers = %d, want 0", got)
 	}
 }
 
