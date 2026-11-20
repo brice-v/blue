@@ -3,6 +3,11 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+# Cancel superseded runs: push + pull_request would otherwise double every PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   platform_tests:
     runs-on: ${{ matrix.os }}
@@ -28,7 +33,7 @@ jobs:
         run: bash scripts/fetch-wgpu-libs.sh
 
       - name: Get dependencies Linux
-        run: sudo apt-get update && sudo apt-get install gcc libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev xorg-dev libwayland-dev libxkbcommon-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev bc
+        run: sudo apt-get update && sudo apt-get install gcc libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev xorg-dev libwayland-dev libxkbcommon-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
         if: ${{ runner.os == 'Linux' }}
 
       - name: Tests Static

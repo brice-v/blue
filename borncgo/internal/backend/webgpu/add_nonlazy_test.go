@@ -12,11 +12,7 @@ func TestAddNonLazy(t *testing.T) {
 		t.Skip("WebGPU compute not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Explicitly disable lazy mode to test non-lazy path
 	backend.SetLazyMode(false)

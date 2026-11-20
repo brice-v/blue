@@ -2,6 +2,7 @@ package object
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,7 +48,7 @@ func TestSleepBuiltin(t *testing.T) {
 		t.Errorf("sleep(1) took %v, should be ~1ms", elapsed)
 	}
 	runBuiltinTestsFor(t, TimeBuiltins, "_sleep", []builtinTestCase{
-		{name: "negative", args: []Object{in(-1)}, err: "must be > 0"},
+		{name: "negative", args: []Object{in(-1)}, err: "must be >= 0"},
 		{name: "not an int", args: []Object{fl(1)}, err: "PositionalTypeError"},
 		{name: "no args", args: []Object{}, err: "InvalidArgCountError"},
 		{name: "too many args", args: []Object{in(1), in(2)}, err: "InvalidArgCountError"},
@@ -94,8 +95,11 @@ func TestParseBuiltin(t *testing.T) {
 		}
 	}
 	badRes := parseFn(&Stringo{Value: "this is not a date"})
-	if _, ok := badRes.(*Integer); !ok {
-		t.Errorf("parse(garbage) returned %T, want *Integer (no panic)", badRes)
+	badErr, ok := badRes.(*Error)
+	if !ok {
+		t.Errorf("parse(garbage) returned %T, want *Error", badRes)
+	} else if !strings.Contains(badErr.Message, "invalid time string") {
+		t.Errorf("parse(garbage) error = %q, want it to mention invalid time string", badErr.Message)
 	}
 	runBuiltinTestsFor(t, TimeBuiltins, "_parse", []builtinTestCase{
 		{name: "wrong type", args: []Object{in(123)}, err: "PositionalTypeError"},

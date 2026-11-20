@@ -18,13 +18,17 @@ val me = 'me';
 val pid1 = spawn(do_something, [me]);
 val pid2 = spawn(do_something, [me])
 
-for (true) {
+# fail quickly if pubsub never delivers both subscriptions.
+var subscribers_ready = false;
+for (var i = 0; i < 100; i += 1) {
     if (pubsub.get_subscriber_count() != 2 ) {
         time.sleep(100);
         continue;
     }
+    subscribers_ready = true;
     break;
 }
+assert(subscribers_ready, "pubsub subscriber count never reached 2 within 100 attempts");
 println("GOT HERE")
 # Support recv from multiple processes
 pubsub.publish(me, "Hello");

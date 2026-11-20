@@ -16,8 +16,8 @@ import (
 // TestGPUTraining_MLP_OOM runs a multi-step MLP training loop on GPU to verify
 // no OOM crash occurs. Primary regression test for ADR-016/017.
 func TestGPUTraining_MLP_OOM(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	gpu, err := New()
@@ -114,8 +114,8 @@ func TestGPUTraining_MLP_OOM(t *testing.T) {
 
 // TestGPUTraining_PoolReuse verifies that after warmup the pool stabilizes.
 func TestGPUTraining_PoolReuse(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	gpu, err := New()

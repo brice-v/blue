@@ -2,6 +2,7 @@ package object
 
 import (
 	"embed"
+	"sync"
 	"sync/atomic"
 
 	"github.com/puzpuzpuz/xsync/v3"
@@ -32,6 +33,11 @@ var SubscriberCount = atomic.Uint64{}
 var PubSubBroker = NewBroker()
 
 var KVMap = xsync.NewMapOf[string, *Map]()
+
+// kvMu serializes the kv_* builtins' read-modify-write cycles on the per
+// topic *Map values: the xsync map is safe, the blue Maps stored in it
+// are not.
+var kvMu sync.Mutex
 
 var GoObjId = atomic.Uint64{}
 

@@ -14,15 +14,11 @@ import (
 // Before the auto-flush fix (maxPendingBeforeFlush), accumulating 500+
 // dispatches triggered Windows TDR timeout (VK_ERROR_DEVICE_LOST) on iGPUs.
 func TestAutoFlush_ManyOpsWithoutReadback(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create initial tensor.
 	data := make([]float32, 256)
@@ -62,15 +58,11 @@ func TestAutoFlush_ManyOpsWithoutReadback(t *testing.T) {
 // TestAutoFlush_PendingCountResets verifies that the pending queue
 // is drained by auto-flush and subsequent ops work correctly.
 func TestAutoFlush_PendingCountResets(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	raw, err := tensor.NewRaw(tensor.Shape{4}, tensor.Float32, tensor.CPU)
 	if err != nil {

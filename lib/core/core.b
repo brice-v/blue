@@ -106,6 +106,8 @@ fun read(obj, as_bytes=false) {
             if ("net" in obj.t) {
                 from net import {net_read}
                 net_read(obj.v, obj.t)
+            } else {
+                return error("`read` error: unsupported tagged object type. got=#{obj.t}")
             }
         },
         _ => {
@@ -121,6 +123,8 @@ fun write(obj, value) {
             if ("net" in obj.t) {
                 from net import {net_write}
                 net_write(obj.v, obj.t, value)
+            } else {
+                return error("`write` error: unsupported tagged object type. got=#{obj.t}")
             }
         },
         _ => {

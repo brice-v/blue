@@ -61,11 +61,7 @@ func TestClamp_Float32(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tests := []struct {
 		name     string
@@ -135,11 +131,7 @@ func TestClamp_Int32(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tests := []struct {
 		name     string
@@ -193,11 +185,7 @@ func TestClamp_LargeTensor(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	size := 1024
 	inputData := make([]float32, size)

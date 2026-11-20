@@ -634,7 +634,7 @@ var GgBuiltins = []*Builtin{
 		Name: "_set_clipboard_text",
 		Fun: func(args ...Object) Object {
 			if len(args) != 1 {
-				return newInvalidArgCountError("set_clipboard_text", len(args), 0, "")
+				return newInvalidArgCountError("set_clipboard_text", len(args), 1, "")
 			}
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("set_clipboard_text", 1, STRING_OBJ, args[0].Type())
@@ -4656,7 +4656,7 @@ var GgBuiltins = []*Builtin{
 		Name: "_rectangle_check_collision",
 		Fun: func(args ...Object) Object {
 			if len(args) != 2 {
-				return newInvalidArgCountError("rectangle_check_collision", len(args), 4, "")
+				return newInvalidArgCountError("rectangle_check_collision", len(args), 2, "")
 			}
 			if args[0].Type() != GO_OBJ {
 				return newPositionalTypeError("rectangle_check_collision", 1, GO_OBJ, args[0].Type())

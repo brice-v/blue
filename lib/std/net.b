@@ -98,6 +98,6 @@ fun net_write(net_id, net_str, value, end_byte='\n') {
     ##    NOTE: In this case it should not be inisde or appended to the end of value as that
     ##          will be done automatically
     ##
-    ## net_write(net_id: uint, net_str: 'net/tcp'|'net/udp'|'net', value: str|bytes, end_byte: str|null=null) -> null
+    ## net_write(net_id: uint, net_str: 'net/tcp'|'net/udp'|'net', value: str|bytes, end_byte: str|null='\n') -> null
     __net_write(net_id, net_str, value, end_byte)
 }

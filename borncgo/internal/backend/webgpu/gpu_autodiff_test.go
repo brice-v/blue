@@ -14,11 +14,7 @@ func TestGPUTapeRecord(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 
@@ -56,11 +52,7 @@ func TestGPUBackwardAdd(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 
@@ -136,11 +128,7 @@ func TestGPUBackwardMul(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 
@@ -216,11 +204,7 @@ func TestGPUBackwardMatMul(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 
@@ -292,11 +276,7 @@ func TestGPUBackwardChain(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 
@@ -402,11 +382,7 @@ func TestGPUGradAccumulation(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 
@@ -457,11 +433,7 @@ func TestGPUTapeEnable(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	tape := NewGPUTape(backend)
 

@@ -16,8 +16,8 @@ import (
 // returns the same GPU buffer on subsequent ops, i.e. the cache is populated on
 // first use and reused on second use.
 func TestInputBufferCache_HitOnRepeatUse(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -57,8 +57,8 @@ func TestInputBufferCache_HitOnRepeatUse(t *testing.T) {
 // TestInputBufferCache_NewTensorNewEntry verifies that two different *RawTensor
 // objects (even with identical data) each get their own cache entry.
 func TestInputBufferCache_NewTensorNewEntry(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -99,8 +99,8 @@ func TestInputBufferCache_NewTensorNewEntry(t *testing.T) {
 // transient intermediates would cause use-after-free when their staging buffers
 // are released after readback.
 func TestInputBufferCache_LazyTensorNotCached(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -135,8 +135,8 @@ func TestInputBufferCache_LazyTensorNotCached(t *testing.T) {
 // TestInputBufferCache_ClearResets verifies that ClearInputBufferCache empties
 // the cache and that subsequent ops re-populate it correctly.
 func TestInputBufferCache_ClearResets(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -178,8 +178,8 @@ func TestInputBufferCache_ClearResets(t *testing.T) {
 // TestInputBufferCache_CorrectResults verifies that cached buffer reuse produces
 // numerically correct results across multiple ops with the same tensor.
 func TestInputBufferCache_CorrectResults(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -217,8 +217,8 @@ func TestInputBufferCache_CorrectResults(t *testing.T) {
 // final readback is the observable contract. We do not assert the intermediate
 // batch count because the GPU driver may auto-flush at any point.
 func TestEncoderBatch_AccumulatesMultiplePasses(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -265,8 +265,8 @@ func TestEncoderBatch_AccumulatesMultiplePasses(t *testing.T) {
 // the active batch count resets to 0 (encoder was submitted) and the result
 // is numerically correct.
 func TestEncoderBatch_FlushClearsActiveBatch(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -307,8 +307,8 @@ func TestEncoderBatch_FlushClearsActiveBatch(t *testing.T) {
 // maxPendingBeforeFlush, the encoder is sealed and a new one started.
 // This is a stress variant of TestAutoFlush_ManyOpsWithoutReadback.
 func TestEncoderBatch_AutoFlushAtThreshold(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -349,8 +349,8 @@ func TestEncoderBatch_AutoFlushAtThreshold(t *testing.T) {
 // (same tensor reused for matmul) produce correct results across iterations.
 // This is the primary use-case: transformer layer forward pass with fixed weights.
 func TestEncoderBatch_MatMulWithCachedWeights(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()

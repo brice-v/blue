@@ -22,6 +22,7 @@ import (
 	"runtime/pprof"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -35,13 +36,16 @@ import (
 type BuiltinType string
 
 // stdinScanner is a shared scanner over os.Stdin so that consecutive `input`
-// calls do not lose data that was buffered ahead by a previous call
-var stdinScanner *bufio.Scanner
+// calls do not lose data that was buffered ahead by a previous call.
+var (
+	stdinScanner *bufio.Scanner
+	stdinOnce    sync.Once
+)
 
 func getStdinScanner() *bufio.Scanner {
-	if stdinScanner == nil {
+	stdinOnce.Do(func() {
 		stdinScanner = bufio.NewScanner(os.Stdin)
-	}
+	})
 	return stdinScanner
 }
 
@@ -116,8 +120,8 @@ var Builtins = []*Builtin{
 				}
 			case LIST_OBJ:
 				l := args[0].(*List).Elements
-				if iterableIndex > int64(len(l)) || iterableIndex < 0 {
-					return newError("`_get_` index %d out of bounds", iterableIndex)
+				if iterableIndex >= int64(len(l)) || iterableIndex < 0 {
+					return newError("`_get_` index %d out of bounds, len=%d", iterableIndex, len(l))
 				}
 				indexed := l[iterableIndex]
 				if withIndex {
@@ -127,8 +131,8 @@ var Builtins = []*Builtin{
 				}
 			case SET_OBJ:
 				s := args[0].(*Set).Elements
-				if iterableIndex > int64(s.Len()) || iterableIndex < 0 {
-					return newError("`_get_` index %d out of bounds", iterableIndex)
+				if iterableIndex >= int64(s.Len()) || iterableIndex < 0 {
+					return newError("`_get_` index %d out of bounds, len=%d", iterableIndex, s.Len())
 				}
 				indexedKey := s.Keys[iterableIndex]
 				indexed, _ := s.Get(indexedKey)
@@ -139,8 +143,8 @@ var Builtins = []*Builtin{
 				}
 			case MAP_OBJ:
 				m := args[0].(*Map).Pairs
-				if iterableIndex > int64(m.Len()) || iterableIndex < 0 {
-					return newError("`_get_` index %d out of bounds", iterableIndex)
+				if iterableIndex >= int64(m.Len()) || iterableIndex < 0 {
+					return newError("`_get_` index %d out of bounds, len=%d", iterableIndex, m.Len())
 				}
 				indexedKey := m.Keys[iterableIndex]
 				indexed, _ := m.Get(indexedKey)
@@ -155,7 +159,7 @@ var Builtins = []*Builtin{
 		HelpStr: helpStrArgs{
 			explanation: "`_get_` returns the item at the index specified for the given iterable",
 			signature:   "_get_(arg: list|str|map|set, index: int, with_index: bool=false) -> any",
-			errors:      "None",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "_get([1,2,3], 2) => 3",
 		}.String(),
 	},
@@ -1179,7 +1183,7 @@ var Builtins = []*Builtin{
 		Name: "_to_bytes",
 		Fun: func(args ...Object) Object {
 			if len(args) != 1 {
-				return newInvalidArgCountError("to_bytes", len(args), 3, "")
+				return newInvalidArgCountError("to_bytes", len(args), 1, "")
 			}
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("to_bytes", 1, STRING_OBJ, args[0].Type())
@@ -2545,7 +2549,7 @@ var Builtins = []*Builtin{
 		Name: "unsubscribe",
 		Fun: func(args ...Object) Object {
 			if len(args) != 1 {
-				return newInvalidArgCountError("unsubscribe", len(args), 2, "")
+				return newInvalidArgCountError("unsubscribe", len(args), 1, "")
 			}
 			if args[0].Type() != MAP_OBJ {
 				return newPositionalTypeError("unsubscribe", 1, MAP_OBJ, args[0].Type())
@@ -2623,6 +2627,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_put", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
+			kvMu.Lock()
+			defer kvMu.Unlock()
 			var m *Map
 			m, ok := KVMap.Load(topic)
 			if !ok {
@@ -2656,6 +2662,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_get", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
+			kvMu.Lock()
+			defer kvMu.Unlock()
 			var m *Map
 			m, ok := KVMap.Load(topic)
 			if !ok {
@@ -2687,6 +2695,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_delete", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
+			kvMu.Lock()
+			defer kvMu.Unlock()
 			if len(args) == 1 {
 				// If its 1 we want to delete a topic, and the associated map
 				KVMap.Delete(topic)

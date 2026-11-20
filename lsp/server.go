@@ -110,6 +110,7 @@ type session struct {
 	root string
 
 	modules        *moduleCache
+	ws             *workspaceCache
 	clientSnippets bool
 	started        bool
 	shuttingDown   bool
@@ -134,6 +135,7 @@ func newSession(rwc io.ReadWriteCloser, opts Options) *session {
 		out:     bufio.NewWriter(rwc),
 		docs:    map[string]*document{},
 		modules: newModuleCache(),
+		ws:      newWorkspaceCache(),
 	}
 }
 
@@ -389,20 +391,26 @@ func (s *session) changeDocument(params didChangeParams) {
 	s.refreshDocument(uri, text)
 }
 
-// saveDocument re-analyzes a buffer after an explicit save.
+// saveDocument re-analyzes a buffer after an explicit save. A save that
+// carries text replaces the buffer, so it takes the same reindex path
+// didChange does; a save without text only re-runs diagnostics.
 func (s *session) saveDocument(params didSaveParams) {
 	uri := params.TextDocument.URI
 
 	s.mu.Lock()
 	doc := s.docs[uri]
-	if doc != nil && params.Text != nil {
-		doc.src = newDocSource(doc.name, *params.Text)
-	}
 	s.mu.Unlock()
-
 	if doc == nil {
 		return
 	}
+
+	if params.Text != nil {
+		s.refreshDocument(uri, *params.Text)
+		return
+	}
+	// A save without text still means the file on disk may have changed, so
+	// its cached workspace parse cannot be trusted.
+	s.ws.drop(doc.name)
 	s.scheduleDiagnostics(uri)
 }
 
@@ -412,8 +420,12 @@ func (s *session) closeDocument(params closeParams) {
 
 	s.mu.Lock()
 	doc := s.docs[uri]
-	if doc != nil && doc.timer != nil {
-		doc.timer.Stop()
+	name := ""
+	if doc != nil {
+		if doc.timer != nil {
+			doc.timer.Stop()
+		}
+		name = doc.name
 	}
 	delete(s.docs, uri)
 	s.mu.Unlock()
@@ -421,6 +433,9 @@ func (s *session) closeDocument(params closeParams) {
 	if doc == nil {
 		return
 	}
+	// The file may differ on disk from what the buffer had, so the next
+	// workspace walk must parse it again instead of answering from a cache.
+	s.ws.drop(name)
 	s.sendNotification("textDocument/publishDiagnostics", struct {
 		URI         string       `json:"uri"`
 		Diagnostics []diagnostic `json:"diagnostics"`
@@ -440,6 +455,7 @@ func (s *session) refreshDocument(uri string, text string) {
 	doc.index.resolveExtents()
 	// Anything answered from another file may be stale now.
 	s.modules.dropInvalid()
+	s.ws.drop(doc.name)
 
 	delay := s.opts.DiagnosticsDelay
 	if doc.timer != nil {

@@ -3,6 +3,7 @@ package object
 import (
 	"math/big"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -437,16 +438,16 @@ func TestSubscriberSignalInactive(t *testing.T) {
 	}()
 	<-done
 
-	// After destruct, channel is closed and active is false.
-	// Signal should not send (though there's a known RLock race in production code).
-	// We just verify destruct completed and channel is closed.
+	// Signal after destruct must drop the message and return, not block.
+	signalDone := make(chan struct{})
+	go func() {
+		defer close(signalDone)
+		sub.Signal(NewMessage("topic", &Integer{Value: 1}))
+	}()
 	select {
-	case _, ok := <-sub.messages:
-		if ok {
-			t.Error("expected channel to be closed after destruct")
-		}
-	default:
-		t.Error("channel should be closed after destruct")
+	case <-signalDone:
+	case <-time.After(500 * time.Millisecond):
+		t.Error("Signal should return (dropping the message) after destruct, not block")
 	}
 }
 
@@ -576,16 +577,21 @@ func TestBrokerPublishInactiveSubscriber(t *testing.T) {
 	}()
 	<-done
 
+	// Publish must not panic or deliver after destruct.
 	b.Publish("test", &Integer{Value: 1})
 
-	// After destruct, channel is closed. Verify that.
-	select {
-	case _, ok := <-s.messages:
-		if ok {
-			t.Error("expected channel to be closed after destruct")
-		}
-	case <-time.After(100 * time.Millisecond):
-		// expected: channel is closed, non-blocking read returns immediately
+	// Polling after destruct must return a catchable error instead of
+	// spinning forever on a closed channel (the old PollMessage loop).
+	val := s.PollMessage()
+	if !isError(val) {
+		t.Errorf("expected closed-subscriber error, got=%v", val)
+	}
+	err, ok := val.(*Error)
+	if !ok {
+		t.Fatalf("expected *Error, got=%T", val)
+	}
+	if !strings.Contains(err.Message, "closed") {
+		t.Errorf("error should mention the closed channel, got=%q", err.Message)
 	}
 }
 

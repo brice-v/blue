@@ -25,5 +25,7 @@ func TestMain(m *testing.M) {
 	if !testing.Short() {
 		computeAvailable = IsAvailable() && IsHardwareAdapter()
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	releaseSharedBackend()
+	os.Exit(code)
 }

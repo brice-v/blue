@@ -36,6 +36,9 @@ func TestListAdapters(t *testing.T) {
 }
 
 func TestNew(t *testing.T) {
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
+	}
 	backend, err := New()
 	if err != nil {
 		t.Logf("WebGPU not available: %v", err)
@@ -62,6 +65,9 @@ func TestNew(t *testing.T) {
 }
 
 func TestBackendInterface(t *testing.T) {
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
+	}
 	backend, err := New()
 	if err != nil {
 		t.Skip("WebGPU not available on this system")

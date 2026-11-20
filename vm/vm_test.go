@@ -1130,6 +1130,34 @@ func TestProcessRecvUsesSharedHelp(t *testing.T) {
 	}
 }
 
+func TestSpawnFunctionRecoversAndCleansUpAfterPanic(t *testing.T) {
+	v := New(&bluec.Bytecode{})
+	v.NodeName = "test-node"
+	pid := object.PidCount.Add(1)
+	process := &object.Process{Id: pid, Ch: make(chan object.Object, 1)}
+	object.ProcessMap.Store(object.Pk(v.NodeName, pid), process)
+
+	fun := &object.Closure{Fun: &object.CompiledFunction{}}
+
+	// arg1 is not a *object.List, so spawnFunction's type assertion panics
+	// synchronously: a stand-in for any Go-level panic inside a spawned
+	// process. It must not escape to the host, and the cleanup in the defer
+	// must still run.
+	spawnFunction(v.Clone(pid), v.NodeName, fun, &object.Integer{})
+
+	if _, ok := object.ProcessMap.Load(object.Pk(v.NodeName, pid)); ok {
+		t.Error("process entry should be removed from ProcessMap after a panic")
+	}
+	select {
+	case _, ok := <-process.Ch:
+		if ok {
+			t.Error("expected the process channel to be closed, got a queued value")
+		}
+	default:
+		t.Error("expected the process channel to be closed (receive should not block)")
+	}
+}
+
 func TestNullEqualityShortCircuits(t *testing.T) {
 	tests := []struct {
 		input string

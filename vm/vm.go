@@ -68,6 +68,9 @@ type VM struct {
 	// first _handle_ws resolution and shared by every vm in the lineage.
 	wsTemplate *VM
 
+	// wsMu guards the lazy wsTemplate init in GetStdBuiltinWithVm.
+	wsMu sync.Mutex
+
 	// execMu serializes http handler execution. The stack, frames, globals
 	// and closure special parameter maps are not safe for concurrent runs.
 	execMu sync.Mutex
@@ -234,6 +237,11 @@ func (vm *VM) Clone(pid uint64) *VM {
 // tokens) is shared, globals are shared copy on write, and only the execution
 // state (stack, frames) is private. This keeps per connection memory flat
 // instead of deep cloning the whole program for every connection.
+//
+// CAVEAT: the copy-on-write covers the globals slice only — the objects
+// inside are shared by reference, so concurrent connection vms mutating the
+// same global list/map/set race each other. Rebind slots freely; mutate
+// shared container contents from one goroutine at a time.
 func (vm *VM) CloneForConnection(pid uint64) *VM {
 	frames := make([]Frame, lazyFramesFloor)
 	frames[0] = *NewFrame(emptyMainClosure, 0)
@@ -1761,6 +1769,14 @@ func (vm *VM) executeSpawn(args []object.Object, funArgIndex, listArgIndex int) 
 }
 
 func spawnFunction(vm *VM, nodeName string, fun *object.Closure, arg1 object.Object) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Printf("%s%s\n", consts.PROCESS_ERROR_PREFIX, fmt.Sprintf("process %d panicked: %v", vm.PID, r))
+		}
+		if process, ok := object.ProcessMap.LoadAndDelete(object.Pk(nodeName, vm.PID)); ok {
+			close(process.Ch)
+		}
+	}()
 	elems := arg1.(*object.List).Elements
 	newObj := vm.applyFunctionFastWithMultipleArgs(fun, elems)
 	if isError(newObj) {
@@ -1773,9 +1789,5 @@ func spawnFunction(vm *VM, nodeName string, fun *object.Closure, arg1 object.Obj
 		// 	fmt.Fprintf(&buf, "%s\n", lexer.GetErrorLineMessage(tok))
 		// }
 		fmt.Printf("%s%s\n", consts.PROCESS_ERROR_PREFIX, newObj.(*object.Error).Message)
-	}
-	// Delete from concurrent map and close channel (not 100% sure its necessary)
-	if process, ok := object.ProcessMap.LoadAndDelete(object.Pk(nodeName, vm.PID)); ok {
-		close(process.Ch)
 	}
 }

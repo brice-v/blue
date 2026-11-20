@@ -20,8 +20,8 @@ import (
 // buffer leaked through. We confirm that no Map() is possible on the raw buffer
 // pointer embedded in LazyGPUData before Data() forces readback.
 func TestDeferredStaging_NoStagingDuringOps(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -73,8 +73,8 @@ func TestDeferredStaging_NoStagingDuringOps(t *testing.T) {
 // taken instead of the direct-binding path. We verify correctness and the
 // post-readback batch count (must be 0 after Data()).
 func TestDeferredStaging_DirectStorageBinding(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -123,8 +123,8 @@ func TestDeferredStaging_DirectStorageBinding(t *testing.T) {
 // buffers have been allocated by confirming that the batch has not been
 // drained spuriously (no sync points injected between ops).
 func TestDeferredStaging_StagingOnDataOnly(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -183,8 +183,8 @@ func TestDeferredStaging_StagingOnDataOnly(t *testing.T) {
 // 500 chained GPU Add operations using lazy inputs — the primary regression test
 // for deferred staging. Each iteration uses the previous lazy result as input.
 func TestDeferredStaging_ChainedOpsNumericalCorrectness(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -231,8 +231,8 @@ func TestDeferredStaging_ChainedOpsNumericalCorrectness(t *testing.T) {
 // should stay roughly constant — each op creates ONE result buffer (not two).
 // We verify the encoder batch resets (count goes back to 0 after auto-flush).
 func TestDeferredStaging_MemoryBounded(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -281,8 +281,8 @@ func TestDeferredStaging_MemoryBounded(t *testing.T) {
 // the post-readback batch drain, not the exact intermediate count (which is
 // timing-dependent under GPU driver scheduling).
 func TestDeferredStaging_SharedEncoderBatches(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -330,8 +330,8 @@ func TestDeferredStaging_SharedEncoderBatches(t *testing.T) {
 // in the same bind group — the critical path for real neural network computation
 // where activations are lazy and weights are CPU-cached.
 func TestDeferredStaging_MixedLazyAndCPU(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -391,8 +391,8 @@ func TestDeferredStaging_MixedLazyAndCPU(t *testing.T) {
 // 10-op chain with full readback. This is the basic sanity check that deferred
 // staging produces numerically correct results.
 func TestDeferredStaging_ReadbackAfterChain(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -437,8 +437,8 @@ func TestDeferredStaging_ReadbackAfterChain(t *testing.T) {
 // This test explicitly forces GC after each chain step to maximize the chance of
 // catching premature releases via finalizer execution.
 func TestDeferredStaging_ResultBufferNotReleasedByBatch(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -488,8 +488,8 @@ func TestDeferredStaging_ResultBufferNotReleasedByBatch(t *testing.T) {
 //
 // This test uses internal access to verify the buffer usage at the wgpu level.
 func TestDeferredStaging_BufferUsageFlags(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()

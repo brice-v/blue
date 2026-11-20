@@ -6,17 +6,22 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"blue/consts"
 	"blue/lsp"
 )
+
+// defaultDiagnosticsDelay is the debounce window for republishing
+// diagnostics after edits
+const defaultDiagnosticsDelay = 300 * time.Millisecond
 
 // handleLspCommand starts a Language Server Protocol server for editor
 // integration. Without --addr it speaks the protocol over stdin and stdout,
 // which is how editors launch language servers.
 // parseLspArgs extracts the LSP options from `blue lsp` arguments.
 func parseLspArgs(args []string) (lsp.Options, error) {
-	opts := lsp.Options{}
+	opts := lsp.Options{DiagnosticsDelay: defaultDiagnosticsDelay}
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--addr":

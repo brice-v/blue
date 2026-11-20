@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os/exec"
 	"runtime"
@@ -238,7 +239,7 @@ func blueObjectToGoObject(blueObject Object) (any, error) {
 func getBlueObjectFromResp(resp *http.Response) Object {
 	_body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		log.Fatal(err.Error())
+		return newError("`fetch` error reading response body: %s", err.Error())
 	}
 	defer func() {
 		err := resp.Body.Close()
@@ -769,6 +770,16 @@ func mapsEqual(a, b *Map) bool {
 		}
 	}
 	return true
+}
+
+func mapKeyEqual(a, b Object) bool {
+	if a == b {
+		if f, ok := a.(*Float); ok && math.IsNaN(f.Value) {
+			return false
+		}
+		return true
+	}
+	return FastEqual(a, b)
 }
 
 func setsEqual(a, b *Set) bool {

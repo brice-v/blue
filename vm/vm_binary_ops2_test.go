@@ -47,7 +47,7 @@ func TestIntegerBitwiseAndArithmetic(t *testing.T) {
 
 	runExpectVmError(t, `1 / 0`, "division by zero is not allowed")
 	runExpectVmError(t, `1 // 0`, "floor division by zero is not allowed")
-	runExpectVmError(t, `1 % 0`, "Modulus by zero is not allowed")
+	runExpectVmError(t, `1 % 0`, "modulus by zero is not allowed")
 }
 
 func TestStringBinaryOperations(t *testing.T) {

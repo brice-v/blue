@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"blue/lexer"
 	"blue/parser"
@@ -164,17 +165,23 @@ func spanOfLiteral(tokens []scanToken, base, col int, literal string) ([2]int, b
 	return [2]int{}, false
 }
 
-// publishDiagnostics sends the diagnostics of one buffer to the client.
+// publishDiagnostics sends the diagnostics of one buffer to the client. It
+// runs on a timer goroutine and may race a didChange reindexing the same
+// buffer, so the docSource pointer must be copied under s.mu (a docSource
+// is never mutated after it is built).
 func (s *session) publishDiagnostics(uri string) {
 	s.mu.Lock()
-	doc := s.docs[uri]
+	var src *docSource
+	if doc := s.docs[uri]; doc != nil {
+		src = doc.src
+	}
 	s.mu.Unlock()
 
-	if doc == nil || doc.src == nil {
+	if src == nil {
 		return
 	}
 
-	out := analyze(doc.src)
+	out := analyze(src)
 	if out == nil {
 		out = []diagnostic{}
 	}
@@ -259,15 +266,54 @@ func (s *session) contextAt(uri string, pos position) (editContext, bool) {
 	return c, true
 }
 
-// insideStringOrComment reports whether an offset sits inside something that is
-// not code so completion stays out of the way.
+// insideStringOrComment reports whether an offset sits inside something that
+// is not code so completion stays out of the way. The holes of string
+// interpolation are the exception: `#{...}` inside a plain quoted string is a
+// blue expression the parser re-lexes on its own, so typing there is typing
+// code and completion has to keep working.
 func (ix *fileIndex) insideStringOrComment(offset int) bool {
 	i := indexAtOrAfter(ix.tokens, offset)
 	for j := range i {
 		t := ix.tokens[j]
 		if (t.kind == kString || t.kind == kComment) && t.start <= offset && offset < t.end {
+			if t.kind == kString && insideInterpHole(ix.src.runes, t, offset) {
+				return false
+			}
 			return true
 		}
+	}
+	return false
+}
+
+// insideInterpHole reports whether offset sits in the expression part of a
+// `#{...}` hole of a plain quoted string. The hole ends at the first `}`
+// (the parser's rule), and an unclosed hole counts up to the end of the
+// literal because that is what the user is typing inside. Raw `"""`, exec,
+// byte strings and regexes are never interpolated.
+func insideInterpHole(runes []rune, tok scanToken, offset int) bool {
+	if len(tok.text) >= 3 && strings.HasPrefix(tok.text, `"""`) {
+		return false
+	}
+	if tok.text == "" || (tok.text[0] != '"' && tok.text[0] != '\'') {
+		return false
+	}
+	for i := tok.start; i+1 < tok.end; {
+		if runes[i] != '#' || runes[i+1] != '{' {
+			i++
+			continue
+		}
+		holeStart := i + 2
+		end := holeStart
+		for end < tok.end && runes[end] != '}' {
+			end++
+		}
+		if holeStart <= offset && offset < end {
+			return true
+		}
+		if end >= tok.end {
+			return false
+		}
+		i = end + 1
 	}
 	return false
 }
@@ -813,6 +859,69 @@ func importEntryAt(index *fileIndex, off int) (importEntry, bool) {
 	return importEntry{}, false
 }
 
+// workspaceCache memoizes parses of closed files under the workspace root
+// so go-to-definition and workspace symbol requests do not re-read and
+// re-parse up to maxWorkspaceFiles buffers on every miss (the moduleCache
+// only holds imports). Entries are dropped whenever their file goes
+// through a didOpen/didChange/didSave/didClose, so a reopened buffer is
+// parsed fresh instead of answered from a stale snapshot.
+type workspaceCache struct {
+	mu      sync.Mutex
+	entries map[string]*moduleEntry
+}
+
+func newWorkspaceCache() *workspaceCache {
+	return &workspaceCache{entries: map[string]*moduleEntry{}}
+}
+
+// entryFor returns the parsed form of a closed file, reading and indexing it
+// the first time it is asked for. Callers must first check that the file is
+// not an open buffer, the way the workspace walks do; open buffers are served
+// from s.docs instead and never reach this cache.
+func (wc *workspaceCache) entryFor(path string) *moduleEntry {
+	key := workspaceCacheKey(path)
+	wc.mu.Lock()
+	if entry, ok := wc.entries[key]; ok {
+		wc.mu.Unlock()
+		return entry
+	}
+	wc.mu.Unlock()
+
+	data, err := readCapped(path)
+	if err != nil {
+		return nil
+	}
+	entry := &moduleEntry{path: path, src: newDocSource(path, string(data))}
+	entry.ix = buildIndex(entry.src)
+	entry.ix.resolveExtents()
+
+	wc.mu.Lock()
+	wc.entries[key] = entry
+	wc.mu.Unlock()
+	return entry
+}
+
+// drop forgets the parse of one file so the next lookup reads disk again.
+// A path with no cached entry is not an error.
+func (wc *workspaceCache) drop(path string) {
+	if path == "" {
+		return
+	}
+	wc.mu.Lock()
+	delete(wc.entries, workspaceCacheKey(path))
+	wc.mu.Unlock()
+}
+
+// workspaceCacheKey normalizes a path so the file a didOpen names and the
+// same file found by walking the workspace share one key.
+func workspaceCacheKey(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	return abs
+}
+
 // findGlobalDefinition searches other open buffers and then blue files in the
 // workspace root for a declaration of a name.
 func (s *session) findGlobalDefinition(name string, skipURI string) []location {
@@ -849,20 +958,17 @@ func (s *session) findGlobalDefinition(name string, skipURI string) []location {
 		if s.openSourceAt(path) != nil {
 			continue
 		}
-		data, err := readCapped(path)
-		if err != nil {
+		entry := s.ws.entryFor(path)
+		if entry == nil {
 			continue
 		}
-		src := newDocSource(path, string(data))
-		index := buildIndex(src)
-		index.resolveExtents()
-		decl := index.definitionFor(name, 0)
+		decl := entry.ix.definitionFor(name, 0)
 		if decl == nil {
 			continue
 		}
 		return []location{{
 			URI:   pathToURI(path),
-			Range: rangeStruct{Start: src.positionOf(decl.nameStart), End: src.positionOf(decl.nameEnd)},
+			Range: rangeStruct{Start: entry.src.positionOf(decl.nameStart), End: entry.src.positionOf(decl.nameEnd)},
 		}}
 	}
 	return nil
@@ -1147,15 +1253,12 @@ func (s *session) workspaceSymbol(p workspaceSymbolParams) any {
 			if s.openSourceAt(path) != nil {
 				continue
 			}
-			data, err := readCapped(path)
-			if err != nil {
+			entry := s.ws.entryFor(path)
+			if entry == nil {
 				continue
 			}
-			src := newDocSource(path, string(data))
-			index := buildIndex(src)
-			index.resolveExtents()
-			for _, d := range index.decls {
-				add(d.name, d.kind.symbolKind(), pathToURI(path), src.positionOf(d.nameStart), src.positionOf(d.nameEnd))
+			for _, d := range entry.ix.decls {
+				add(d.name, d.kind.symbolKind(), pathToURI(path), entry.src.positionOf(d.nameStart), entry.src.positionOf(d.nameEnd))
 			}
 			if len(matches) >= maxWorkspaceSymbols {
 				break

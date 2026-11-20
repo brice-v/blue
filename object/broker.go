@@ -44,7 +44,7 @@ func (b *Broker) AddSubscriber(pid uint64) *Subscriber {
 func (b *Broker) RemoveSubscriber(s *Subscriber) {
 	// remove subscriber to the broker.
 	// unsubscribe to all topics which s is subscribed to.
-	for topic := range s.topics {
+	for _, topic := range s.Topics() {
 		b.Unsubscribe(s, topic)
 	}
 	b.mut.Lock()
@@ -56,6 +56,8 @@ func (b *Broker) RemoveSubscriber(s *Subscriber) {
 
 func (b *Broker) Broadcast(msg Object, topics []string) {
 	// broadcast message to all topics mentioned
+	b.mut.RLock()
+	defer b.mut.RUnlock()
 	for _, topic := range topics {
 		for _, s := range b.topics[topic] {
 			m := NewMessage(topic, msg)
@@ -68,6 +70,8 @@ func (b *Broker) Broadcast(msg Object, topics []string) {
 
 func (b *Broker) BroadcastToAllTopics(msg Object) {
 	// broadcast message to all topics mentioned
+	b.mut.RLock()
+	defer b.mut.RUnlock()
 	for topic := range b.topics {
 		for _, s := range b.topics[topic] {
 			m := NewMessage(topic, msg)
@@ -92,8 +96,8 @@ func (b *Broker) Subscribe(s *Subscriber, topic string) {
 
 func (b *Broker) Unsubscribe(s *Subscriber, topic string) {
 	// unsubscribe to given topic
-	b.mut.RLock()
-	defer b.mut.RUnlock()
+	b.mut.Lock()
+	defer b.mut.Unlock()
 
 	delete(b.topics[topic], s.id)
 	s.RemoveTopic(topic)
@@ -106,9 +110,6 @@ func (b *Broker) Publish(topic string, msg Object) {
 	bTopics := b.topics[topic]
 	for _, s := range bTopics {
 		m := NewMessage(topic, msg)
-		if !s.active {
-			return
-		}
 		go (func(s *Subscriber) {
 			s.Signal(m)
 		})(s)

@@ -4,7 +4,7 @@
 val __parse = _parse;
 val __dump = _dump;
 
-fun parse(data, delimeter=',', named_fields=false, comment=null, lazy_quotes=false, trim_leading_space=false) {
+fun parse(data, delimiter=',', named_fields=false, comment=null, lazy_quotes=false, trim_leading_space=false) {
     ##std:this,__parse
     ## `parse` will take data as a string and return a list of rows represented by
     ## the csv file
@@ -12,7 +12,7 @@ fun parse(data, delimeter=',', named_fields=false, comment=null, lazy_quotes=fal
     ## if named_fields is true the first row will be used as a header to label each
     ## of the following rows (and it will be skipped)
     ##
-    ## delimeter is defaulted to ',' but can be set to any valid rune
+    ## delimiter is defaulted to ',' but can be set to any valid rune
     ##
     ## comment is defaulted to null implying no comments are present but can be
     ## a valid rune used for comments in the csv
@@ -24,10 +24,10 @@ fun parse(data, delimeter=',', named_fields=false, comment=null, lazy_quotes=fal
     ## in a field is ignored - this is done even if the field delimiter is white space
     ##
     ##
-    ## parse(data: str, delimeter: str=',', named_fields: bool=false, comment: str=null,
+    ## parse(data: str, delimiter: str=',', named_fields: bool=false, comment: str|null=null,
     ##       lazy_quotes: bool=false, trim_leading_space: bool=false)
     ##       -> list[list[str]] or list[map[str:str]]
-    __parse(data, delimeter, named_fields, comment, lazy_quotes, trim_leading_space)
+    __parse(data, delimiter, named_fields, comment, lazy_quotes, trim_leading_space)
 }
 
 val load = parse;

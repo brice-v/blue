@@ -106,11 +106,7 @@ func TestAdd(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: [1, 2, 3, 4] + [5, 6, 7, 8] = [6, 8, 10, 12]
 	a := createTensor(t, tensor.Shape{4}, []float32{1, 2, 3, 4})
@@ -131,11 +127,7 @@ func TestSub(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: [10, 20, 30, 40] - [1, 2, 3, 4] = [9, 18, 27, 36]
 	a := createTensor(t, tensor.Shape{4}, []float32{10, 20, 30, 40})
@@ -156,11 +148,7 @@ func TestMul(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: [1, 2, 3, 4] * [2, 3, 4, 5] = [2, 6, 12, 20]
 	a := createTensor(t, tensor.Shape{4}, []float32{1, 2, 3, 4})
@@ -181,11 +169,7 @@ func TestDiv(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: [10, 20, 30, 40] / [2, 4, 5, 8] = [5, 5, 6, 5]
 	a := createTensor(t, tensor.Shape{4}, []float32{10, 20, 30, 40})
@@ -206,11 +190,7 @@ func TestMatMul(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: [2x3] @ [3x2] = [2x2]
 	// A = [[1, 2, 3], [4, 5, 6]]
@@ -240,11 +220,7 @@ func TestTranspose(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: transpose [2x3] to [3x2]
 	// A = [[1, 2, 3], [4, 5, 6]]
@@ -271,11 +247,7 @@ func TestReshape(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: reshape [2x3] to [3x2]
 	a := createTensor(t, tensor.Shape{2, 3}, []float32{1, 2, 3, 4, 5, 6})
@@ -300,11 +272,7 @@ func TestLargeAdd(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test with larger tensor (1024 elements)
 	size := 1024
@@ -333,11 +301,7 @@ func TestLargeMatMul(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test with larger matrices: [64x64] @ [64x64]
 	size := 64
@@ -368,11 +332,7 @@ func TestReLU(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: ReLU([-2, -1, 0, 1, 2]) = [0, 0, 0, 1, 2]
 	x := createTensor(t, tensor.Shape{5}, []float32{-2, -1, 0, 1, 2})
@@ -392,11 +352,7 @@ func TestSigmoid(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: Sigmoid([0]) = [0.5]
 	x := createTensor(t, tensor.Shape{3}, []float32{0, -100, 100})
@@ -416,11 +372,7 @@ func TestTanh(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: Tanh([0]) = [0]
 	x := createTensor(t, tensor.Shape{3}, []float32{0, -100, 100})
@@ -440,11 +392,7 @@ func TestSoftmax(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test case: Softmax([[1, 2, 3], [1, 1, 1]]) - should sum to 1 per row
 	x := createTensor(t, tensor.Shape{2, 3}, []float32{1, 2, 3, 1, 1, 1})

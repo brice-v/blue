@@ -14,11 +14,7 @@ func TestTranspose3D(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 3D tensor [2, 3, 4]
 	data := make([]float32, 24)
@@ -68,11 +64,7 @@ func TestTranspose4D(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 4D tensor [2, 8, 16, 64] (batch, heads, seq_len, dim)
 	shape := tensor.Shape{2, 8, 16, 64}
@@ -110,11 +102,7 @@ func TestTranspose4DInt32(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 4D int32 tensor [2, 3, 4, 5]
 	shape := tensor.Shape{2, 3, 4, 5}
@@ -146,11 +134,7 @@ func TestExpandBroadcast(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create tensor [1, 1, 64]
 	data := make([]float32, 64)
@@ -194,11 +178,7 @@ func TestExpandPartialBroadcast(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create tensor [3, 1, 4]
 	data := make([]float32, 12)
@@ -243,11 +223,7 @@ func TestExpandInt32(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create tensor [1, 4]
 	data := []int32{10, 20, 30, 40}
@@ -286,11 +262,7 @@ func TestTranspose5D(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 5D tensor [2, 3, 4, 5, 6]
 	shape := tensor.Shape{2, 3, 4, 5, 6}
@@ -322,11 +294,7 @@ func TestExpand6D(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create tensor [1, 1, 1, 1, 1, 8]
 	data := make([]float32, 8)
@@ -371,11 +339,7 @@ func TestTransposeNoOp(t *testing.T) {
 		t.Skip("WebGPU not available")
 	}
 
-	backend, err := New()
-	if err != nil {
-		t.Fatalf("Failed to create backend: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 3D tensor
 	data := make([]float32, 24)

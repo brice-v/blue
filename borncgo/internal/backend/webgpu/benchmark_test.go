@@ -47,8 +47,8 @@ func benchmarkAdd(b *testing.B, backendType string, size int) {
 		a = createFloat32Tensor(tensor.Shape{size}, tensor.CPU)
 		other = createFloat32Tensor(tensor.Shape{size}, tensor.CPU)
 	} else {
-		if !IsAvailable() {
-			b.Skip("WebGPU not available")
+		if !computeAvailable {
+			b.Skip("WebGPU compute not available")
 		}
 		gpuBackend, err := New()
 		if err != nil {
@@ -89,8 +89,8 @@ func benchmarkMul(b *testing.B, backendType string, size int) {
 		a = createFloat32Tensor(tensor.Shape{size}, tensor.CPU)
 		other = createFloat32Tensor(tensor.Shape{size}, tensor.CPU)
 	} else {
-		if !IsAvailable() {
-			b.Skip("WebGPU not available")
+		if !computeAvailable {
+			b.Skip("WebGPU compute not available")
 		}
 		gpuBackend, err := New()
 		if err != nil {
@@ -129,8 +129,8 @@ func benchmarkMatMul(b *testing.B, backendType string, size int) {
 		a = createFloat32Tensor(tensor.Shape{size, size}, tensor.CPU)
 		other = createFloat32Tensor(tensor.Shape{size, size}, tensor.CPU)
 	} else {
-		if !IsAvailable() {
-			b.Skip("WebGPU not available")
+		if !computeAvailable {
+			b.Skip("WebGPU compute not available")
 		}
 		gpuBackend, err := New()
 		if err != nil {
@@ -172,8 +172,8 @@ func benchmarkTranspose(b *testing.B, backendType string, rows, cols int) {
 		backend = cpu.New()
 		a = createFloat32Tensor(tensor.Shape{rows, cols}, tensor.CPU)
 	} else {
-		if !IsAvailable() {
-			b.Skip("WebGPU not available")
+		if !computeAvailable {
+			b.Skip("WebGPU compute not available")
 		}
 		gpuBackend, err := New()
 		if err != nil {
@@ -203,8 +203,8 @@ func BenchmarkWebGPU_Transpose_1024(b *testing.B) { benchmarkTranspose(b, "webgp
 // =============================================================================
 
 func BenchmarkWebGPU_Transfer_Upload_1M(b *testing.B) {
-	if !IsAvailable() {
-		b.Skip("WebGPU not available")
+	if !computeAvailable {
+		b.Skip("WebGPU compute not available")
 	}
 	gpuBackend, err := New()
 	if err != nil {
@@ -236,8 +236,8 @@ func benchmarkCombinedOps(b *testing.B, backendType string, size int) {
 		other = createFloat32Tensor(tensor.Shape{size}, tensor.CPU)
 		c = createFloat32Tensor(tensor.Shape{size}, tensor.CPU)
 	} else {
-		if !IsAvailable() {
-			b.Skip("WebGPU not available")
+		if !computeAvailable {
+			b.Skip("WebGPU compute not available")
 		}
 		gpuBackend, err := New()
 		if err != nil {

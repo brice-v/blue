@@ -307,3 +307,58 @@ func TestInsideStringOrComment(t *testing.T) {
 		t.Error("code after the comment should not be reported as inside a comment")
 	}
 }
+
+// `#{...}` holes are blue expressions, so completion has to treat them as code
+// while the rest of the string stays string text. Raw strings, exec strings,
+// byte strings and regexes never interpolate, so holes-shaped text inside
+// them must stay plain string.
+func TestInsideStringOrCommentInterpHolesAreCode(t *testing.T) {
+	text := strings.Join([]string{
+		`val user = "blue"`,
+		`println("hi #{user}, #{1 + 2} done")`,
+		`val raw = """raw #{user} stays text"""`,
+		"val ex = `exec #{user} stays text`",
+		`val byt = b"bytes #{user} stay text"`,
+	}, "\n")
+	src := newDocSource("t.b", text)
+	index := buildIndex(src)
+	index.resolveExtents()
+
+	at := func(needle string, nth int) int {
+		pos := -1
+		for k := 0; k <= nth; k++ {
+			pos = strings.Index(text[pos+1:], needle) + pos + 1
+		}
+		return pos
+	}
+
+	// The `user` inside the hole on line 1 is code.
+	if index.insideStringOrComment(at("user", 1) + 1) {
+		t.Error("a name inside #{...} is blue code and must not be reported as string text")
+	}
+	// The arithmetic inside the second hole is code too.
+	if index.insideStringOrComment(at("1 + 2", 0) + 1) {
+		t.Error("an expression inside #{...} is blue code and must not be reported as string text")
+	}
+	// Plain string text around the holes is not.
+	if !index.insideStringOrComment(at("hi ", 0) + 1) {
+		t.Error("plain string text must still be reported as inside a string")
+	}
+	if !index.insideStringOrComment(at("done", 0) + 1) {
+		t.Error("text after the last hole must still be reported as inside a string")
+	}
+	// Hole-shaped text in strings blue never interpolates stays string.
+	if !index.insideStringOrComment(strings.Index(text, "raw #{user}") + 6) {
+		t.Error("raw strings are never interpolated, their #{...} is text")
+	}
+	if !index.insideStringOrComment(strings.Index(text, "exec #{user}") + 6) {
+		t.Error("exec strings are never interpolated, their #{...} is text")
+	}
+	if !index.insideStringOrComment(strings.Index(text, "bytes #{user}") + 7) {
+		t.Error("byte strings are never interpolated, their #{...} is text")
+	}
+	// The declaration itself is code.
+	if index.insideStringOrComment(0) {
+		t.Error("the val declaration is code and must not be reported")
+	}
+}

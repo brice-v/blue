@@ -38,7 +38,7 @@ jobs:
       # rgfw: raylib's windowing backend. Do NOT build raylib's bundled GLFW
       # alongside fyne's static GLFW (duplicate symbols).
       - name: Test
-        run: go test -tags="rgfw" ./...
+        run: go test -tags="rgfw" -race -parallel=8 -timeout=25m ./...
 
       - name: Test Static
         env:

@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -280,6 +282,70 @@ func TestWorkspaceSymbol(t *testing.T) {
 	}
 	if got := names("zzz"); len(got) != 0 {
 		t.Errorf("query %q = %v, want nothing", "zzz", got)
+	}
+}
+
+// A cached workspace parse must never outlive the buffer it describes:
+// every didOpen/didChange/didSave/didClose of the file drops it.
+func TestWorkspaceParsesCachedPerUri(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "helper.b")
+	if err := os.WriteFile(helper, []byte("fun alpha() {\n\treturn 1\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	s := newSession(nopRW{}, Options{DiagnosticsDelay: 0})
+	s.root = dir
+
+	// The first lookup parses the closed file and caches it.
+	locs := s.findGlobalDefinition("alpha", "file:///tmp/none.b")
+	if len(locs) != 1 || locs[0].URI != pathToURI(helper) {
+		t.Fatalf("definition of alpha = %+v, want one location in helper.b", locs)
+	}
+	if len(s.ws.entries) != 1 {
+		t.Fatalf("workspace cache holds %d entries after a lookup, want just helper.b", len(s.ws.entries))
+	}
+
+	// The file changes on disk, then goes through its buffer lifecycle.
+	if err := os.WriteFile(helper, []byte("fun beta() {\n\treturn 2\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uri := pathToURI(helper)
+	s.openDocument(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "blue", Version: 1,
+		Text: "fun beta() {\n\treturn 2\n}\n"}})
+	if len(s.ws.entries) != 0 {
+		t.Fatalf("didOpen left %d cached workspace parses, want the file's dropped", len(s.ws.entries))
+	}
+	s.changeDocument(didChangeParams{
+		TextDocument:   versionedTextDocumentIdentifier{URI: uri, Version: 2},
+		ContentChanges: []contentChange{{Text: "fun beta() {\n\treturn 3\n}\n"}},
+	})
+	saved := "fun beta() {\n\treturn 4\n}\n"
+	s.saveDocument(didSaveParams{TextDocument: textDocumentIdentifier{URI: uri}, Text: &saved})
+	s.closeDocument(closeParams{TextDocument: textDocumentIdentifier{URI: uri}})
+	if len(s.ws.entries) != 0 {
+		t.Fatalf("the buffer lifecycle left %d cached workspace parses, want the file's dropped", len(s.ws.entries))
+	}
+
+	// The next lookup reads disk fresh: alpha is gone, beta is there.
+	if locs := s.findGlobalDefinition("alpha", "file:///tmp/none.b"); locs != nil {
+		t.Errorf("definition of the removed alpha = %+v, want none", locs)
+	}
+	if locs := s.findGlobalDefinition("beta", "file:///tmp/none.b"); len(locs) != 1 || locs[0].URI != pathToURI(helper) {
+		t.Fatalf("definition of beta = %+v, want one location in helper.b", locs)
+	}
+
+	// The symbol search shares the same fresh parse.
+	syms, ok := s.workspaceSymbol(workspaceSymbolParams{Query: "alpha"}).([]symbolInformation)
+	if !ok {
+		t.Fatalf("workspaceSymbol returned %T", s.workspaceSymbol(workspaceSymbolParams{Query: "alpha"}))
+	}
+	if len(syms) != 0 {
+		t.Errorf("symbol search still finds the removed alpha: %+v", syms)
+	}
+	syms, ok = s.workspaceSymbol(workspaceSymbolParams{Query: "beta"}).([]symbolInformation)
+	if !ok || len(syms) != 1 || syms[0].Name != "beta" {
+		t.Fatalf("symbol search for beta = %+v, want the one declaration", syms)
 	}
 }
 

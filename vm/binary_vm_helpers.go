@@ -17,6 +17,8 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const divByZeroErr = "division by zero is not allowed"
+
 func (vm *VM) executeBinaryOperation(op code.Opcode) error {
 	right := vm.pop()
 	left := vm.peek()
@@ -87,7 +89,7 @@ func binaryIntegerOp(vm *VM, op code.Opcode, leftObj, rightObj object.Object) er
 		return vm.push(object.NewInteger(leftVal - rightVal))
 	case code.OpDiv:
 		if rightVal == 0 {
-			return vm.push(newError("division by zero is not allowed"))
+			return vm.push(newError("%s", divByZeroErr))
 		}
 		if rightVal > leftVal {
 			return vm.push(object.NewInteger(0))
@@ -113,12 +115,12 @@ func binaryIntegerOp(vm *VM, op code.Opcode, leftObj, rightObj object.Object) er
 		return vm.push(object.NewInteger(int64(math.Pow(float64(leftVal), float64(rightVal)))))
 	case code.OpFlDiv:
 		if rightVal == 0 {
-			return vm.push(newError("floor division by zero is not allowed"))
+			return vm.push(newError("floor %s", divByZeroErr))
 		}
 		return vm.push(object.NewInteger(blueutil.FloorDiv(leftVal, rightVal)))
 	case code.OpPercent:
 		if rightVal == 0 {
-			return vm.push(newError("Modulus by zero is not allowed"))
+			return vm.push(newError("modulus by zero is not allowed"))
 		}
 		result := leftVal % rightVal
 		if result != 0 && ((result < 0) != (rightVal < 0)) {
@@ -182,7 +184,7 @@ func binaryBigIntegerOp(vm *VM, op code.Opcode, left, right object.Object) error
 		return vm.push(&object.BigInteger{Value: result.Exp(leftVal, rightVal, nil)})
 	case code.OpFlDiv:
 		if rightVal.Cmp(blueutil.BigIntZero) == 0 {
-			return vm.push(newError("Floor Division by zero is not allowed"))
+			return vm.push(newError("floor %s", divByZeroErr))
 		}
 		maybeWanted := new(big.Int)
 		floored, _ := result.DivMod(leftVal, rightVal, maybeWanted)
@@ -190,7 +192,7 @@ func binaryBigIntegerOp(vm *VM, op code.Opcode, left, right object.Object) error
 		return vm.push(&object.BigInteger{Value: floored})
 	case code.OpPercent:
 		if rightVal.Cmp(blueutil.BigIntZero) == 0 {
-			return vm.push(newError("Modulus by zero is not allowed"))
+			return vm.push(newError("modulus by zero is not allowed"))
 		}
 		r := new(big.Int).Rem(leftVal, rightVal)
 		if r.Sign() != 0 && ((r.Sign() < 0) != (rightVal.Sign() < 0)) {
@@ -240,12 +242,12 @@ func binaryFloatOp(vm *VM, op code.Opcode, left, right object.Object) error {
 		return vm.push(&object.Float{Value: math.Pow(leftVal, rightVal)})
 	case code.OpFlDiv:
 		if rightVal == 0 {
-			return vm.push(newError("Floor Division by zero is not allowed"))
+			return vm.push(newError("floor %s", divByZeroErr))
 		}
 		return vm.push(&object.Float{Value: math.Floor(leftVal / rightVal)})
 	case code.OpPercent:
 		if rightVal == 0 {
-			return vm.push(newError("Modulus by zero is not allowed"))
+			return vm.push(newError("modulus by zero is not allowed"))
 		}
 		result := math.Mod(leftVal, rightVal)
 		if result != 0 && ((result < 0) != (rightVal < 0)) {
@@ -298,12 +300,12 @@ func binaryBigFloatOp(vm *VM, op code.Opcode, left, right object.Object) error {
 		return vm.push(&object.BigFloat{Value: leftVal.Pow(rightVal)})
 	case code.OpFlDiv:
 		if rightVal.Cmp(blueutil.DecimalZero) == 0 {
-			return vm.push(newError("Floor Division by zero is not allowed"))
+			return vm.push(newError("floor %s", divByZeroErr))
 		}
 		return vm.push(&object.BigFloat{Value: leftVal.Div(rightVal).Floor()})
 	case code.OpPercent:
 		if rightVal.Cmp(blueutil.DecimalZero) == 0 {
-			return vm.push(newError("Modulus by zero is not allowed"))
+			return vm.push(newError("modulus by zero is not allowed"))
 		}
 		result := leftVal.Mod(rightVal)
 		if result.Cmp(blueutil.DecimalZero) != 0 && ((result.IsNegative() && !rightVal.IsNegative()) || (!result.IsNegative() && rightVal.IsNegative())) {
@@ -353,6 +355,9 @@ func binaryUIntegerOp(vm *VM, op code.Opcode, left, right object.Object) error {
 	case code.OpMinus:
 		return vm.push(&object.UInteger{Value: leftVal - rightVal})
 	case code.OpDiv:
+		if rightVal == 0 {
+			return vm.push(newError("%s", divByZeroErr))
+		}
 		return vm.push(&object.UInteger{Value: leftVal / rightVal})
 	case code.OpStar:
 		return vm.push(&object.UInteger{Value: leftVal * rightVal})
@@ -360,7 +365,7 @@ func binaryUIntegerOp(vm *VM, op code.Opcode, left, right object.Object) error {
 		return vm.push(&object.UInteger{Value: uint64(math.Pow(float64(leftVal), float64(rightVal)))})
 	case code.OpFlDiv:
 		if rightVal == 0 {
-			return vm.push(newError("Floor Division by zero is not allowed"))
+			return vm.push(newError("floor %s", divByZeroErr))
 		}
 		return vm.push(&object.UInteger{Value: uint64(math.Floor(float64(leftVal) / float64(rightVal)))})
 	case code.OpPercent:

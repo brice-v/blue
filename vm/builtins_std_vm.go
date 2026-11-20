@@ -35,7 +35,11 @@ func GetStdBuiltinWithVm(mod, name string, vm *VM) func(args ...object.Object) o
 			return createHttpHandleBuiltin(vm, true).Fun
 		case "_handle_ws":
 			if vm.wsTemplate == nil {
-				vm.wsTemplate = vm.Clone(vm.PID)
+				vm.wsMu.Lock()
+				if vm.wsTemplate == nil {
+					vm.wsTemplate = vm.Clone(vm.PID)
+				}
+				vm.wsMu.Unlock()
 			}
 			return createHttpHandleWSBuiltin(vm.wsTemplate).Fun
 		case "_handle_sse":

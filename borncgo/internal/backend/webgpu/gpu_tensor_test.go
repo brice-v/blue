@@ -10,8 +10,8 @@ import (
 
 // TestGPUTensorFromRawTensor tests uploading CPU tensor to GPU.
 func TestGPUTensorFromRawTensor(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -56,8 +56,8 @@ func TestGPUTensorFromRawTensor(t *testing.T) {
 
 // TestGPUTensorToCPU tests transferring GPU tensor back to CPU.
 func TestGPUTensorToCPU(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -107,8 +107,8 @@ func TestGPUTensorToCPU(t *testing.T) {
 
 // TestGPUTensorItem tests extracting scalar value.
 func TestGPUTensorItem(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -168,8 +168,8 @@ func TestGPUTensorItem(t *testing.T) {
 
 // TestGPUTensorItemPanic tests that Item() panics on non-scalar tensors.
 func TestGPUTensorItemPanic(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -199,8 +199,8 @@ func TestGPUTensorItemPanic(t *testing.T) {
 
 // TestGPUTensorShape tests Shape() method.
 func TestGPUTensorShape(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -241,8 +241,8 @@ func TestGPUTensorShape(t *testing.T) {
 //
 //nolint:gocognit // Test function with multiple validation checks
 func TestZerosGPU(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -310,8 +310,8 @@ func TestZerosGPU(t *testing.T) {
 //
 //nolint:gocognit // Test function with multiple validation checks
 func TestOnesGPU(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -375,8 +375,8 @@ func TestOnesGPU(t *testing.T) {
 //
 //nolint:gocognit // Test function with multiple validation checks
 func TestRandGPU(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -454,8 +454,8 @@ func TestRandGPU(t *testing.T) {
 
 // TestGPUTensorEval tests Eval() method.
 func TestGPUTensorEval(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -489,8 +489,8 @@ func TestGPUTensorEval(t *testing.T) {
 
 // TestGPUTensorByteSize tests ByteSize() method.
 func TestGPUTensorByteSize(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()

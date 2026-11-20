@@ -21,8 +21,8 @@ import (
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestSharedEncoder_MultipleOpsOneEncoder(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -73,8 +73,8 @@ func TestSharedEncoder_MultipleOpsOneEncoder(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestInputBufferCache_HitRate(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -126,8 +126,8 @@ func TestInputBufferCache_HitRate(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestInputBufferCache_Invalidation(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -179,8 +179,8 @@ func TestInputBufferCache_Invalidation(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestSharedEncoder_AutoFlush(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -221,8 +221,8 @@ func TestSharedEncoder_AutoFlush(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestSharedEncoder_FlushOnReadback(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -265,8 +265,8 @@ func TestSharedEncoder_FlushOnReadback(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestInputBufferCache_LazyTensorChain(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -311,8 +311,8 @@ func TestInputBufferCache_LazyTensorChain(t *testing.T) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 func TestSharedEncoder_Correctness(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -364,8 +364,8 @@ func TestSharedEncoder_Correctness(t *testing.T) {
 
 //nolint:gocognit // Test function validates multiple op types across one encoder batch — inherently branchy.
 func TestSharedEncoder_MixedOps(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()

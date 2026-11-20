@@ -126,8 +126,8 @@ func TestBinaryBigFloatOperations(t *testing.T) {
 		}
 	}
 
-	runExpectVmError(t, `bigfloat(1) // 0`, "Floor Division by zero is not allowed")
-	runExpectVmError(t, `bigfloat(1) % 0`, "Modulus by zero is not allowed")
+	runExpectVmError(t, `bigfloat(1) // 0`, "floor division by zero is not allowed")
+	runExpectVmError(t, `bigfloat(1) % 0`, "modulus by zero is not allowed")
 }
 
 func TestBinaryNullOperations(t *testing.T) {

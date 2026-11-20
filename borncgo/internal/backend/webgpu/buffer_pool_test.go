@@ -30,8 +30,8 @@ func getPoolStats(pool *BufferPool) poolStats {
 }
 
 func TestBufferPoolAcquireRelease(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -89,8 +89,8 @@ func TestBufferPoolAcquireRelease(t *testing.T) {
 }
 
 func TestBufferPoolSizeCategories(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -154,8 +154,8 @@ func TestBufferPoolSizeCategories(t *testing.T) {
 }
 
 func TestBufferPoolClear(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -196,8 +196,8 @@ func TestBufferPoolClear(t *testing.T) {
 }
 
 func TestBufferPoolMaxSize(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -238,8 +238,8 @@ func TestBufferPoolMaxSize(t *testing.T) {
 }
 
 func TestBufferPoolUsageMismatch(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -274,8 +274,8 @@ func TestBufferPoolUsageMismatch(t *testing.T) {
 }
 
 func TestBackendMemoryStats(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()
@@ -325,8 +325,8 @@ func TestBackendMemoryStats(t *testing.T) {
 }
 
 func TestBufferPoolIntegration(t *testing.T) {
-	if !IsAvailable() {
-		t.Skip("WebGPU not available")
+	if !computeAvailable {
+		t.Skip("WebGPU compute not available")
 	}
 
 	backend, err := New()

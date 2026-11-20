@@ -276,7 +276,7 @@ var UiBuiltins = []*Builtin{
 		Name: "_grid",
 		Fun: func(args ...Object) Object {
 			if len(args) != 3 {
-				return newInvalidArgCountError("grid", len(args), 2, "")
+				return newInvalidArgCountError("grid", len(args), 3, "")
 			}
 			if args[0].Type() != INTEGER_OBJ {
 				return newPositionalTypeError("grid", 1, INTEGER_OBJ, args[0].Type())
@@ -323,7 +323,7 @@ var UiBuiltins = []*Builtin{
 		Name: "_entry",
 		Fun: func(args ...Object) Object {
 			if len(args) != 2 {
-				return newInvalidArgCountError("entry", len(args), 1, "")
+				return newInvalidArgCountError("entry", len(args), 2, "")
 			}
 			if args[0].Type() != BOOLEAN_OBJ {
 				return newPositionalTypeError("entry", 1, BOOLEAN_OBJ, args[0].Type())

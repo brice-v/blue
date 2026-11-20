@@ -14,11 +14,7 @@ func TestAddGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{1, 2, 3, 4}
@@ -59,11 +55,7 @@ func TestSubGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{5, 6, 7, 8}
@@ -104,11 +96,7 @@ func TestMulGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{1, 2, 3, 4}
@@ -149,11 +137,7 @@ func TestDivGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{10, 20, 30, 40}
@@ -193,11 +177,7 @@ func TestErfGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{-2.0, -1.0, 0.0, 1.0, 2.0}
@@ -233,11 +213,7 @@ func TestSignGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{-1.0, 0.0, 1.0}
@@ -273,11 +249,7 @@ func TestAbsGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{-5.0, -1.0, 0.0, 1.0, 5.0}
@@ -314,11 +286,7 @@ func TestMatMulGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 2x3 @ 3x2 = 2x2 matrix multiplication
 	aData := []float32{
@@ -373,11 +341,7 @@ func TestTransposeGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create 2x3 matrix
 	data := []float32{
@@ -425,11 +389,7 @@ func TestReLUGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensor with negative and positive values
 	data := []float32{-2, -1, 0, 1, 2, 3}
@@ -465,11 +425,7 @@ func TestSigmoidGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensor
 	data := []float32{-2, -1, 0, 1, 2}
@@ -504,11 +460,7 @@ func TestSoftmaxGPU(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensor (2x3 - 2 batches, 3 features each)
 	data := []float32{
@@ -557,11 +509,7 @@ func TestGPUOpsChain(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input tensors
 	aData := []float32{1, 2, 3, 4}
@@ -611,11 +559,7 @@ func TestGPUOpsChainComplex(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create input
 	data := []float32{-1, 0, 1, 2}
@@ -656,11 +600,7 @@ func TestGPUOpsInt32(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create int32 input tensors
 	aData := []int32{1, 2, 3, 4}

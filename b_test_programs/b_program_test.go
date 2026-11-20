@@ -25,9 +25,6 @@ func testDirectoryWithVm(t *testing.T, path string) {
 	}
 
 	for _, f := range files {
-		if f.Name() == "test_http.b" {
-			continue
-		}
 		if !strings.HasSuffix(f.Name(), ".b") {
 			continue
 		}
@@ -44,6 +41,20 @@ func TestAllProgramsInDirectoryWithVm(t *testing.T) {
 
 func TestAllGeneratedProgramsInDirectoryWithVm(t *testing.T) {
 	testDirectoryWithVm(t, "./generated")
+}
+
+// noAssertFiles lists .b programs that intentionally contain no assert()
+var noAssertFiles = map[string]string{
+	"abc.b":                        "helper module imported by test_import.b and test_import_specific.b, not a standalone test",
+	"numbermod1.b":                 "helper module imported by test_import_module_with_number.b, exercises module-level default values",
+	"shadowmod.b":                  "helper module imported by test_bug_param_shadowing_module_val.b",
+	"test_broken_for_in_map.b":     "regression repro: nested destructuring for-in loops, passing means it parses and runs",
+	"test_call_builtin_with_dot.b": "regression repro: builtin-dot-call syntax, passing means it runs without error",
+	"test_destructuring_map.b":     "regression repro: map destructuring in lambda parameters, passing means it runs without error",
+	"test_else_if.b":               "regression repro: else-if chains, prints the resulting value instead of asserting",
+	"test_env_issue.b":             "regression repro: closure over an outer variable, returns the value instead of asserting",
+	"test_import.b":                "tests import side effects only (calls into abc and foo.bar modules)",
+	"test_return_comp.b":           "regression repro: comprehension return types, prints them instead of asserting",
 }
 
 func executeBlueTestFileWithVm(dir string, f fs.DirEntry, t *testing.T) {
@@ -83,6 +94,15 @@ func executeBlueTestFileWithVm(dir string, f fs.DirEntry, t *testing.T) {
 	}
 	if staticBuild && (strings.HasPrefix(stringData, "#STATIC IGNORE") || strings.HasPrefix(stringData, "# STATIC IGNORE")) {
 		t.Skip("ignored in static builds")
+	}
+	// fail files with no assert() calls unless above.
+	if strings.Count(stringData, "assert(") == 0 {
+		if reason, ok := noAssertFiles[f.Name()]; ok {
+			t.Logf("File `%s` has no assert() calls (allowed: %s)", f.Name(), reason)
+		} else {
+			t.Errorf("File `%s` contains no assert() calls; add assertions or add the file to noAssertFiles in b_program_test.go", f.Name())
+			return
+		}
 	}
 	defer object.ClearGlobalState()
 	l := lexer.New(stringData, fpath)

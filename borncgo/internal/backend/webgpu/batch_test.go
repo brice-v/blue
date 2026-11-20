@@ -12,11 +12,7 @@ func TestNewBatch(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	batch := backend.NewBatch()
 	if batch == nil {
@@ -44,11 +40,7 @@ func TestBatchAdd(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	batch := backend.NewBatch()
 
@@ -72,11 +64,7 @@ func TestBatchSubmit(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	batch := backend.NewBatch()
 
@@ -102,11 +90,7 @@ func TestBatchSubmitEmpty(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	batch := backend.NewBatch()
 
@@ -122,11 +106,7 @@ func TestBatchMultipleOps(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create test tensors
 	shapeA := tensor.Shape{4}
@@ -178,11 +158,7 @@ func TestEvalWithBatch(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create a simple computation graph: c = a + b
 	shapeA := tensor.Shape{4}
@@ -274,11 +250,7 @@ func TestCollectDependencies(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Create a computation graph:
 	//     D
@@ -361,11 +333,7 @@ func TestCollectDependenciesNoOp(t *testing.T) {
 	if !computeAvailable {
 		t.Skip("WebGPU compute not available")
 	}
-	backend, err := New()
-	if err != nil {
-		t.Skipf("WebGPU not available: %v", err)
-	}
-	defer backend.Release()
+	backend := sharedTestBackend(t)
 
 	// Test 1: Already computed tensor
 	tensor1 := &GPUTensor{

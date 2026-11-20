@@ -1,6 +1,7 @@
 package object
 
 import (
+	"math"
 	"testing"
 )
 
@@ -195,4 +196,49 @@ func TestObjectsEqual(t *testing.T) {
 			t.Errorf("%s: ObjectsEqual = %v, want %v", tc.name, got, tc.want)
 		}
 	}
+}
+
+func TestMapNaNKeysSmallAndPromotedAgree(t *testing.T) {
+	build := func(n int) *Map {
+		m := &Map{Pairs: NewPairsMap()}
+		for i := range n {
+			m.Set(&Stringo{Value: "k" + string(rune('a'+i))}, &Integer{Value: int64(i)})
+		}
+		return m
+	}
+
+	profile := func(n int) []int {
+		m := build(n)
+		start := m.Pairs.Len()
+		nan := &Float{Value: math.NaN()}
+
+		m.Set(nan, &Integer{Value: 1})
+		afterFirstSet := m.Pairs.Len() - start
+		selfFound := boolToInt(m.Contains(nan))
+		otherFound := boolToInt(m.Contains(&Float{Value: math.NaN()}))
+
+		m.Set(nan, &Integer{Value: 2})
+		afterSecondSet := m.Pairs.Len() - start
+
+		beforeDelete := m.Pairs.Len()
+		m.Delete(nan)
+		afterDelete := m.Pairs.Len() - beforeDelete
+
+		return []int{afterFirstSet, selfFound, otherFound, afterSecondSet, afterDelete}
+	}
+
+	small := profile(0)
+	promoted := profile(smallMapThreshold + 1)
+	for i := range small {
+		if small[i] != promoted[i] {
+			t.Fatalf("small and promoted NaN behavior differ: small=%v promoted=%v", small, promoted)
+		}
+	}
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

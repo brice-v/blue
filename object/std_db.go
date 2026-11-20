@@ -22,7 +22,7 @@ var DbBuiltins = []*Builtin{
 		Name: "_db_open",
 		Fun: func(args ...Object) Object {
 			if len(args) != 2 {
-				return newInvalidArgCountError("db_open", len(args), 1, "")
+				return newInvalidArgCountError("db_open", len(args), 2, "")
 			}
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("db_open", 1, STRING_OBJ, args[0].Type())

@@ -6,16 +6,19 @@ import test_http_server
 fun main() {
     val server_pid = spawn(test_http_server.run, []);
     println("server_pid = #{server_pid}");
-    # This makes sure the server is up
-    for (true) {
-        time.sleep(1000);
+    # fail quickly if the spawned server never starts.
+    var server_up = false;
+    for (var i = 0; i < 30; i += 1) {
+        time.sleep(500);
         try {
             http.get("http://localhost:3001/");
+            server_up = true;
             break;
         } catch (ignored) {
             continue;
         }
     }
+    assert(server_up, "http server on localhost:3001 never came up within 30 attempts");
     val resp = http.get("http://localhost:3001/abc/AAAA/BBBB?name=Brice&email=brice%40example.com")
     println("resp = `#{resp}`");
     val expected_resp = "<p>url params: a=AAAA, b=BBBB | query_params: name=Brice, email=brice@example.com, headers="
@@ -155,6 +158,16 @@ fun main() {
     assert(ctx_handler_resp.cookies[0].name == 'SOME_NAME');
     assert(ctx_handler_resp.cookies[0].value == 'SOME_VALUE');
     assert(from_json(ctx_handler_resp.body) == [1,2,3]);
+
+    # Destructuring a full response (the pattern the old external-endpoint
+    # test_http.b used). The IIFE keeps the destructured locals out of
+    # main's scope: a local named `status`/`body` changes how later
+    # `resp.status`/`resp.body` dot accesses compile.
+    fun() {
+        var { status, body } = http.get("http://localhost:3001/ctx-handler", full_resp=true);
+        assert(status == 200);
+        assert(from_json(body) == [1,2,3]);
+    }();
 
     val sse_resp = fetch("http://localhost:3001/sse/Brice?q=hello", {method: 'GET', headers: {'Last-Event-ID': 'abc'}}, full_resp=true);
     println("sse_resp = #{sse_resp}");

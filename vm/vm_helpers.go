@@ -828,35 +828,41 @@ func handleSpecialFunctionArgs2(fn *object.Closure, varName string, c fiber.Ctx)
 		key := object.NameIndexKey{Name: p, Index: i}
 		switch p {
 		case "query_params":
-			if objectMap, ok := fn.Fun.SpecialFunctionParameters[key]; ok {
-				for k := range objectMap {
-					objectMap[k] = &object.Stringo{Value: c.Query(k.Name)}
+			fn.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
+				if objectMap, ok := sfp[key]; ok {
+					for k := range objectMap {
+						objectMap[k] = &object.Stringo{Value: c.Query(k.Name)}
+					}
 				}
-			}
+			})
 		case "cookies":
-			if objectMap, ok := fn.Fun.SpecialFunctionParameters[key]; ok {
-				for k := range objectMap {
-					objectMap[k] = &object.Stringo{Value: c.Cookies(k.Name)}
+			fn.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
+				if objectMap, ok := sfp[key]; ok {
+					for k := range objectMap {
+						objectMap[k] = &object.Stringo{Value: c.Cookies(k.Name)}
+					}
 				}
-			}
+			})
 		case varName:
 			contentType := c.Get("Content-Type")
 			body := strings.NewReader(string(c.Body()))
 			returnMap, err := decodeBodyToMap(contentType, body)
-			if objectMap, ok := fn.Fun.SpecialFunctionParameters[key]; ok {
-				for k := range objectMap {
-					if err != nil {
-						objectMap[k] = &object.Error{Message: err.Error()}
-						continue
-					}
-					s := k.Name
-					if v, ok := returnMap[s]; ok {
-						objectMap[k] = v
-					} else {
-						objectMap[k] = &object.Stringo{Value: c.FormValue(s)}
+			fn.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
+				if objectMap, ok := sfp[key]; ok {
+					for k := range objectMap {
+						if err != nil {
+							objectMap[k] = &object.Error{Message: err.Error()}
+							continue
+						}
+						s := k.Name
+						if v, ok := returnMap[s]; ok {
+							objectMap[k] = v
+						} else {
+							objectMap[k] = &object.Stringo{Value: c.FormValue(s)}
+						}
 					}
 				}
-			}
+			})
 		}
 	}
 }
@@ -1113,32 +1119,54 @@ func tryGetHttpActionAndMap(respObj object.Object) (isAction bool, action string
 }
 
 func (vm *VM) pushSpecialFunctionParameter(parameterIndex, listIndex int) error {
-	for k, v := range vm.currentFrame().cl.Fun.SpecialFunctionParameters {
-		if k.Index != parameterIndex {
-			continue
-		}
-		for kk, vv := range v {
-			if kk.Index != listIndex {
+	var (
+		found  bool
+		result object.Object
+	)
+	vm.currentFrame().cl.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
+		for k, v := range sfp {
+			if k.Index != parameterIndex {
 				continue
 			}
-			return vm.push(vv)
+			for kk, vv := range v {
+				if kk.Index != listIndex {
+					continue
+				}
+				found = true
+				result = vv
+				return
+			}
 		}
+	})
+	if !found {
+		// Default behavior if not found is to put empty string
+		return vm.push(object.EmptyString)
 	}
-	// Default behavior if not found is to put empty string
-	return vm.push(object.EmptyString)
+	return vm.push(result)
 }
 
 func (vm *VM) pushSpecialFunctionParameter2(name string) error {
-	for _, v := range vm.currentFrame().cl.Fun.SpecialFunctionParameters {
-		for kk, vv := range v {
-			if vv == nil || kk.Name != name {
-				continue
+	var (
+		found  bool
+		result object.Object
+	)
+	vm.currentFrame().cl.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
+		for _, v := range sfp {
+			for kk, vv := range v {
+				if vv == nil || kk.Name != name {
+					continue
+				}
+				found = true
+				result = vv
+				return
 			}
-			return vm.push(vv)
 		}
+	})
+	if !found {
+		// Default behavior if not found is to put empty string
+		return vm.push(object.EmptyString)
 	}
-	// Default behavior if not found is to put empty string
-	return vm.push(object.EmptyString)
+	return vm.push(result)
 }
 
 func (vm *VM) executeEvalOperation(strToEval object.Object) error {

@@ -46,7 +46,7 @@ var CsvBuiltins = []*Builtin{
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("parse", 1, STRING_OBJ, args[0].Type())
 			}
-			// parse(data, delimeter=',', named_fields=false, comment=null, lazy_quotes=false, trim_leading_space=false) {
+			// parse(data, delimiter=',', named_fields=false, comment=null, lazy_quotes=false, trim_leading_space=false) {
 			if args[1].Type() != STRING_OBJ {
 				return newPositionalTypeError("parse", 2, STRING_OBJ, args[1].Type())
 			}
@@ -63,7 +63,7 @@ var CsvBuiltins = []*Builtin{
 				return newPositionalTypeError("parse", 6, BOOLEAN_OBJ, args[5].Type())
 			}
 			data := args[0].(*Stringo).Value
-			delimeter := args[1].(*Stringo).Value
+			delimiter := args[1].(*Stringo).Value
 			if strings.HasPrefix(data, "http://") || strings.HasPrefix(data, "https://") {
 				d, err := downloadUrlAsCsv(data)
 				if err != nil {
@@ -72,7 +72,7 @@ var CsvBuiltins = []*Builtin{
 				data = d
 			} else if strings.HasSuffix(strings.TrimSpace(data), ".csv") || strings.HasSuffix(strings.TrimSpace(data), ".tsv") {
 				if strings.HasSuffix(strings.TrimSpace(data), ".tsv") {
-					delimeter = "\t"
+					delimiter = "\t"
 				}
 				d, err := readFile(data)
 				if err != nil {
@@ -94,10 +94,10 @@ var CsvBuiltins = []*Builtin{
 			}
 			lazyQuotes := args[4].(*Boolean).Value
 			trimLeadingSpace := args[5].(*Boolean).Value
-			if utf8.RuneCountInString(delimeter) != 1 {
-				return newError("parse error: delimeter length is not 1. got=%d '%s'", utf8.RuneCountInString(delimeter), delimeter)
+			if utf8.RuneCountInString(delimiter) != 1 {
+				return newError("parse error: delimiter length is not 1. got=%d '%s'", utf8.RuneCountInString(delimiter), delimiter)
 			}
-			dRune := []rune(delimeter)[0]
+			dRune := []rune(delimiter)[0]
 
 			reader := csv.NewReader(strings.NewReader(data))
 			reader.Comma = dRune
@@ -150,7 +150,7 @@ var CsvBuiltins = []*Builtin{
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`parse` parses the string or bytes as a CSV and returns the data as a list of objects",
-			signature:   "parse(data: str|bytes, delimeter: str=',', named_fields: bool=false, comment: str|null=null, lazy_quotes: bool=false, trim_leading_space: bool=false) -> list[any]",
+			signature:   "parse(data: str|bytes, delimiter: str=',', named_fields: bool=false, comment: str|null=null, lazy_quotes: bool=false, trim_leading_space: bool=false) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "parse(data) => list[any]",
 		}.String(),

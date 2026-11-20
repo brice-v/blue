@@ -615,14 +615,14 @@ var HttpBuiltins = []*Builtin{
 				return newPositionalTypeError("serve", 2, STRING_OBJ, args[1].Type())
 			}
 			if args[2].Type() != BOOLEAN_OBJ {
-				return newPositionalTypeError("seve", 3, BOOLEAN_OBJ, args[2].Type())
+				return newPositionalTypeError("serve", 3, BOOLEAN_OBJ, args[2].Type())
 			}
 			useEmbeddedLibWeb := args[2].(*Boolean).Value
 			addrPort := args[1].(*Stringo).Value
 			signal.Notify(interruptCh, os.Interrupt)
 			go func() {
 				<-interruptCh
-				fmt.Println("Interupt... Shutting down http server")
+				fmt.Println("Interrupt... Shutting down http server")
 				_ = app.Value.Shutdown()
 			}()
 			if useEmbeddedLibWeb {

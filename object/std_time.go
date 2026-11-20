@@ -18,7 +18,7 @@ var TimeBuiltins = []*Builtin{
 			}
 			i := args[0].(*Integer).Value
 			if i < 0 {
-				return newError("INTEGER argument to `sleep` must be > 0, got=%d", i)
+				return newError("`sleep` error: argument must be >= 0, got %d", i)
 			}
 			time.Sleep(time.Duration(i) * time.Millisecond)
 			return NULL
@@ -42,7 +42,7 @@ var TimeBuiltins = []*Builtin{
 			explanation: "`now` returns the current unix timestamp in milliseconds as an INTEGER",
 			signature:   "now() -> int",
 			errors:      "InvalidArgCount",
-			example:     "now(100) => 1703479130205",
+			example:     "now() => 1703479130205",
 		}.String(),
 	},
 	{
@@ -55,12 +55,16 @@ var TimeBuiltins = []*Builtin{
 				return newPositionalTypeError("parse", 1, STRING_OBJ, args[0].Type())
 			}
 			s := args[0].(*Stringo).Value
-			return &Integer{Value: carbon.Parse(s).StdTime().UnixMilli()}
+			c := carbon.Parse(s)
+			if c.HasError() {
+				return newError("`parse` error: invalid time string %q", s)
+			}
+			return &Integer{Value: c.StdTime().UnixMilli()}
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`parse` returns the parsed timestamp a unix timestamp in milliseconds as an INTEGER",
 			signature:   "parse(s: str) -> int",
-			errors:      "InvalidArgCount,PositionalType",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "parse('now') => 1703479130205",
 		}.String(),
 	},

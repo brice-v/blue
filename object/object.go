@@ -720,7 +720,7 @@ func (m *Map) Get(key Object) (MapPair, bool) {
 	if m.Pairs.Small() {
 		for i := range m.Pairs.vals {
 			pair := m.Pairs.vals[i]
-			if FastEqual(pair.Key, key) {
+			if mapKeyEqual(pair.Key, key) {
 				return pair, true
 			}
 		}
@@ -733,7 +733,7 @@ func (m *Map) Get(key Object) (MapPair, bool) {
 func (m *Map) Set(key, value Object) {
 	if m.Pairs.Small() {
 		for i := range m.Pairs.vals {
-			if FastEqual(m.Pairs.vals[i].Key, key) {
+			if mapKeyEqual(m.Pairs.vals[i].Key, key) {
 				m.Pairs.vals[i].Value = value
 				return
 			}
@@ -749,7 +749,7 @@ func (m *Map) Set(key, value Object) {
 func (m *Map) Delete(key Object) {
 	if m.Pairs.Small() {
 		for i := range m.Pairs.vals {
-			if FastEqual(m.Pairs.vals[i].Key, key) {
+			if mapKeyEqual(m.Pairs.vals[i].Key, key) {
 				m.Pairs.removeAt(i)
 				return
 			}
@@ -1013,11 +1013,23 @@ type CompiledFunction struct {
 }
 
 func (cf *CompiledFunction) ClearSpecialFunctionParameters() {
+	cf.locker.Lock()
+	defer cf.locker.Unlock()
 	for k, v := range cf.SpecialFunctionParameters {
 		for kk := range v {
 			cf.SpecialFunctionParameters[k][kk] = nil
 		}
 	}
+}
+
+// WithSpecialFunctionParameters runs fn with the full special parameter map
+// while holding cf.locker. A CompiledFunction can be shared across
+// concurrent VM runs, so all external readers and writers of this map must
+// go through this accessor.
+func (cf *CompiledFunction) WithSpecialFunctionParameters(fn func(m map[NameIndexKey]map[NameIndexKey]Object)) {
+	cf.locker.Lock()
+	defer cf.locker.Unlock()
+	fn(cf.SpecialFunctionParameters)
 }
 
 type NameIndexKey struct {

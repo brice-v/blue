@@ -57,9 +57,11 @@ dump_config | `dump_config` takes a MAP config and writes it to the given filepa
             |      type = 'BUILTIN'
             |      inspect = 'builtin__dump_config'
 ------------|----------------------------------------------------------------------------------------------------
-load_file   | `load_file` takes a filepath and returns a MAP of the configuration
+load_file   | `load_file` takes a filepath and returns the parsed configuration
+            |  as the JSON value it holds (a MAP for objects, but also a LIST,
+            |  INTEGER, STRING, ... depending on the file's top-level value)
             |  
-            |  load_file(filepath: str) -> map[str:str]
+            |  load_file(filepath: str) -> any(parsed json value)
             |  `load_file` returns the object version of the parsed config file (yaml, ini, toml, properties, json)
             |      Signature:  load_file(fpath: str) -> str(json)
             |      Error(s):   InvalidArgCount,PositionalType,CustomError

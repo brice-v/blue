@@ -66,58 +66,44 @@ fun download(url, filename="") {
     __download(url, filename)
 }
 
+fun __request_with_body(name, method, url, body, mime_type, full_resp) {
+    ## shared helper behind post/put/patch: sends `body` with the given
+    ## method and a content-type header (see those functions for docs)
+    if (mime_type.to_lower().startswith('content-type')) {
+        return error("`#{name}` error: mime_type should not start with 'content-type'");
+    }
+    val options = {
+        method: method,
+        body: body,
+        headers: {
+            'content-type': mime_type
+        }
+    };
+    fetch(url, options, full_resp=full_resp)
+}
+
 fun post(url, post_body, mime_type="application/json", full_resp=false) {
     ## `post` will send a POST request to the given url with the body as a string
     ## post_body should be a string in the format of the mime_type.
     ##
     ## post(url: str, post_body: str, mime_type: str="application/json", full_resp: bool=false)
-    if (mime_type.to_lower().startswith('content-type')) {
-        return error("`post` error: mime_type should not start with 'content-type'");
-    }
-    val options = {
-        method: 'POST',
-        body: post_body,
-        headers: {
-            'content-type': mime_type
-        }
-    };
-    fetch(url, options, full_resp=full_resp)
+    __request_with_body('post', 'POST', url, post_body, mime_type, full_resp)
 }
 
-fun put(url, put_body, mime_type="application/json", full_resp=false)  {
+fun put(url, put_body, mime_type="application/json", full_resp=false) {
     ## `put` will send a PUT request to the given url with the body as a string
     ## put_body should be a string in the format of the mime_type.
     ##
     ## put(url: str, put_body: str, mime_type: str="application/json", full_resp: bool=false)
-    if (mime_type.to_lower().startswith('content-type')) {
-        return error("`put` error: mime_type should not start with 'content-type'");
-    }
-    val options = {
-        method: 'PUT',
-        body: put_body,
-        headers: {
-            'content-type': mime_type
-        }
-    };
-    fetch(url, options, full_resp=full_resp)
+    __request_with_body('put', 'PUT', url, put_body, mime_type, full_resp)
 }
 
-fun patch(url, patch_body, mime_type="application/json", full_resp=false)  {
+fun patch(url, patch_body, mime_type="application/json", full_resp=false) {
     ## `patch` will send a PATCH request to the given url with the body as a string
     ## patch_body should be a string in the format of the mime_type.
     ##
     ## patch(url: str, patch_body: str, mime_type: str="application/json", full_resp: bool=false)
-    if (mime_type.to_lower().startswith('content-type')) {
-        return error("`patch` error: mime_type should not start with 'content-type'");
-    }
-    val options = {
-        method: 'PATCH',
-        body: patch_body,
-        headers: {
-            'content-type': mime_type
-        }
-    };
-    fetch(url, options, full_resp=full_resp)
+    __request_with_body('patch', 'PATCH', url, patch_body, mime_type, full_resp)
 }
 
 fun delete(url, full_resp=false) {

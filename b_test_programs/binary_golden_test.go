@@ -130,30 +130,31 @@ func TestRunGoldenCmdTimesOut(t *testing.T) {
 }
 
 // nondeterministicFiles print output that legitimately varies between two
-// runs (network payloads, timings, pids, metrics). We still require both
-// runs to exit identically.
+// runs (network payloads, timings, pids, metrics, HTTP Date headers, or
+// fiber startup banners that interleave with program output). We still
+// require both runs to exit identically.
 var nondeterministicFiles = map[string]bool{
-	"test_metrics.b":           true,
-	"test_crypto.b":            true, // bcrypt uses a random salt
-	"test_import_std.b":        true, // fetches a random fact over the network
-	"test_db.b":                true,
-	"test_psutil.b":            true,
-	"test_pids.b":              true,
-	"test_lots_of_processes.b": true,
+	"test_metrics.b":            true,
+	"test_crypto.b":             true, // bcrypt uses a random salt
+	"test_import_std.b":         true, // local http server; fiber banner interleaves nondeterministically
+	"test_http_response_full.b": true, // local http server; Date header and fiber banner interleave
+	"test_db.b":                 true,
+	"test_psutil.b":             true,
+	"test_pids.b":               true,
+	"test_lots_of_processes.b":  true,
 	"test_recv_from_same_pid_but_with_pubsub_instead.b": true,
 	"test_return_on_list_of_obj.b":                      true,
 	"test_time_parse_and_to_str.b":                      true,
 }
 
-// blockingFiles start servers or wait on network/interactive I/O; they are
-// excluded from the golden suite entirely (the base suite covers them).
+// blockingFiles start servers or wait on network/interactive I/O in ways
+// that do not fit the subprocess model; they are excluded from the golden
+// suite entirely (the in-process VM suite covers them).
 var blockingFiles = map[string]bool{
-	"test_http.b":               true,
-	"test_http_client.b":        true,
-	"test_http_response_full.b": true,
-	"test_http_server.b":        true,
-	"test_net_tcp.b":            true,
-	"test_net_udp.b":            true,
+	"test_http_client.b": true, // websocket + sse roundtrips; covered by the in-process VM suite
+	"test_http_server.b": true, // handler module driven by test_http_client.b; a direct run only registers handlers
+	"test_net_tcp.b":     true,
+	"test_net_udp.b":     true,
 }
 
 // windowsSkippedFiles block or time out on the Windows CI runners (spawn plus
