@@ -404,7 +404,7 @@ var Builtins = []*Builtin{
 			l := args[0].(*List)
 			args = args[1:]
 			l.Elements = append(l.Elements, args...)
-			return &Integer{Value: int64(len(l.Elements))}
+			return NewInteger(int64(len(l.Elements)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`push` puts the given args at the end of the LIST and mutates it. The value returned is the length after pushing",
@@ -456,7 +456,7 @@ var Builtins = []*Builtin{
 			copy(elems, args)
 			copy(elems[argsLength:argsLength+length], l.Elements)
 			l.Elements = elems
-			return &Integer{Value: int64(len(l.Elements))}
+			return NewInteger(int64(len(l.Elements)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`unshift` prepends the LIST with the given arguments and mutates it. The new length is returned",
@@ -752,6 +752,9 @@ var Builtins = []*Builtin{
 			}
 			elements := args[0].(*List).Elements
 			for _, e := range elements {
+				if !IsHashable(e) {
+					return newError("`set` error: unusable as a set element: %s", e.Type())
+				}
 				hashKey := HashObject(e)
 				resultSet.Elements.Set(hashKey, SetPair{Value: e, Present: struct{}{}})
 			}
@@ -773,13 +776,13 @@ var Builtins = []*Builtin{
 			}
 			switch args[0].Type() {
 			case FLOAT_OBJ:
-				return &Integer{Value: int64(args[0].(*Float).Value)}
+				return NewInteger(int64(args[0].(*Float).Value))
 			case UINTEGER_OBJ:
-				return &Integer{Value: int64(args[0].(*UInteger).Value)}
+				return NewInteger(int64(args[0].(*UInteger).Value))
 			case BIG_INTEGER_OBJ:
-				return &Integer{Value: args[0].(*BigInteger).Value.Int64()}
+				return NewInteger(args[0].(*BigInteger).Value.Int64())
 			case BIG_FLOAT_OBJ:
-				return &Integer{Value: args[0].(*BigFloat).Value.IntPart()}
+				return NewInteger(args[0].(*BigFloat).Value.IntPart())
 			case INTEGER_OBJ:
 				return args[0]
 			case STRING_OBJ:
@@ -788,7 +791,7 @@ var Builtins = []*Builtin{
 				if err != nil {
 					return newError("`int` error: %s", err.Error())
 				}
-				return &Integer{Value: i}
+				return NewInteger(i)
 			default:
 				return newError("`int` error: unsupported type '%s'", args[0].Type())
 			}
@@ -1547,15 +1550,15 @@ var Builtins = []*Builtin{
 			if err != nil {
 				return newError("`stat` error: %s", err.Error())
 			}
-			m := NewOrderedMap[string, Object]()
-			m.Set("name", &Stringo{Value: fi.Name()})
-			m.Set("size", NewInteger(fi.Size()))
-			m.Set("mode", &Stringo{Value: fi.Mode().String()})
-			m.Set("mode_int", NewInteger(int64(fi.Mode().Perm())))
-			m.Set("is_dir", nativeToBooleanObject(fi.IsDir()))
-			m.Set("mtime", NewInteger(fi.ModTime().UnixMilli()))
-			m.Set("mtime_str", &Stringo{Value: fi.ModTime().Format(time.RFC3339)})
-			return CreateMapObjectForGoMap(*m)
+			m := NewMapWithSize(7)
+			m.SetStrKey("name", &Stringo{Value: fi.Name()})
+			m.SetStrKey("size", NewInteger(fi.Size()))
+			m.SetStrKey("mode", &Stringo{Value: fi.Mode().String()})
+			m.SetStrKey("mode_int", NewInteger(int64(fi.Mode().Perm())))
+			m.SetStrKey("is_dir", nativeToBooleanObject(fi.IsDir()))
+			m.SetStrKey("mtime", NewInteger(fi.ModTime().UnixMilli()))
+			m.SetStrKey("mtime_str", &Stringo{Value: fi.ModTime().Format(time.RFC3339)})
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`stat` returns map with name,size,mode,is_dir,mtime for path",
@@ -1773,7 +1776,7 @@ var Builtins = []*Builtin{
 				return newInvalidArgCountError("environ", len(args), 0, "")
 			}
 			env := os.Environ()
-			m := NewOrderedMap[string, Object]()
+			m := NewMapWithSize(len(env))
 			for _, e := range env {
 				parts := strings.SplitN(e, "=", 2)
 				k := parts[0]
@@ -1781,9 +1784,9 @@ var Builtins = []*Builtin{
 				if len(parts) == 2 {
 					v = parts[1]
 				}
-				m.Set(k, &Stringo{Value: v})
+				m.SetStrKey(k, &Stringo{Value: v})
 			}
-			return CreateMapObjectForGoMap(*m)
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`environ` returns map of all env vars",
@@ -2602,13 +2605,13 @@ var Builtins = []*Builtin{
 			}
 			if len(args) == 0 {
 				// Get total count of subscribers
-				return &Integer{Value: int64(PubSubBroker.GetTotalSubscribers())}
+				return NewInteger(int64(PubSubBroker.GetTotalSubscribers()))
 			}
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("get_subscriber_count", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			return &Integer{Value: int64(PubSubBroker.GetNumSubscribersForTopic(topic))}
+			return NewInteger(int64(PubSubBroker.GetNumSubscribersForTopic(topic)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`get_subscriber_count` returns the number of subscribers for a topic, if there is no topic passed in the total subscribers are returned",
@@ -2627,8 +2630,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_put", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			kvMu.Lock()
-			defer kvMu.Unlock()
+			kvMutex.Lock()
+			defer kvMutex.Unlock()
 			var m *Map
 			m, ok := KVMap.Load(topic)
 			if !ok {
@@ -2662,8 +2665,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_get", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			kvMu.Lock()
-			defer kvMu.Unlock()
+			kvMutex.RLock()
+			defer kvMutex.RUnlock()
 			var m *Map
 			m, ok := KVMap.Load(topic)
 			if !ok {
@@ -2695,8 +2698,8 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_delete", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			kvMu.Lock()
-			defer kvMu.Unlock()
+			kvMutex.Lock()
+			defer kvMutex.Unlock()
 			if len(args) == 1 {
 				// If its 1 we want to delete a topic, and the associated map
 				KVMap.Delete(topic)
@@ -2863,7 +2866,7 @@ var Builtins = []*Builtin{
 			if len(args) != 0 {
 				return newInvalidArgCountError("num_cpu", len(args), 0, "")
 			}
-			return &Integer{Value: int64(runtime.NumCPU())}
+			return NewInteger(int64(runtime.NumCPU()))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`num_cpu` returns the number of cpus available to the blue process",
@@ -2878,7 +2881,7 @@ var Builtins = []*Builtin{
 			if len(args) != 0 {
 				return newInvalidArgCountError("num_process", len(args), 0, "")
 			}
-			return &Integer{Value: int64(runtime.NumGoroutine())}
+			return NewInteger(int64(runtime.NumGoroutine()))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`num_process` returns the number of processes used by the runtime",
@@ -2893,7 +2896,7 @@ var Builtins = []*Builtin{
 			if len(args) != 0 {
 				return newInvalidArgCountError("num_max_cpu", len(args), 0, "")
 			}
-			return &Integer{Value: int64(runtime.GOMAXPROCS(-1))}
+			return NewInteger(int64(runtime.GOMAXPROCS(-1)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`num_max_cpu` returns the max number of cpus available to the runtime",
@@ -2908,7 +2911,7 @@ var Builtins = []*Builtin{
 			if len(args) != 0 {
 				return newInvalidArgCountError("num_os_thread", len(args), 0, "")
 			}
-			return &Integer{Value: int64(pprof.Lookup("threadcreate").Count())}
+			return NewInteger(int64(pprof.Lookup("threadcreate").Count()))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`num_os_thread` returns the number of os threads being used by the runtime",
@@ -2927,7 +2930,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("set_max_cpu", 1, INTEGER_OBJ, args[0].Type())
 			}
 			i := int(args[0].(*Integer).Value)
-			return &Integer{Value: int64(runtime.GOMAXPROCS(i))}
+			return NewInteger(int64(runtime.GOMAXPROCS(i)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`set_max_cpu` sets the max number of cpus for the runtime and returns the previous setting. if arg < 1 => defaults to current number of cpus",
@@ -2946,7 +2949,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("set_gc_percent", 1, INTEGER_OBJ, args[0].Type())
 			}
 			i := int(args[0].(*Integer).Value)
-			return &Integer{Value: int64(debug.SetGCPercent(i))}
+			return NewInteger(int64(debug.SetGCPercent(i)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`set_gc_percent` sets the gc target percentage and returns the previous setting. a lower setting essentially limits the memory, 100 is default, and negative numbers turn gc off",
@@ -2978,42 +2981,42 @@ var Builtins = []*Builtin{
 			}
 			var s runtime.MemStats
 			runtime.ReadMemStats(&s)
-			mapObj := NewOrderedMap[string, Object]()
-			mapObj.Set("alloc", &Stringo{Value: formatBytes(s.Alloc)})
-			mapObj.Set("total-alloc", &Stringo{Value: formatBytes(s.TotalAlloc)})
-			mapObj.Set("sys", &Stringo{Value: formatBytes(s.Sys)})
-			mapObj.Set("lookups", &UInteger{Value: s.Lookups})
-			mapObj.Set("mallocs", &UInteger{Value: s.Mallocs})
-			mapObj.Set("frees", &UInteger{Value: s.Frees})
-			mapObj.Set("heap-alloc", &Stringo{Value: formatBytes(s.HeapAlloc)})
-			mapObj.Set("heap-sys", &Stringo{Value: formatBytes(s.HeapSys)})
-			mapObj.Set("heap-idle", &Stringo{Value: formatBytes(s.HeapIdle)})
-			mapObj.Set("heap-in-use", &Stringo{Value: formatBytes(s.HeapInuse)})
-			mapObj.Set("heap-released", &Stringo{Value: formatBytes(s.HeapReleased)})
-			mapObj.Set("heap-objects", &UInteger{Value: s.HeapObjects})
-			mapObj.Set("stack-in-use", &Stringo{Value: formatBytes(s.StackInuse)})
-			mapObj.Set("stack-sys", &Stringo{Value: formatBytes(s.StackSys)})
-			mapObj.Set("stack-mspan-inuse", &Stringo{Value: formatBytes(s.MSpanInuse)})
-			mapObj.Set("stack-mspan-sys", &Stringo{Value: formatBytes(s.MSpanSys)})
-			mapObj.Set("stack-mcache-inuse", &Stringo{Value: formatBytes(s.MCacheInuse)})
-			mapObj.Set("stack-mcache-sys", &Stringo{Value: formatBytes(s.MCacheSys)})
-			mapObj.Set("other-sys", &Stringo{Value: formatBytes(s.OtherSys)})
-			mapObj.Set("gc-sys", &Stringo{Value: formatBytes(s.GCSys)})
-			mapObj.Set("next-gc: when heap-alloc >=", &Stringo{Value: formatBytes(s.NextGC)})
+			m := NewMapWithSize(30)
+			m.SetStrKey("alloc", &Stringo{Value: formatBytes(s.Alloc)})
+			m.SetStrKey("total-alloc", &Stringo{Value: formatBytes(s.TotalAlloc)})
+			m.SetStrKey("sys", &Stringo{Value: formatBytes(s.Sys)})
+			m.SetStrKey("lookups", &UInteger{Value: s.Lookups})
+			m.SetStrKey("mallocs", &UInteger{Value: s.Mallocs})
+			m.SetStrKey("frees", &UInteger{Value: s.Frees})
+			m.SetStrKey("heap-alloc", &Stringo{Value: formatBytes(s.HeapAlloc)})
+			m.SetStrKey("heap-sys", &Stringo{Value: formatBytes(s.HeapSys)})
+			m.SetStrKey("heap-idle", &Stringo{Value: formatBytes(s.HeapIdle)})
+			m.SetStrKey("heap-in-use", &Stringo{Value: formatBytes(s.HeapInuse)})
+			m.SetStrKey("heap-released", &Stringo{Value: formatBytes(s.HeapReleased)})
+			m.SetStrKey("heap-objects", &UInteger{Value: s.HeapObjects})
+			m.SetStrKey("stack-in-use", &Stringo{Value: formatBytes(s.StackInuse)})
+			m.SetStrKey("stack-sys", &Stringo{Value: formatBytes(s.StackSys)})
+			m.SetStrKey("stack-mspan-inuse", &Stringo{Value: formatBytes(s.MSpanInuse)})
+			m.SetStrKey("stack-mspan-sys", &Stringo{Value: formatBytes(s.MSpanSys)})
+			m.SetStrKey("stack-mcache-inuse", &Stringo{Value: formatBytes(s.MCacheInuse)})
+			m.SetStrKey("stack-mcache-sys", &Stringo{Value: formatBytes(s.MCacheSys)})
+			m.SetStrKey("other-sys", &Stringo{Value: formatBytes(s.OtherSys)})
+			m.SetStrKey("gc-sys", &Stringo{Value: formatBytes(s.GCSys)})
+			m.SetStrKey("next-gc: when heap-alloc >=", &Stringo{Value: formatBytes(s.NextGC)})
 			lastGC := "-"
 			if s.LastGC != 0 {
 				lastGC = fmt.Sprint(time.Unix(0, int64(s.LastGC)))
 			}
-			mapObj.Set("last-gc", &Stringo{Value: lastGC})
-			mapObj.Set("gc-pause-total", &Stringo{Value: time.Duration(s.PauseTotalNs).String()})
-			mapObj.Set("gc-pause", &UInteger{Value: s.PauseNs[(s.NumGC+255)%256]})
-			mapObj.Set("gc-pause-end", &UInteger{Value: s.PauseEnd[(s.NumGC+255)%256]})
-			mapObj.Set("num-gc", &UInteger{Value: uint64(s.NumGC)})
-			mapObj.Set("num-forced-gc", &UInteger{Value: uint64(s.NumForcedGC)})
-			mapObj.Set("gc-cpu-fraction", &Float{Value: s.GCCPUFraction})
-			mapObj.Set("enable-gc", &Boolean{Value: s.EnableGC})
-			mapObj.Set("debug-gc", &Boolean{Value: s.DebugGC})
-			return CreateMapObjectForGoMap(*mapObj)
+			m.SetStrKey("last-gc", &Stringo{Value: lastGC})
+			m.SetStrKey("gc-pause-total", &Stringo{Value: time.Duration(s.PauseTotalNs).String()})
+			m.SetStrKey("gc-pause", &UInteger{Value: s.PauseNs[(s.NumGC+255)%256]})
+			m.SetStrKey("gc-pause-end", &UInteger{Value: s.PauseEnd[(s.NumGC+255)%256]})
+			m.SetStrKey("num-gc", &UInteger{Value: uint64(s.NumGC)})
+			m.SetStrKey("num-forced-gc", &UInteger{Value: uint64(s.NumForcedGC)})
+			m.SetStrKey("gc-cpu-fraction", &Float{Value: s.GCCPUFraction})
+			m.SetStrKey("enable-gc", nativeToBooleanObject(s.EnableGC))
+			m.SetStrKey("debug-gc", nativeToBooleanObject(s.DebugGC))
+			return m
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`get_mem_stats` returns the runtime memory stats",
@@ -3079,7 +3082,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("set_max_stack", 1, INTEGER_OBJ, args[0].Type())
 			}
 			i := int(args[0].(*Integer).Value)
-			return &Integer{Value: int64(debug.SetMaxStack(i))}
+			return NewInteger(int64(debug.SetMaxStack(i)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`set_max_stack` sets the max amount of memory that can be used by blue process, only limiting future stack sizes and returning previous setting",
@@ -3098,7 +3101,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("set_max_threads", 1, INTEGER_OBJ, args[0].Type())
 			}
 			i := int(args[0].(*Integer).Value)
-			return &Integer{Value: int64(debug.SetMaxThreads(i))}
+			return NewInteger(int64(debug.SetMaxThreads(i)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`set_max_threads` sets the max number of os threads the program can use and returns the previous setting",
@@ -3117,7 +3120,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("set_mem_limit", 1, INTEGER_OBJ, args[0].Type())
 			}
 			i := args[0].(*Integer).Value
-			return &Integer{Value: debug.SetMemoryLimit(i)}
+			return NewInteger(debug.SetMemoryLimit(i))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`set_mem_limit` sets the soft max memory limit of the program, returning the previous setting, a negative limit retuns the current setting",
@@ -3642,7 +3645,7 @@ var Builtins = []*Builtin{
 			}
 			s := args[0].(*Stringo).Value
 			subs := args[1].(*Stringo).Value
-			return &Integer{Value: int64(strings.Index(s, subs))}
+			return NewInteger(int64(strings.Index(s, subs)))
 		},
 		HelpStr: helpStrArgs{
 			explanation: "`index_of` returns the INTEGER index of the given STRING substring",
@@ -3852,6 +3855,32 @@ var Builtins = []*Builtin{
 			signature:   "matches(arg0: str|regex, arg1: str|regex) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "matches('hello', re('hello')) => true  ||  matches(/hello/, 'hello') => true",
+		}.String(),
+	},
+	{
+		Name: "_to_fixed",
+		Fun: func(args ...Object) Object {
+			err := checkArgCount("to_fixed", 2, args)
+			if err != nil {
+				return err
+			}
+			err = checkArgType("to_fixed", 1, FLOAT_OBJ, args)
+			if err != nil {
+				return err
+			}
+			err = checkArgType("to_fixed", 2, INTEGER_OBJ, args)
+			if err != nil {
+				return err
+			}
+			n := args[0].(*Float).Value
+			dp := int(args[1].(*Integer).Value)
+			return &Stringo{Value: strconv.FormatFloat(n, 'f', dp, 64)}
+		},
+		HelpStr: helpStrArgs{
+			explanation: "`to_fixed` returns a float converted to string with fixed number of decimal places. n is converted to float",
+			signature:   "to_fixed(n: float, dp: int=0) -> str",
+			errors:      "InvalidArgCount",
+			example:     "to_fixed(1.234) => '1.23'",
 		}.String(),
 	},
 	{

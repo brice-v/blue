@@ -4,16 +4,14 @@ import (
 	"sync"
 )
 
+const subscriberMessageBuffer = 64
+
 type Subscriber struct {
-	id       uint64              // id of subscriber
-	messages chan *Message       // messages channel
-	topics   map[string]struct{} // topics it is subscribed to.
-	active   bool                // if given subscriber is active
-
-	mutex sync.RWMutex // guards topics and active
-
-	// done is closed once by destruct. messages must never be closed:
-	// Signal would race into a send on a closed channel.
+	id        uint64
+	messages  chan *Message
+	topics    map[string]struct{}
+	active    bool
+	mutex     sync.Mutex
 	done      chan struct{}
 	closeOnce sync.Once
 }
@@ -21,7 +19,7 @@ type Subscriber struct {
 func createNewSubscriber(pid uint64) (uint64, *Subscriber) {
 	return pid, &Subscriber{
 		id:       pid,
-		messages: make(chan *Message),
+		messages: make(chan *Message, subscriberMessageBuffer),
 		topics:   map[string]struct{}{},
 		active:   true,
 		done:     make(chan struct{}),
@@ -29,23 +27,20 @@ func createNewSubscriber(pid uint64) (uint64, *Subscriber) {
 }
 
 func (s *Subscriber) AddTopic(topic string) {
-	// add topic to the subscriber
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	s.topics[topic] = struct{}{}
 }
 
 func (s *Subscriber) RemoveTopic(topic string) {
-	// remove topic from the subscriber
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 	delete(s.topics, topic)
 }
 
-// Topics returns a snapshot of the subscriber's topics.
-func (s *Subscriber) Topics() []string {
-	s.mutex.RLock()
-	defer s.mutex.RUnlock()
+func (s *Subscriber) topicsSnapshot() []string {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
 	topics := make([]string, 0, len(s.topics))
 	for topic := range s.topics {
 		topics = append(topics, topic)
@@ -54,31 +49,45 @@ func (s *Subscriber) Topics() []string {
 }
 
 func (s *Subscriber) destruct() {
-	// destructor for subscriber.
-	s.closeOnce.Do(func() { close(s.done) })
-	s.mutex.Lock()
-	s.active = false
-	s.mutex.Unlock()
+	s.closeOnce.Do(func() {
+		s.mutex.Lock()
+		s.active = false
+		s.mutex.Unlock()
+		close(s.done)
+	})
 }
 
 func (s *Subscriber) Signal(msg *Message) {
-	// Gets the message from the channel, dropping it if the subscriber
-	// was destructed first.
+	select {
+	case <-s.done:
+		return
+	default:
+	}
+	s.mutex.Lock()
+	active := s.active
+	s.mutex.Unlock()
+	if !active {
+		return
+	}
 	select {
 	case s.messages <- msg:
-	case <-s.done:
+	default:
 	}
 }
 
 func (s *Subscriber) PollMessage() Object {
-	// Listens to the message channel, prints once received.
+	select {
+	case <-s.done:
+		return newError("`recv` error: subscriber is closed")
+	default:
+	}
 	select {
 	case msg := <-s.messages:
-		mapObj := NewOrderedMap[string, Object]()
-		mapObj.Set("topic", &Stringo{Value: msg.getTopic()})
-		mapObj.Set("msg", msg.getMessage())
-		return CreateMapObjectForGoMap(*mapObj)
+		m := NewMapWithSize(2)
+		m.SetStrKey("topic", &Stringo{Value: msg.getTopic()})
+		m.SetStrKey("msg", msg.getMessage())
+		return m
 	case <-s.done:
-		return newError("`recv` error: subscriber channel was closed")
+		return newError("`recv` error: subscriber is closed")
 	}
 }

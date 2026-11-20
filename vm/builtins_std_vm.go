@@ -37,7 +37,7 @@ func GetStdBuiltinWithVm(mod, name string, vm *VM) func(args ...object.Object) o
 			if vm.wsTemplate == nil {
 				vm.wsMu.Lock()
 				if vm.wsTemplate == nil {
-					vm.wsTemplate = vm.Clone(vm.PID)
+					vm.wsTemplate = vm.CloneWithGlobalsOwned(vm.PID)
 				}
 				vm.wsMu.Unlock()
 			}
@@ -55,6 +55,11 @@ func GetStdBuiltinWithVm(mod, name string, vm *VM) func(args ...object.Object) o
 		return builtin.Fun
 	case "num":
 		if builtin := numVmBuiltin(name, vm); builtin != nil {
+			return builtin.Fun
+		}
+		return unresolvableStdBuiltin(mod, name)
+	case "math":
+		if builtin := mathVmBuiltin(name, vm); builtin != nil {
 			return builtin.Fun
 		}
 		return unresolvableStdBuiltin(mod, name)
@@ -93,7 +98,12 @@ func createHttpHandleBuiltin(vm *VM, isHandleUse bool) *object.Builtin {
 			method := strings.ToUpper(args[3].(*object.Stringo).Value)
 			pattern := args[1].(*object.Stringo).Value
 			fun := args[2].(*object.Closure)
-			goFiberFunc := func(c fiber.Ctx) error {
+			goFiberFunc := func(c fiber.Ctx) (err error) {
+				defer func() {
+					if r := recover(); r != nil {
+						err = c.Status(fiber.StatusInternalServerError).SendString("internal server error")
+					}
+				}()
 				return processHandlerFn(vm, fun, c, method)
 			}
 			if isHandleUse {
@@ -125,11 +135,7 @@ func createHttpHandleBuiltin(vm *VM, isHandleUse bool) *object.Builtin {
 }
 
 func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) error {
-	ok, respObj, errors := prepareAndApplyHttpHandleFn(vm, fn, c, method)
-	if !ok {
-		return c.Status(fiber.StatusInternalServerError).JSON(errors)
-	}
-	// First check if the respObj is a MAP and if its a valid http handler response action
+	handlerVM, respObj := prepareAndApplyHttpHandleFn(vm, fn, c, method)
 	if respObj.Type() == object.MAP_OBJ {
 		isAction, action, m := tryGetHttpActionAndMap(respObj)
 		if isAction {
@@ -192,9 +198,9 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 		if respObj.Type() == object.NULL_OBJ {
 			return c.SendStatus(fiber.StatusOK)
 		} else {
-			obj := blueObjToJsonObject(respObj)
+			obj := object.BlueObjToJsonObject(respObj)
 			if isError(obj) {
-				errors := getErrorTokenTraceAsJsonWithError(vm, obj.(*object.Error).Message).([]string)
+				errors := getErrorTokenTraceAsJsonWithError(handlerVM, obj.(*object.Error).Message).([]string)
 				errors = append(errors, fmt.Sprintf("%s Response Type is not STRING, valid JSON, or NULL. got=%s", method, obj.Type()))
 				return c.Status(fiber.StatusInternalServerError).JSON(errors)
 			} else {
@@ -206,7 +212,7 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 					}
 				}
 			}
-			errors := getErrorTokenTraceAsJson(vm).([]string)
+			errors := getErrorTokenTraceAsJson(handlerVM).([]string)
 			errors = append(errors, fmt.Sprintf("%s Response Type is not NULL or STRING. got=%s", method, respObj.Type()))
 			return c.Status(fiber.StatusInternalServerError).JSON(errors)
 		}
@@ -239,9 +245,9 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 		} else {
 			// If the value returned here would be a valid JSON root node then we will return it
 			// assuming it all works (ie. if a list - all the values are valid JSON)
-			obj := blueObjToJsonObject(respObj)
+			obj := object.BlueObjToJsonObject(respObj)
 			if isError(obj) {
-				errors := getErrorTokenTraceAsJsonWithError(vm, obj.(*object.Error).Message).([]string)
+				errors := getErrorTokenTraceAsJsonWithError(handlerVM, obj.(*object.Error).Message).([]string)
 				errors = append(errors, "error converting object to JSON")
 				return c.Status(fiber.StatusInternalServerError).JSON(errors)
 			}
@@ -252,7 +258,7 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 					return c.Send(respStrBs)
 				}
 			}
-			errors := getErrorTokenTraceAsJson(vm).([]string)
+			errors := getErrorTokenTraceAsJson(handlerVM).([]string)
 			errors = append(errors, "STRING NOT RETURNED FROM JSON CONVERSION")
 			return c.Status(fiber.StatusInternalServerError).JSON(errors)
 		}
@@ -313,7 +319,6 @@ func createHttpHandleWSBuiltin(vm *VM) *object.Builtin {
 				}
 				returnObj := connVm.applyFunctionFastWithMultipleArgs(connFn, fnArgs)
 				if isError(returnObj) {
-
 					if !disableHttpServerDebug {
 						fmt.Printf("%s`handle_ws` error: %s\n", consts.VM_ERROR_PREFIX, returnObj.(*object.Error).Message)
 					}
@@ -434,11 +439,11 @@ func handleSpecialFunctionArgs(fn *object.Closure, c *websocket.Conn) {
 	}
 }
 
-// cloneHandlerClosure returns a copy of fn whose compiled function carries a
-// private copy of SpecialFunctionParameters so concurrent handlers never write
-// to the same default parameter maps. Bytecode is immutable at runtime and
-// shared safely; free variables are shared as well.
 func cloneHandlerClosure(fn *object.Closure) *object.Closure {
+	return cloneHandlerClosureWithFree(fn, true)
+}
+
+func cloneHandlerClosureWithFree(fn *object.Closure, cloneFree bool) *object.Closure {
 	var sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object
 	if fn.Fun.SpecialFunctionParameters != nil {
 		sfp = make(map[object.NameIndexKey]map[object.NameIndexKey]object.Object, len(fn.Fun.SpecialFunctionParameters))
@@ -459,13 +464,13 @@ func cloneHandlerClosure(fn *object.Closure) *object.Closure {
 		SpecialFunctionParameters: sfp,
 		HelpStr:                   fn.Fun.HelpStr,
 	}
-	return &object.Closure{Fun: fun, Free: fn.Free}
+	free := fn.Free
+	if cloneFree {
+		free = object.CloneSlice(fn.Free)
+	}
+	return &object.Closure{Fun: fun, Free: free}
 }
 
-// unresolvableBuiltin returns a builtin that reports an unresolvable name.
-//
-// It is the core-module counterpart to unresolvableStdBuiltin: a name that the
-// builtin table does not know becomes a blue error rather than a process crash.
 func unresolvableBuiltin(name string) func(args ...object.Object) object.Object {
 	return func(args ...object.Object) object.Object {
 		if name == "" {

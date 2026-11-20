@@ -9,85 +9,32 @@ import (
 	"math"
 	"net/http"
 	"os/exec"
-	"runtime"
 	"runtime/metrics"
+	"slices"
 	"strings"
 )
 
-// CreateBasicMapObject creates an object that looks like {'t': objType, 'v': objValue}
-// This is currently being used for `spawn` and `db.open()` so that a unique return value
-// is created (and it allows the functions defined for them to work)
+const (
+	maxSerializeDepth = 512
+	MaxJSONDepth      = 512
+)
+
 func CreateBasicMapObject(objType string, objValue uint64) *Map {
-	m := &Map{
-		Pairs: NewPairsMapWithSize(1),
-	}
-	typeKeyStr := &Stringo{Value: "t"}
-	typeValueStr := &Stringo{Value: objType}
-
-	typeKeyHashedKey := HashObject(typeKeyStr)
-	typeKeyHashKey := HashKey{Type: STRING_OBJ, Value: typeKeyHashedKey}
-	m.Pairs.Set(typeKeyHashKey, MapPair{
-		Key:   typeKeyStr,
-		Value: typeValueStr,
-	})
-
-	valueKeyStr := &Stringo{Value: "v"}
-	valueValueStr := &UInteger{Value: objValue}
-
-	valueKeyHashedKey := HashObject(valueKeyStr)
-	valueKeyHashKey := HashKey{Type: STRING_OBJ, Value: valueKeyHashedKey}
-	m.Pairs.Set(valueKeyHashKey, MapPair{
-		Key:   valueKeyStr,
-		Value: valueValueStr,
-	})
-
+	m := NewMapWithSize(2)
+	m.SetStrKey("t", &Stringo{Value: objType})
+	m.SetStrKey("v", &UInteger{Value: objValue})
 	return m
 }
 
 func CreateBasicMapObjectForGoObj[T any](objType string, goObj *GoObj[T]) *Map {
-	m := &Map{
-		Pairs: NewPairsMapWithSize(1),
-	}
-	typeKeyStr := &Stringo{Value: "t"}
-	typeValueStr := &Stringo{Value: objType}
-
-	typeKeyHashedKey := HashObject(typeKeyStr)
-	typeKeyHashKey := HashKey{Type: STRING_OBJ, Value: typeKeyHashedKey}
-	m.Pairs.Set(typeKeyHashKey, MapPair{
-		Key:   typeKeyStr,
-		Value: typeValueStr,
-	})
-
-	valueKeyStr := &Stringo{Value: "v"}
-
-	valueKeyHashedKey := HashObject(valueKeyStr)
-	valueKeyHashKey := HashKey{Type: STRING_OBJ, Value: valueKeyHashedKey}
-	m.Pairs.Set(valueKeyHashKey, MapPair{
-		Key:   valueKeyStr,
-		Value: goObj,
-	})
-
+	m := NewMapWithSize(2)
+	m.SetStrKey("t", &Stringo{Value: objType})
+	m.SetStrKey("v", goObj)
 	return m
 }
 
-func CreateMapObjectForGoMap(input OrderedMap2[string, Object]) *Map {
-	m := &Map{
-		Pairs: NewPairsMapWithSize(len(input.Keys)),
-	}
-
-	for _, k := range input.Keys {
-		v, _ := input.Get(k)
-		kStr := &Stringo{Value: k}
-
-		hkStr := HashObject(kStr)
-		hk := HashKey{Type: STRING_OBJ, Value: hkStr}
-		m.Pairs.Set(hk, MapPair{
-			Key:   kStr,
-			Value: v,
-		})
-	}
-
-	return m
+func NewMapWithSize(size int) *Map {
+	return &Map{Pairs: NewPairsMapWithSize(size)}
 }
 
 func createHelpStringForObject(name, desc string, obj Object) string {
@@ -162,7 +109,7 @@ func blueObjectToGoObject(blueObject Object) (any, error) {
 			return nil, fmt.Errorf("blueObjectToGoObject: Map must only have STRING, INTEGER, or FLOAT keys")
 		}
 		if allStrings {
-			pairs := NewOrderedMap[string, any]()
+			pairs := NewOrderedMapWithSize[string, any](m.Pairs.Len())
 			for _, k := range m.Pairs.Keys {
 				mp, _ := m.Pairs.Get(k)
 				if mp.Value.Type() == MAP_OBJ {
@@ -176,7 +123,7 @@ func blueObjectToGoObject(blueObject Object) (any, error) {
 			}
 			return pairs, nil
 		} else if allInts {
-			pairs := NewOrderedMap[int64, any]()
+			pairs := NewOrderedMapWithSize[int64, any](m.Pairs.Len())
 			for _, k := range m.Pairs.Keys {
 				mp, _ := m.Pairs.Get(k)
 				if mp.Value.Type() == MAP_OBJ {
@@ -191,7 +138,7 @@ func blueObjectToGoObject(blueObject Object) (any, error) {
 			return pairs, nil
 		} else {
 			// Floats
-			pairs := NewOrderedMap[float64, any]()
+			pairs := NewOrderedMapWithSize[float64, any](m.Pairs.Len())
 			for _, k := range m.Pairs.Keys {
 				mp, _ := m.Pairs.Get(k)
 				if mp.Value.Type() == MAP_OBJ {
@@ -221,7 +168,7 @@ func blueObjectToGoObject(blueObject Object) (any, error) {
 		return elements, nil
 	case SET_OBJ:
 		s := blueObject.(*Set)
-		set := NewOrderedMap[uint64, SetPairGo]()
+		set := NewOrderedMapWithSize[uint64, SetPairGo](s.Elements.Len())
 		for _, k := range s.Elements.Keys {
 			v, _ := s.Elements.Get(k)
 			val, err := blueObjectToGoObject(v.Value)
@@ -248,30 +195,30 @@ func getBlueObjectFromResp(resp *http.Response) Object {
 		}
 	}()
 	body := &Stringo{Value: string(_body)}
-	contentLength := &Integer{Value: resp.ContentLength}
+	contentLength := NewInteger(resp.ContentLength)
 	headersToMapObj := func(header http.Header) Object {
-		mapObj := NewOrderedMap[string, Object]()
+		m := NewMapWithSize(len(header))
 		for k, v := range header {
 			list := &List{Elements: make([]Object, len(v))}
 			for i, e := range v {
 				list.Elements[i] = &Stringo{Value: e}
 			}
-			mapObj.Set(k, list)
+			m.SetStrKey(k, list)
 		}
-		return CreateMapObjectForGoMap(*mapObj)
+		return m
 	}
 	headers := headersToMapObj(resp.Header)
 	proto := &Stringo{Value: resp.Proto}
 	requestToMapObj := func(req *http.Request) Object {
-		mapObj := NewOrderedMap[string, Object]()
-		mapObj.Set("method", &Stringo{Value: req.Method})
-		mapObj.Set("proto", &Stringo{Value: req.Proto})
-		mapObj.Set("url", &Stringo{Value: req.URL.String()})
-		return CreateMapObjectForGoMap(*mapObj)
+		m := NewMapWithSize(3)
+		m.SetStrKey("method", &Stringo{Value: req.Method})
+		m.SetStrKey("proto", &Stringo{Value: req.Proto})
+		m.SetStrKey("url", &Stringo{Value: req.URL.String()})
+		return m
 	}
 	request := requestToMapObj(resp.Request)
 	rawStatus := &Stringo{Value: resp.Status}
-	status := &Integer{Value: int64(resp.StatusCode)}
+	status := NewInteger(int64(resp.StatusCode))
 
 	trailer := headersToMapObj(resp.Trailer)
 	transferEncoding := &List{Elements: make([]Object, len(resp.TransferEncoding))}
@@ -281,37 +228,36 @@ func getBlueObjectFromResp(resp *http.Response) Object {
 	uncompressed := nativeToBooleanObject(resp.Uncompressed)
 	_cookies := resp.Cookies()
 	cookieToMapObj := func(c *http.Cookie) Object {
-		mapObj := NewOrderedMap[string, Object]()
-		mapObj.Set("name", &Stringo{Value: c.Name})
-		mapObj.Set("value", &Stringo{Value: c.Value})
-		mapObj.Set("path", &Stringo{Value: c.Path})
-		mapObj.Set("domain", &Stringo{Value: c.Domain})
-		mapObj.Set("expires", &Integer{Value: c.Expires.Unix()})
-		mapObj.Set("http_only", nativeToBooleanObject(c.HttpOnly))
-		mapObj.Set("secure", nativeToBooleanObject(c.Secure))
-		mapObj.Set("samesite", &Integer{Value: int64(c.SameSite)})
-		mapObj.Set("raw", &Stringo{Value: c.String()})
-		return CreateMapObjectForGoMap(*mapObj)
+		m := NewMapWithSize(9)
+		m.SetStrKey("name", &Stringo{Value: c.Name})
+		m.SetStrKey("value", &Stringo{Value: c.Value})
+		m.SetStrKey("path", &Stringo{Value: c.Path})
+		m.SetStrKey("domain", &Stringo{Value: c.Domain})
+		m.SetStrKey("expires", NewInteger(c.Expires.Unix()))
+		m.SetStrKey("http_only", nativeToBooleanObject(c.HttpOnly))
+		m.SetStrKey("secure", nativeToBooleanObject(c.Secure))
+		m.SetStrKey("samesite", NewInteger(int64(c.SameSite)))
+		m.SetStrKey("raw", &Stringo{Value: c.String()})
+		return m
 	}
 	cookies := &List{Elements: make([]Object, len(_cookies))}
 	for i, c := range _cookies {
 		cookies.Elements[i] = cookieToMapObj(c)
 	}
 
-	returnMap := NewOrderedMap[string, Object]()
-	returnMap.Set("status", status)
-	returnMap.Set("body", body)
-	returnMap.Set("content_len", contentLength)
-	returnMap.Set("headers", headers)
-	returnMap.Set("proto", proto)
-	returnMap.Set("request", request)
-	returnMap.Set("raw_status", rawStatus)
-	returnMap.Set("trailer", trailer)
-	returnMap.Set("transfer_encoding", transferEncoding)
-	returnMap.Set("uncompressed", uncompressed)
-	returnMap.Set("cookies", cookies)
-
-	return CreateMapObjectForGoMap(*returnMap)
+	returnMap := NewMapWithSize(11)
+	returnMap.SetStrKey("status", status)
+	returnMap.SetStrKey("body", body)
+	returnMap.SetStrKey("content_len", contentLength)
+	returnMap.SetStrKey("headers", headers)
+	returnMap.SetStrKey("proto", proto)
+	returnMap.SetStrKey("request", request)
+	returnMap.SetStrKey("raw_status", rawStatus)
+	returnMap.SetStrKey("trailer", trailer)
+	returnMap.SetStrKey("transfer_encoding", transferEncoding)
+	returnMap.SetStrKey("uncompressed", uncompressed)
+	returnMap.SetStrKey("cookies", cookies)
+	return returnMap
 }
 
 func nativeToBooleanObject(input bool) *Boolean {
@@ -374,13 +320,7 @@ func newExecCmdError(commandStr, err, stderr string) Object {
 }
 
 func execCommand(arg0 string, args ...string) (string, string, error) {
-	var execCmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmdArgs := append([]string{"cmd", "/c", arg0}, args...)
-		execCmd = exec.Command(cmdArgs[0], cmdArgs...)
-	} else {
-		execCmd = exec.Command(arg0, args...)
-	}
+	execCmd := exec.Command(arg0, args...)
 	var stdout, stderr bytes.Buffer
 	execCmd.Stdout = &stdout
 	execCmd.Stderr = &stderr
@@ -440,6 +380,22 @@ func isError(obj Object) bool {
 }
 
 func blueObjToJsonObject(obj Object) Object {
+	return BlueObjToJsonObject(obj)
+}
+
+func BlueObjToJsonObject(obj Object) Object {
+	return newJSONConverter().toJSON(obj)
+}
+
+type JSONConverter struct {
+	seen map[Object]struct{}
+}
+
+func newJSONConverter() *JSONConverter {
+	return &JSONConverter{seen: make(map[Object]struct{})}
+}
+
+func (c *JSONConverter) toJSON(obj Object) Object {
 	rootNodeType := obj.Type()
 	if isError(obj) {
 		return obj
@@ -458,8 +414,10 @@ func blueObjToJsonObject(obj Object) Object {
 	switch rootNodeType {
 	case MAP_OBJ:
 		mObj := obj.(*Map)
-		ok, err := checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
-		if !ok {
+		c.seen[mObj] = struct{}{}
+		err := c.checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
+		delete(c.seen, mObj)
+		if err != nil {
 			return newError("`to_json` error validating MAP object. %s", err.Error())
 		}
 		var buf bytes.Buffer
@@ -467,8 +425,10 @@ func blueObjToJsonObject(obj Object) Object {
 		return &Stringo{Value: jsonString.String()}
 	case LIST_OBJ:
 		lObj := obj.(*List)
-		ok, err := checkListElementsForValidJsonValues(lObj.Elements)
-		if !ok {
+		c.seen[lObj] = struct{}{}
+		err := c.checkListElementsForValidJsonValues(lObj.Elements)
+		delete(c.seen, lObj)
+		if err != nil {
 			return newError("`to_json` error validating LIST object. %s", err.Error())
 		}
 		var buf bytes.Buffer
@@ -486,47 +446,77 @@ func isValidJsonValueType(t Type) bool {
 	return t == STRING_OBJ || t == INTEGER_OBJ || t == UINTEGER_OBJ || t == BIG_FLOAT_OBJ || t == BIG_INTEGER_OBJ || t == FLOAT_OBJ || t == NULL_OBJ || t == BOOLEAN_OBJ || t == MAP_OBJ || t == LIST_OBJ
 }
 
-func checkListElementsForValidJsonValues(elements []Object) (bool, error) {
+func (c *JSONConverter) checkListElementsForValidJsonValues(elements []Object) error {
 	for _, e := range elements {
 		elType := e.Type()
 		if !isValidJsonValueType(elType) {
-			return false, errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(elType))
+			return errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(elType))
 		}
-		if elType == LIST_OBJ {
-			elements2 := e.(*List).Elements
-			return checkListElementsForValidJsonValues(elements2)
-		}
-		if elType == MAP_OBJ {
-			mapPairs := e.(*Map).Pairs
-			return checkMapObjPairsForValidJsonKeysAndValues(mapPairs)
+		switch elType {
+		case LIST_OBJ:
+			lObj := e.(*List)
+			if _, ok := c.seen[lObj]; ok {
+				return errors.New("cycle detected")
+			}
+			c.seen[lObj] = struct{}{}
+			err := c.checkListElementsForValidJsonValues(lObj.Elements)
+			delete(c.seen, lObj)
+			if err != nil {
+				return err
+			}
+		case MAP_OBJ:
+			mObj := e.(*Map)
+			if _, ok := c.seen[mObj]; ok {
+				return errors.New("cycle detected")
+			}
+			c.seen[mObj] = struct{}{}
+			err := c.checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
+			delete(c.seen, mObj)
+			if err != nil {
+				return err
+			}
 		}
 	}
-	return true, nil
+	return nil
 }
 
-func checkMapObjPairsForValidJsonKeysAndValues(pairs OrderedMap2[HashKey, MapPair]) (bool, error) {
+func (c *JSONConverter) checkMapObjPairsForValidJsonKeysAndValues(pairs OrderedMap2[HashKey, MapPair]) error {
 	for _, hk := range pairs.Keys {
 		mp, _ := pairs.Get(hk)
 		keyType := mp.Key.Type()
 		valueType := mp.Value.Type()
 		if keyType != STRING_OBJ {
-			return false, errors.New("all keys should be STRING, found invalid key type " + string(keyType))
+			return errors.New("all keys should be STRING, found invalid key type " + string(keyType))
 		}
 		if !isValidJsonValueType(valueType) {
-			return false, errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(valueType))
+			return errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(valueType))
 		}
-		// These types are all okay but if its
-		if valueType == MAP_OBJ {
-			mapPairs := mp.Value.(*Map).Pairs
-			return checkMapObjPairsForValidJsonKeysAndValues(mapPairs)
-		}
-		if valueType == LIST_OBJ {
-			elements := mp.Value.(*List).Elements
-			return checkListElementsForValidJsonValues(elements)
+		switch valueType {
+		case MAP_OBJ:
+			mObj := mp.Value.(*Map)
+			if _, ok := c.seen[mObj]; ok {
+				return errors.New("cycle detected")
+			}
+			c.seen[mObj] = struct{}{}
+			err := c.checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
+			delete(c.seen, mObj)
+			if err != nil {
+				return err
+			}
+		case LIST_OBJ:
+			lObj := mp.Value.(*List)
+			if _, ok := c.seen[lObj]; ok {
+				return errors.New("cycle detected")
+			}
+			c.seen[lObj] = struct{}{}
+			err := c.checkListElementsForValidJsonValues(lObj.Elements)
+			delete(c.seen, lObj)
+			if err != nil {
+				return err
+			}
 		}
 	}
-	// Empty pairs should be okay
-	return true, nil
+	return nil
 }
 
 func generateJsonStringFromOtherValidTypes(buf bytes.Buffer, element Object) bytes.Buffer {
@@ -699,6 +689,19 @@ func bindArgs(name string, args []Object, params ...string) (map[string]Object, 
 	return vals, nil
 }
 
+type equalPair struct {
+	a Object
+	b Object
+}
+
+const equalPairStackSize = 8
+
+type equalCtx struct {
+	stack    [equalPairStackSize]equalPair
+	depth    int
+	overflow []equalPair
+}
+
 func FastEqual(a, b Object) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -727,35 +730,145 @@ func FastEqual(a, b Object) bool {
 		return ok && x.Value == y.Value
 	case *Null:
 		return true
+	case *Builtin:
+		y, ok := b.(*Builtin)
+		if !ok {
+			return false
+		}
+		xModule, xName, xok := builtinIdentity(x)
+		yModule, yName, yok := builtinIdentity(y)
+		return xok && yok && xModule == yModule && xName == yName
+	case *BuiltinObj:
+		y, ok := b.(*BuiltinObj)
+		if !ok {
+			return false
+		}
+		xModule, xName, xok := builtinIdentity(x)
+		yModule, yName, yok := builtinIdentity(y)
+		return xok && yok && xModule == yModule && xName == yName
+	}
+	var ctx equalCtx
+	return ctx.equal(a, b)
+}
+
+func (c *equalCtx) enter(a, b Object) bool {
+	pair := equalPair{a: a, b: b}
+	limit := min(c.depth, len(c.stack))
+	for i := range limit {
+		if c.stack[i] == pair {
+			return false
+		}
+	}
+	if slices.Contains(c.overflow, pair) {
+		return false
+	}
+	if c.depth < len(c.stack) {
+		c.stack[c.depth] = pair
+	} else {
+		c.overflow = append(c.overflow, pair)
+	}
+	c.depth++
+	return true
+}
+
+func (c *equalCtx) leave() {
+	c.depth--
+	if c.depth < len(c.stack) {
+		c.stack[c.depth] = equalPair{}
+	} else {
+		c.overflow = c.overflow[:len(c.overflow)-1]
+	}
+}
+
+func (c *equalCtx) equal(a, b Object) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if a == b {
+		return true
+	}
+	if a.Type() != b.Type() {
+		return false
+	}
+	switch x := a.(type) {
+	case *Integer:
+		y, ok := b.(*Integer)
+		return ok && x.Value == y.Value
+	case *UInteger:
+		y, ok := b.(*UInteger)
+		return ok && x.Value == y.Value
+	case *Float:
+		y, ok := b.(*Float)
+		return ok && x.Value == y.Value
+	case *Stringo:
+		y, ok := b.(*Stringo)
+		return ok && x.Value == y.Value
+	case *Boolean:
+		y, ok := b.(*Boolean)
+		return ok && x.Value == y.Value
+	case *Null:
+		return true
+	case *Builtin:
+		y, ok := b.(*Builtin)
+		if !ok {
+			return false
+		}
+		xModule, xName, xok := builtinIdentity(x)
+		yModule, yName, yok := builtinIdentity(y)
+		return xok && yok && xModule == yModule && xName == yName
+	case *BuiltinObj:
+		y, ok := b.(*BuiltinObj)
+		if !ok {
+			return false
+		}
+		xModule, xName, xok := builtinIdentity(x)
+		yModule, yName, yok := builtinIdentity(y)
+		return xok && yok && xModule == yModule && xName == yName
 	case *List:
 		y, ok := b.(*List)
-		return ok && listsEqual(x, y)
+		if !ok || !c.enter(x, y) {
+			return ok
+		}
+		defer c.leave()
+		return c.listsEqual(x, y)
 	case *Map:
 		y, ok := b.(*Map)
-		return ok && mapsEqual(x, y)
+		if !ok || !c.enter(x, y) {
+			return ok
+		}
+		defer c.leave()
+		return c.mapsEqual(x, y)
 	case *Set:
 		y, ok := b.(*Set)
-		return ok && setsEqual(x, y)
+		if !ok || !c.enter(x, y) {
+			return ok
+		}
+		defer c.leave()
+		return c.setsEqual(x, y)
 	case *BlueStruct:
 		y, ok := b.(*BlueStruct)
-		return ok && structsEqual(x, y)
+		if !ok || !c.enter(x, y) {
+			return ok
+		}
+		defer c.leave()
+		return c.structsEqual(x, y)
 	}
 	return HashObject(a) == HashObject(b)
 }
 
-func listsEqual(a, b *List) bool {
+func (c *equalCtx) listsEqual(a, b *List) bool {
 	if len(a.Elements) != len(b.Elements) {
 		return false
 	}
 	for i := range a.Elements {
-		if !FastEqual(a.Elements[i], b.Elements[i]) {
+		if !c.equal(a.Elements[i], b.Elements[i]) {
 			return false
 		}
 	}
 	return true
 }
 
-func mapsEqual(a, b *Map) bool {
+func (c *equalCtx) mapsEqual(a, b *Map) bool {
 	if a.Pairs.Len() != b.Pairs.Len() {
 		return false
 	}
@@ -765,7 +878,7 @@ func mapsEqual(a, b *Map) bool {
 			continue
 		}
 		other, ok := b.Get(pair.Key)
-		if !ok || !FastEqual(pair.Value, other.Value) {
+		if !ok || !c.equal(pair.Value, other.Value) {
 			return false
 		}
 	}
@@ -782,7 +895,7 @@ func mapKeyEqual(a, b Object) bool {
 	return FastEqual(a, b)
 }
 
-func setsEqual(a, b *Set) bool {
+func (c *equalCtx) setsEqual(a, b *Set) bool {
 	if a.Elements.Len() != b.Elements.Len() {
 		return false
 	}
@@ -792,20 +905,20 @@ func setsEqual(a, b *Set) bool {
 			continue
 		}
 		other, ok := b.Elements.Get(hashKey)
-		if !ok || !FastEqual(pair.Value, other.Value) {
+		if !ok || !c.equal(pair.Value, other.Value) {
 			return false
 		}
 	}
 	return true
 }
 
-func structsEqual(a, b *BlueStruct) bool {
+func (c *equalCtx) structsEqual(a, b *BlueStruct) bool {
 	if len(a.Fields) != len(b.Fields) {
 		return false
 	}
 	for i, name := range a.Fields {
 		other, index := b.Get(name)
-		if index < 0 || !FastEqual(a.Values[i], other) {
+		if index < 0 || !c.equal(a.Values[i], other) {
 			return false
 		}
 	}

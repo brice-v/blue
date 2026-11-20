@@ -132,6 +132,8 @@ const (
 	OpNotInTry
 	OpNotInCatch
 	OpMatMul
+	OpIndexSetResult
+	OpSetFree
 )
 
 type Definition struct {
@@ -232,6 +234,8 @@ var definitions = map[Opcode]*Definition{
 	OpNotInTry:           {"OpNotInTry", []int{}},
 	OpNotInCatch:         {"OpNotInCatch", []int{}},
 	OpMatMul:             {"OpMatMul", []int{}},
+	OpIndexSetResult:     {"OpIndexSetResult", []int{}},
+	OpSetFree:            {"OpSetFree", []int{1}},
 }
 
 func Lookup(op byte) (*Definition, error) {

@@ -19,6 +19,7 @@ val __sse_send = _sse_send;
 val __sse_last_event_id = _sse_last_event_id;
 val __ws_send = _ws_send;
 val __ws_recv = _ws_recv;
+val __http_action = _http_action;
 # used as a websocket client
 val __new_ws = _new_ws;
 val __ws_client_send = _ws_client_send;
@@ -28,7 +29,7 @@ var __server = {};
 val __new_server = _new_server;
 val _server = fun() {
     if (__server == {}) {
-        __server.this = __new_server('tcp4');
+        __server.this = __new_server('tcp4', 15, 30, 60, 8);
     }
     return __server;
 }();
@@ -468,7 +469,7 @@ fun status(code) {
     if (type(code) != Type.INT) {
         return error("http status code must be #{Type.INT}, got=#{type(code)}");
     }
-    {'t':'http/status', 'code':code}
+    __http_action({'t':'http/status', 'code':code})
 }
 
 fun redirect(location, code=302) {
@@ -481,14 +482,14 @@ fun redirect(location, code=302) {
     if (type(location) != Type.STRING) {
         return error("http redirect location must be #{Type.STRING}, got=#{type(location)}");
     }
-    {'t':'http/redirect', 'location':location, 'code':code}
+    __http_action({'t':'http/redirect', 'location':location, 'code':code})
 }
 
 fun next() {
     ## `next` will send the http handler to the next handler available
     ##
     ## next() -> {'t':'http/next'}
-    {'t': 'http/next'}
+    __http_action({'t': 'http/next'})
 }
 
 fun send_file(path) {
@@ -497,20 +498,22 @@ fun send_file(path) {
     ##
     ## send_file(path: str) -> {'t':'http/send_file','path': str}
     assert(type(path) == Type.STRING);
-    {'t': 'http/send_file','path':path}
+    __http_action({'t': 'http/send_file','path':path})
 }
 
 
-fun new_server(network="tcp4") {
+fun new_server(network="tcp4", read_timeout=15, write_timeout=30, idle_timeout=60, body_limit=8) {
     ##std:this,__new_server
     ## `new_server` will return a core http server object that can be used
     ## to call http functions against
     ##
     ## network should be 'tcp4' or 'tcp6'
+    ## timeouts are all in seconds
+    ## body_limit is in MB
     ##
-    ## new_server(network: str='tcp4') -> HTTP_SERVER_OBJ
+    ## new_server(network: str='tcp4', read_timeout: int=15, write_timout: int=30, idle_timeout: int=60) -> HTTP_SERVER_OBJ
     var this = {};
-    this._s = __new_server(network);
+    this._s = __new_server(network, read_timeout, write_timeout, idle_timeout, body_limit);
     this.serve = fun(addr_port="localhost:3001", use_embedded_lib_web=true) {
         ##std:this,__serve
         ## `serve` starts this server on the given address and port.

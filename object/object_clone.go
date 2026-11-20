@@ -1,10 +1,210 @@
 package object
 
 import (
+	"maps"
 	"math/big"
 
 	clone "github.com/huandu/go-clone/generic"
 )
+
+type Cloner struct {
+	seen map[Object]Object
+}
+
+func newCloner() *Cloner {
+	return &Cloner{seen: make(map[Object]Object)}
+}
+
+func (c *Cloner) clone(obj Object) Object {
+	if obj == nil {
+		return nil
+	}
+
+	switch x := obj.(type) {
+	case *List:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		v := &List{Elements: make([]Object, len(x.Elements))}
+		c.seen[x] = v
+		for i, e := range x.Elements {
+			v.Elements[i] = c.clone(e)
+		}
+		return v
+
+	case *ListCompLiteral:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		v := &ListCompLiteral{Elements: make([]Object, len(x.Elements))}
+		c.seen[x] = v
+		for i, e := range x.Elements {
+			v.Elements[i] = c.clone(e)
+		}
+		return v
+
+	case *Map:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		pairs := NewOrderedMapWithSize[HashKey, MapPair](x.Pairs.Len())
+		v := &Map{Pairs: *pairs, IsEnvBuiltin: x.IsEnvBuiltin, IsHTTPAction: x.IsHTTPAction}
+		c.seen[x] = v
+		for _, k := range x.Pairs.Keys {
+			mp, _ := x.Pairs.Get(k)
+			v.Pairs.Set(k, MapPair{
+				Key:   c.clone(mp.Key),
+				Value: c.clone(mp.Value),
+			})
+		}
+		return v
+
+	case *MapCompLiteral:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		pairs := NewOrderedMapWithSize[HashKey, MapPair](x.Pairs.Len())
+		v := &MapCompLiteral{Pairs: *pairs}
+		c.seen[x] = v
+		for _, k := range x.Pairs.Keys {
+			mp, _ := x.Pairs.Get(k)
+			v.Pairs.Set(k, MapPair{
+				Key:   c.clone(mp.Key),
+				Value: c.clone(mp.Value),
+			})
+		}
+		return v
+
+	case *Set:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		pairs := NewOrderedMapWithSize[uint64, SetPair](x.Elements.Len())
+		v := &Set{Elements: pairs}
+		c.seen[x] = v
+		for _, k := range x.Elements.Keys {
+			mp, _ := x.Elements.Get(k)
+			v.Elements.Set(k, SetPair{Value: c.clone(mp.Value), Present: mp.Present})
+		}
+		return v
+
+	case *SetCompLiteral:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		m := make(map[uint64]SetPair, len(x.Elements))
+		v := &SetCompLiteral{Elements: m}
+		c.seen[x] = v
+		for k, e := range x.Elements {
+			v.Elements[k] = SetPair{Value: c.clone(e.Value), Present: e.Present}
+		}
+		return v
+
+	case *BlueStruct:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		values := make([]Object, len(x.Values))
+		v := &BlueStruct{Fields: append([]string(nil), x.Fields...), Values: values}
+		c.seen[x] = v
+		for i, e := range x.Values {
+			v.Values[i] = c.clone(e)
+		}
+		return v
+
+	case *DefaultArgs:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		m := make(map[string]Object, len(x.Value))
+		v := &DefaultArgs{Value: m}
+		c.seen[x] = v
+		for k, e := range x.Value {
+			v.Value[k] = c.clone(e)
+		}
+		return v
+
+	case *Closure:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		v := &Closure{Fun: nil, Free: make([]Object, len(x.Free))}
+		c.seen[x] = v
+		if x.Fun != nil {
+			v.Fun = c.clone(x.Fun).(*CompiledFunction)
+		}
+		for i, e := range x.Free {
+			v.Free[i] = c.clone(e)
+		}
+		return v
+
+	case *CompiledFunction:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		x.locker.Lock()
+		instructions := append([]byte(nil), x.Instructions...)
+		parameters := append([]string(nil), x.Parameters...)
+		parametersHasDefault := append([]bool(nil), x.ParameterHasDefault...)
+		special := make(map[NameIndexKey]map[NameIndexKey]Object, len(x.SpecialFunctionParameters))
+		for k, inner := range x.SpecialFunctionParameters {
+			copied := make(map[NameIndexKey]Object, len(inner))
+			maps.Copy(copied, inner)
+			special[k] = copied
+		}
+		v := &CompiledFunction{
+			Instructions:              instructions,
+			NumLocals:                 x.NumLocals,
+			NumParameters:             x.NumParameters,
+			Parameters:                parameters,
+			ParameterHasDefault:       parametersHasDefault,
+			NumDefaultParams:          x.NumDefaultParams,
+			DisplayString:             x.DisplayString,
+			SpecialFunctionParameters: special,
+			HelpStr:                   x.HelpStr,
+		}
+		c.seen[x] = v
+		x.locker.Unlock()
+		for k, inner := range v.SpecialFunctionParameters {
+			for kk, vv := range inner {
+				v.SpecialFunctionParameters[k][kk] = c.clone(vv)
+			}
+		}
+		return v
+
+	case *BuiltinObj:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		v := &BuiltinObj{Name: x.Name, Module: x.Module, HelpStr: x.HelpStr}
+		c.seen[x] = v
+		v.Obj = c.clone(x.Obj)
+		return v
+
+	case *ReturnValue:
+		return c.clone(x.Value)
+
+	case *Module:
+		if v, ok := c.seen[x]; ok {
+			return v
+		}
+		v := x.Clone().(*Module)
+		c.seen[x] = v
+		return v
+	}
+
+	return obj.Clone()
+}
+
+func (c *Cloner) cloneSlice(elements []Object) []Object {
+	newElements := make([]Object, len(elements))
+	for i, e := range elements {
+		if e != nil {
+			newElements[i] = c.clone(e)
+		}
+	}
+	return newElements
+}
 
 func (x *Null) Clone() Object {
 	return NULL
@@ -37,11 +237,7 @@ func (x *Boolean) Clone() Object {
 }
 
 func (x *DefaultArgs) Clone() Object {
-	m := make(map[string]Object)
-	for k, v := range x.Value {
-		m[k] = v.Clone()
-	}
-	return &DefaultArgs{Value: m}
+	return newCloner().clone(x)
 }
 
 func (x *UInteger) Clone() Object {
@@ -59,7 +255,7 @@ func (x BigFloat) Clone() Object {
 }
 
 func (x *ReturnValue) Clone() Object {
-	return x.Value.Clone()
+	return newCloner().clone(x)
 }
 
 func (x *Error) Clone() Object {
@@ -114,104 +310,52 @@ func (x *Builtin) Clone() Object {
 }
 
 func (x *BuiltinObj) Clone() Object {
-	return &BuiltinObj{Obj: x.Obj.Clone(), HelpStr: x.HelpStr}
+	return newCloner().clone(x)
 }
 
 func (x *List) Clone() Object {
-	return &List{Elements: CloneSlice(x.Elements)}
+	return newCloner().clone(x)
 }
 
 func (x *ListCompLiteral) Clone() Object {
-	return &ListCompLiteral{Elements: CloneSlice(x.Elements)}
+	return newCloner().clone(x)
 }
 
 func (x *Map) Clone() Object {
-	pairs := NewOrderedMapWithSize[HashKey, MapPair](x.Pairs.Len())
-	for _, k := range x.Pairs.Keys {
-		mp, _ := x.Pairs.Get(k)
-		pairs.Set(k, MapPair{Key: mp.Key.Clone(), Value: mp.Value.Clone()})
-	}
-	return &Map{Pairs: *pairs, IsEnvBuiltin: x.IsEnvBuiltin}
+	return newCloner().clone(x)
 }
 
 func (x *MapCompLiteral) Clone() Object {
-	pairs := NewOrderedMapWithSize[HashKey, MapPair](x.Pairs.Len())
-	for _, k := range x.Pairs.Keys {
-		mp, _ := x.Pairs.Get(k)
-		pairs.Set(k, MapPair{Key: mp.Key.Clone(), Value: mp.Value.Clone()})
-	}
-	return &Map{Pairs: *pairs}
+	return newCloner().clone(x)
 }
 
 func (x *Set) Clone() Object {
-	pairs := NewOrderedMapWithSize[uint64, SetPair](x.Elements.Len())
-	for _, k := range x.Elements.Keys {
-		mp, _ := x.Elements.Get(k)
-		pairs.Set(k, SetPair{Value: mp.Value.Clone(), Present: mp.Present})
-	}
-	return &Set{Elements: pairs}
+	return newCloner().clone(x)
 }
 
 func (x *SetCompLiteral) Clone() Object {
-	m := make(map[uint64]SetPair)
-	for k, v := range x.Elements {
-		m[k] = SetPair{Value: v.Value.Clone(), Present: v.Present}
-	}
-	return &SetCompLiteral{Elements: m}
+	return newCloner().clone(x)
 }
 
 func (x *Module) Clone() Object {
 	m := &Module{Name: x.Name, HelpStr: x.HelpStr}
 	if x.Env == nil {
 		return m
-	} else {
-		// Using go-clone for this as its only used in evaluator
-		m.Env = clone.Clone(m.Env)
-		return m
 	}
+	m.Env = clone.Clone(x.Env)
+	return m
 }
 
 func (x *BlueStruct) Clone() Object {
-	fields := make([]string, len(x.Fields))
-	copy(fields, x.Fields)
-	return &BlueStruct{Fields: fields, Values: CloneSlice(x.Values)}
+	return newCloner().clone(x)
 }
 
 func (x *CompiledFunction) Clone() Object {
-	x.locker.Lock()
-	instructions := make([]byte, len(x.Instructions))
-	copy(instructions, x.Instructions)
-	parameters := make([]string, len(x.Parameters))
-	copy(parameters, x.Parameters)
-	parametersHasDefault := make([]bool, len(x.ParameterHasDefault))
-	copy(parametersHasDefault, x.ParameterHasDefault)
-	specialFunctionParameters := make(map[NameIndexKey]map[NameIndexKey]Object)
-	for k, v := range x.SpecialFunctionParameters {
-		m := make(map[NameIndexKey]Object)
-		for kk, vv := range v {
-			if vv == nil {
-				m[kk] = nil
-			} else {
-				m[kk] = vv.Clone()
-			}
-		}
-		specialFunctionParameters[k] = m
-	}
-	x.locker.Unlock()
-	return &CompiledFunction{
-		Instructions:              instructions,
-		NumLocals:                 x.NumLocals,
-		NumParameters:             x.NumParameters,
-		Parameters:                parameters,
-		ParameterHasDefault:       parametersHasDefault,
-		NumDefaultParams:          x.NumDefaultParams,
-		DisplayString:             x.DisplayString,
-		SpecialFunctionParameters: specialFunctionParameters,
-	}
+	return newCloner().clone(x)
 }
 
 func (x *Closure) Clone() Object {
-	return &Closure{Fun: x.Fun.Clone().(*CompiledFunction), Free: CloneSlice(x.Free)}
+	return newCloner().clone(x)
 }
 
 func (x *ExecString) Clone() Object {
@@ -219,49 +363,56 @@ func (x *ExecString) Clone() Object {
 }
 
 func CloneSlice(elements []Object) []Object {
-	newElements := make([]Object, len(elements))
-	for i, e := range elements {
-		if e != nil {
-			newElements[i] = e.Clone()
-		}
-	}
-	return newElements
+	return newCloner().cloneSlice(elements)
 }
 
-// immutableGlobalTypes reports object types whose values can never be
-// observed to change, so a spawned vm may share the parent's object
-// instead of cloning it (numbers, strings, bools, null, functions,
-// builtins). Everything else (lists, maps, sets, structs, bytes,
-// processes, ...) is mutable state that must be deep cloned for the
-// spawn-time snapshot semantics.
 func immutableGlobalType(o Object) bool {
 	switch o.IType() {
 	case i_INTEGER_OBJ, i_BIG_INTEGER_OBJ, i_BOOLEAN_OBJ, i_NULL_OBJ,
 		i_UINTEGER_OBJ, i_FLOAT_OBJ, i_BIG_FLOAT_OBJ, i_STRING_OBJ,
-		i_FUNCTION_OBJ, i_COMPILED_FUNCTION_OBJ, i_CLOSURE_OBJ,
-		i_BUILTIN_OBJ:
+		i_COMPILED_FUNCTION_OBJ, i_BUILTIN_OBJ:
 		return true
 	}
 	return false
 }
 
-// CloneGlobals returns an isolated snapshot of a globals store for a
-// spawned vm. Only slots below highWater were ever written, so the clone
-// is sized to just that prefix regardless of how large the parent's store
-// is; immutable values are shared and mutable containers are deep cloned
-// so later writes by either vm cannot affect the other. Writes beyond the
-// cloned length grow the child's store on demand (see the vm's
-// ensureGlobalWritable).
+func immutableGlobalObject(obj Object) bool {
+	if immutableGlobalType(obj) {
+		return true
+	}
+	closure, ok := obj.(*Closure)
+	if !ok || closure.Fun == nil {
+		return false
+	}
+	return len(closure.Free) == 0 && len(closure.Fun.SpecialFunctionParameters) == 0
+}
+
 func CloneGlobals(elements []Object, highWater int) []Object {
+	if highWater < 0 {
+		highWater = 0
+	}
 	if highWater > len(elements) {
 		highWater = len(elements)
 	}
-	newElements := make([]Object, highWater)
-	copy(newElements, elements[:highWater])
-	for i := range newElements {
-		if e := newElements[i]; e != nil && !immutableGlobalType(e) {
-			newElements[i] = e.Clone()
+	for i := len(elements) - 1; i >= highWater; i-- {
+		if elements[i] != nil {
+			highWater = i + 1
+			break
 		}
+	}
+
+	c := newCloner()
+	newElements := make([]Object, highWater)
+	for i := 0; i < highWater; i++ {
+		e := elements[i]
+		if e == nil {
+			continue
+		}
+		if immutableGlobalObject(e) {
+			newElements[i] = e
+			continue
+		}
+		newElements[i] = c.clone(e)
 	}
 	return newElements
 }

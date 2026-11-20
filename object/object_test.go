@@ -1,6 +1,7 @@
 package object
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -93,6 +94,51 @@ func TestBlueStruct(t *testing.T) {
 	}
 }
 
+func TestNewBlueStruct(t *testing.T) {
+	for count := range 14 {
+		t.Run(fmt.Sprintf("%d-fields", count), func(t *testing.T) {
+			names := make([]string, count)
+			values := make([]Object, count)
+			list := &List{Elements: []Object{&Integer{Value: 1}}}
+			for i := range count {
+				names[i] = fmt.Sprintf("f%d", i)
+				values[i] = &Integer{Value: int64(i)}
+			}
+			if count > 0 {
+				values[0] = list
+			}
+
+			obj, err := NewBlueStruct(names, values)
+			if err != nil {
+				t.Fatalf("NewBlueStruct() error = %v", err)
+			}
+			bs := obj.(*BlueStruct)
+			if len(bs.Values) != count {
+				t.Fatalf("len(Values) = %d, want %d", len(bs.Values), count)
+			}
+			if count == 0 {
+				return
+			}
+			if bs.Values[0] != Object(list) {
+				t.Fatal("struct should reference the field value instead of cloning it")
+			}
+
+			original := bs.Values[0]
+			values[0] = &Integer{Value: -1}
+			if bs.Values[0] != original {
+				t.Fatal("struct Values must not alias the input slice")
+			}
+		})
+	}
+}
+
+func TestNewBlueStructLengthMismatch(t *testing.T) {
+	_, err := NewBlueStruct([]string{"a"}, nil)
+	if err == nil {
+		t.Fatal("expected error for mismatched names and values")
+	}
+}
+
 func TestHashObject(t *testing.T) {
 	o := &Float{Value: 0.5}
 	ho := HashObject(o)
@@ -122,8 +168,8 @@ func TestTensorHashing(t *testing.T) {
 	if HashObject(a) == HashObject(c) {
 		t.Error("tensors with different values must not hash equal")
 	}
-	if IsHashable(a) {
-		t.Error("tensors must not be usable as Map/Set keys")
+	if !IsHashable(a) {
+		t.Error("tensors must be usable as Map/Set keys")
 	}
 
 	// A transposed view has logical values [1,3,2,4], so it must hash like a
@@ -217,5 +263,47 @@ func TestTensorSize(t *testing.T) {
 				t.Fatalf("shape = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestStringHashStableAcrossInstances(t *testing.T) {
+	want := HashObject(&Stringo{Value: "hello"})
+	if got := HashObject(NewString("hello")); got != want {
+		t.Fatalf("NewString hash = %d, want %d", got, want)
+	}
+	if got := HashObject(&Stringo{Value: "hello"}); got != want {
+		t.Fatalf("second literal hash = %d, want %d", got, want)
+	}
+	if got := stringHash("hello"); got != want {
+		t.Fatalf("stringHash = %d, want %d", got, want)
+	}
+}
+
+func TestStringHashDiffers(t *testing.T) {
+	seen := map[uint64]string{}
+	for _, s := range []string{"", "a", "b", "ab", "ba", "hello", "world", "user_1", "user_2"} {
+		h := HashObject(NewString(s))
+		if other, ok := seen[h]; ok {
+			t.Fatalf("hash collision between %q and %q", s, other)
+		}
+		seen[h] = s
+	}
+}
+
+func TestStringHashDiffersFromOtherTypes(t *testing.T) {
+	if HashObject(NewString("1")) == HashObject(&Integer{Value: 1}) {
+		t.Fatal("string and integer hash should differ")
+	}
+}
+
+func TestHashObjectBooleanNull(t *testing.T) {
+	if got := HashObject(TRUE); got != 1 {
+		t.Fatalf("TRUE hash = %d, want 1", got)
+	}
+	if got := HashObject(FALSE); got != 0 {
+		t.Fatalf("FALSE hash = %d, want 0", got)
+	}
+	if got := HashObject(NULL); got != 2 {
+		t.Fatalf("NULL hash = %d, want 2", got)
 	}
 }

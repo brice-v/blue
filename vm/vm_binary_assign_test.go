@@ -191,6 +191,9 @@ func TestCompoundIndexAssignments(t *testing.T) {
 		{`var st = @{name: "b"}; st.name += "!"; st.name`, "b!"},
 		{`var s = "abc"; s[0] = "X"; s`, "Xbc"},
 		{`var s = "abc"; s[1] = "Z"; s`, "aZc"},
+		{`var s = "abc"[0]; s[0] = "b"; "abc"[0]`, "a"},
+		{`var s = "héllo"; s[2] = "X"; s`, "héXlo"},
+		{`fun f() { var s = "abc"; s[0] = "Z"; return s }; f(); "abc"`, "abc"},
 	}
 	for _, tt := range tests {
 		if got := runInspect(t, tt.input); got != tt.want {
@@ -200,6 +203,8 @@ func TestCompoundIndexAssignments(t *testing.T) {
 
 	runExpectVmError(t, `var s = "abc"; s[0] = "XY"; s`, "must be 1 character long")
 	runExpectVmError(t, `var s = "abc"; s[0] = 5; s`, "cannot assign INTEGER to STRING")
+	runExpectVmError(t, `var s = "abc"; s[3] = "X"; s`, "index out of bounds")
+	runExpectVmError(t, `var l = ["abc"]; l[0][0] = "X"`, "nested index expression")
 }
 
 func TestIndexSetErrors(t *testing.T) {

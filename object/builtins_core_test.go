@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -808,4 +809,37 @@ func TestFmtAndReBuiltins(t *testing.T) {
 	runBuiltinTests(t, "save", []builtinTestCase{
 		{name: "wrong arg count", args: []Object{}, err: "InvalidArgCountError"},
 	})
+}
+
+func TestKVConcurrentPutAndGet(t *testing.T) {
+	put := coreBuiltinFn(t, "_kv_put")
+	get := coreBuiltinFn(t, "_kv_get")
+	del := coreBuiltinFn(t, "_kv_delete")
+	topic := &Stringo{Value: "audit-concurrent-kv"}
+	t.Cleanup(func() {
+		del(topic)
+	})
+
+	const writers = 8
+	const perWriter = 100
+	var wg sync.WaitGroup
+	for writer := range writers {
+		wg.Add(1)
+		go func(writer int) {
+			defer wg.Done()
+			for i := range perWriter {
+				value := writer*perWriter + i
+				put(topic, NewInteger(int64(value)), NewInteger(int64(value)))
+			}
+		}(writer)
+	}
+	wg.Wait()
+
+	for i := range writers * perWriter {
+		got := get(topic, NewInteger(int64(i)))
+		integer, ok := got.(*Integer)
+		if !ok || integer.Value != int64(i) {
+			t.Fatalf("kv value for %d = %#v", i, got)
+		}
+	}
 }

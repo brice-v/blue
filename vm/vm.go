@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"math/rand"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,10 @@ const (
 	StackSize   = 2048
 	GlobalsSize = 65536
 	MaxFrames   = 1024
+
+	lazyStackFloor     = 256
+	handlerFramesFloor = 8
+	lazyGlobalsFloor   = 128
 )
 
 type VM struct {
@@ -60,6 +65,8 @@ type VM struct {
 	// Builtins that use vm
 	builtinFuns map[string]func(args ...object.Object) object.Object
 
+	mathRand *rand.Rand
+
 	// Cached vm bound builtin objects, keyed by builtin name. The global
 	// builtin definitions are shared across vms and must never be written to.
 	builtinObjs map[string]*object.Builtin
@@ -70,10 +77,6 @@ type VM struct {
 
 	// wsMu guards the lazy wsTemplate init in GetStdBuiltinWithVm.
 	wsMu sync.Mutex
-
-	// execMu serializes http handler execution. The stack, frames, globals
-	// and closure special parameter maps are not safe for concurrent runs.
-	execMu sync.Mutex
 
 	// framesChanged is set when catch/finally unwinding rewrites
 	// framesIndex or a frame's ip outside of the interpreter loop's local
@@ -206,29 +209,24 @@ func (vm *VM) SetInstructionOffset(offset int) {
 	vm.frames[0].ip = offset - 1
 }
 
-// Clone returns a vm suitable for running blue code concurrently with this
-// one (process spawn, ws registration snapshot). Immutable program data
-// (constants, tokens) is shared instead of deep cloned, globals are deep
-// copied so the clone sees a spawn-time snapshot that later writes by either
-// side do not affect, and execution state (stack, frames) starts fresh -
-// callers immediately run a function on the clone via applyFunctionFast*,
-// which swaps in its own frames and never reads stack contents below sp.
-func (vm *VM) Clone(pid uint64) *VM {
+func (vm *VM) CloneWithGlobalsOwned(pid uint64) *VM {
 	frames := make([]Frame, lazyFramesFloor)
 	frames[0] = *NewFrame(emptyMainClosure, 0)
+	globals := object.CloneGlobals(vm.globals, vm.globalsHighWater)
 	return &VM{
-		constants:    vm.constants,
-		tokens:       vm.tokens,
-		stack:        make([]object.Object, StackSize),
-		sp:           0,
-		globals:      object.CloneGlobals(vm.globals, vm.globalsHighWater),
-		globalsOwned: true,
-		frames:       frames,
-		framesIndex:  1,
-		lastNodePos:  -1,
-		NodeName:     vm.NodeName,
-		PID:          pid,
-		wsTemplate:   vm.wsTemplate,
+		constants:        vm.constants,
+		tokens:           vm.tokens,
+		stack:            make([]object.Object, StackSize),
+		sp:               0,
+		globals:          globals,
+		globalsOwned:     true,
+		globalsHighWater: len(globals),
+		frames:           frames,
+		framesIndex:      1,
+		lastNodePos:      -1,
+		NodeName:         vm.NodeName,
+		PID:              pid,
+		wsTemplate:       vm.wsTemplate,
 	}
 }
 
@@ -245,34 +243,51 @@ func (vm *VM) Clone(pid uint64) *VM {
 func (vm *VM) CloneForConnection(pid uint64) *VM {
 	frames := make([]Frame, lazyFramesFloor)
 	frames[0] = *NewFrame(emptyMainClosure, 0)
+	globals := object.CloneGlobals(vm.globals, vm.globalsHighWater)
 	return &VM{
-		constants:   vm.constants,
-		tokens:      vm.tokens,
-		stack:       make([]object.Object, StackSize),
-		sp:          0,
-		globals:     vm.globals,
-		frames:      frames,
-		framesIndex: 1,
-		lastNodePos: -1,
-		NodeName:    vm.NodeName,
-		PID:         pid,
-		wsTemplate:  vm.wsTemplate,
+		constants:        vm.constants,
+		tokens:           vm.tokens,
+		stack:            make([]object.Object, StackSize),
+		sp:               0,
+		globals:          globals,
+		globalsOwned:     true,
+		globalsHighWater: len(globals),
+		frames:           frames,
+		framesIndex:      1,
+		lastNodePos:      -1,
+		NodeName:         vm.NodeName,
+		PID:              pid,
+		wsTemplate:       vm.wsTemplate,
 	}
 }
 
-// ensureGlobalWritable makes vm.globals safe to write at index. Globals are
-// lazily sized: fresh vms start with no backing store and grow geometrically
-// up to GlobalsSize on first write, so short scripts never pay for a full
-// 64k-slot table (allocation + GC scanning of 1 MB of pointers). Slices
-// shared with sibling vms are copied first (copy-on-write).
+func (vm *VM) CloneForHTTPHandler(pid uint64) *VM {
+	frames := make([]Frame, handlerFramesFloor)
+	frames[0] = *NewFrame(emptyMainClosure, 0)
+	globals := object.CloneGlobals(vm.globals, vm.globalsHighWater)
+	return &VM{
+		constants:        vm.constants,
+		tokens:           vm.tokens,
+		stack:            make([]object.Object, lazyStackFloor),
+		sp:               0,
+		globals:          globals,
+		globalsOwned:     true,
+		globalsHighWater: len(globals),
+		frames:           frames,
+		framesIndex:      1,
+		lastNodePos:      -1,
+		NodeName:         vm.NodeName,
+		PID:              pid,
+		wsTemplate:       vm.wsTemplate,
+	}
+}
+
 func (vm *VM) ensureGlobalWritable(index int) {
 	if index < len(vm.globals) && vm.globalsOwned {
-		return // hot path: already owned and big enough
+		return
 	}
 	newSize := len(vm.globals)
 	if index >= newSize {
-		// Grow geometrically; indices are uint16 operands so they always
-		// fit within GlobalsSize.
 		newSize *= 2
 		if newSize <= index {
 			newSize = index + 1
@@ -290,22 +305,12 @@ func (vm *VM) ensureGlobalWritable(index int) {
 	vm.globalsOwned = true
 }
 
-// lazyGlobalsFloor is the initial size of a vm's lazily allocated globals
-// store, large enough that typical scripts never reallocate.
-const lazyGlobalsFloor = 128
-
-// SetGlobalsHighWater records that global slots below n hold values written
-// outside of the interpreter loop (the repl stores per-line results
-// directly into the shared store between runs), so spawn-time snapshots
-// include them.
 func (vm *VM) SetGlobalsHighWater(n int) {
 	if n > vm.globalsHighWater {
 		vm.globalsHighWater = n
 	}
 }
 
-// GlobalsHighWater returns one past the highest global index ever written
-// through this vm (or seeded via SetGlobalsHighWater).
 func (vm *VM) GlobalsHighWater() int {
 	return vm.globalsHighWater
 }
@@ -327,10 +332,6 @@ func (vm *VM) PushAndReturnError(err error) error {
 
 func (vm *VM) Run() error {
 	var op code.Opcode
-	// frame/ins/ip are cached across instructions and only resynced from vm
-	// state when frames change (calls, returns, catch unwinding). frame.ip
-	// is stored before each dispatch because handlers and exception
-	// scanning read it mid-handler.
 	frame := vm.currentFrame()
 	ins := frame.Instructions()
 	ip := frame.ip
@@ -746,6 +747,10 @@ func (vm *VM) Run() error {
 			localIndex := code.ReadUint8(ins[ip+1:])
 			ip += 1
 			vm.stack[frame.bp+int(localIndex)] = vm.pop()
+		case code.OpSetFree:
+			freeIndex := code.ReadUint8(ins[ip+1:])
+			ip += 1
+			frame.cl.Free[freeIndex] = vm.pop()
 		case code.OpGetLocal, code.OpGetLocalImm:
 			localIndex := code.ReadUint8(ins[ip+1:])
 			ip += 1
@@ -816,6 +821,7 @@ func (vm *VM) Run() error {
 						if !ok {
 							builtin = &object.Builtin{
 								Name:    definition.Name,
+								Module:  modName,
 								Fun:     GetStdBuiltinWithVm(modName, definition.Name, vm),
 								HelpStr: definition.HelpStr,
 								Mutates: definition.Mutates,
@@ -834,6 +840,7 @@ func (vm *VM) Run() error {
 						if !ok {
 							builtin = &object.Builtin{
 								Name:    definition.Name,
+								Module:  "core",
 								Fun:     GetBuiltinFunWithVm(definition.Name, vm),
 								HelpStr: definition.HelpStr,
 								Mutates: definition.Mutates,
@@ -873,7 +880,7 @@ func (vm *VM) Run() error {
 			index := vm.pop()
 			left := vm.pop()
 			right := vm.pop()
-			err := vm.executeIndexSetOperator(left, index, right)
+			_, err := vm.executeIndexSetOperator(left, index, right, false)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
 				if err != nil {
@@ -881,6 +888,25 @@ func (vm *VM) Run() error {
 				}
 			} else {
 				err := vm.push(object.NULL)
+				if err != nil {
+					err = vm.PushAndReturnError(err)
+					if err != nil {
+						return err
+					}
+				}
+			}
+		case code.OpIndexSetResult:
+			index := vm.pop()
+			left := vm.pop()
+			right := vm.pop()
+			updated, err := vm.executeIndexSetOperator(left, index, right, true)
+			if err != nil {
+				err = vm.PushAndReturnError(err)
+				if err != nil {
+					return err
+				}
+			} else {
+				err := vm.push(updated)
 				if err != nil {
 					err = vm.PushAndReturnError(err)
 					if err != nil {
@@ -1105,7 +1131,7 @@ func (vm *VM) Run() error {
 			}
 		case code.OpSpecialIndexHelper:
 			maybeJumpPos := int(code.ReadUint16(ins[ip+1:]))
-			isSet := code.Opcode(ins[maybeJumpPos]) == code.OpIndexSet
+			isSet := code.Opcode(ins[maybeJumpPos]) == code.OpIndexSet || code.Opcode(ins[maybeJumpPos]) == code.OpIndexSetResult
 			ip += 2
 			// Should be the string constant of the 'indx'
 			indxStr := vm.peek().(*object.Stringo)
@@ -1182,7 +1208,7 @@ func (vm *VM) push(o object.Object) error {
 		}
 		return vm.prepareStackTraceAndReturnError(fmt.Errorf("%s", o.(*object.Error).Message))
 	}
-	if vm.sp >= StackSize {
+	if vm.sp >= len(vm.stack) && !vm.growStackTo(vm.sp+1) {
 		return vm.prepareStackTraceAndReturnError(fmt.Errorf("stack overflow when trying to push %+#v (%T)", o, o))
 	}
 	vm.stack[vm.sp] = o
@@ -1191,7 +1217,7 @@ func (vm *VM) push(o object.Object) error {
 }
 
 func (vm *VM) pushNoErrorChecking(o object.Object) {
-	if vm.sp >= StackSize {
+	if vm.sp >= len(vm.stack) && !vm.growStackTo(vm.sp+1) {
 		err := vm.prepareStackTraceAndReturnError(fmt.Errorf("stack overflow when trying to push %+#v (%T)", o, o))
 		log.Fatalf("vm.pushNoErrorChecking: error: %s", err.Error())
 	}
@@ -1199,8 +1225,22 @@ func (vm *VM) pushNoErrorChecking(o object.Object) {
 	vm.sp++
 }
 
+func (vm *VM) growStackTo(size int) bool {
+	if size <= len(vm.stack) {
+		return true
+	}
+	if size > StackSize {
+		return false
+	}
+	newSize := min(max(max(len(vm.stack)*2, size), lazyStackFloor), StackSize)
+	newStack := make([]object.Object, newSize)
+	copy(newStack, vm.stack)
+	vm.stack = newStack
+	return true
+}
+
 func (vm *VM) pop() object.Object {
-	if vm.sp == 0 || vm.sp-1 > len(vm.stack) {
+	if vm.sp == 0 || vm.sp > len(vm.stack) {
 		return newError("stack pointer out of bounds")
 	}
 	o := vm.stack[vm.sp-1]
@@ -1434,6 +1474,9 @@ func (vm *VM) buildSet(startIndex, endIndex int) object.Object {
 	setMap := object.NewSetElementsWithSize(endIndex - startIndex)
 	for i := startIndex; i < endIndex; i++ {
 		elem := vm.stack[i]
+		if !object.IsHashable(elem) {
+			return newError("unusable as a set element: %s", elem.Type())
+		}
 		hashKey := object.HashObject(elem)
 		setMap.Set(hashKey, object.SetPair{Value: elem, Present: struct{}{}})
 	}
@@ -1448,7 +1491,7 @@ func (vm *VM) buildStruct(startIndex, endIndex int) (object.Object, error) {
 		return nil, fmt.Errorf("compilation error: struct did not have fields in index: %d", index)
 	}
 	index++
-	bs, err := object.NewBlueStruct(fields.Value, object.CloneSlice(vm.stack[index:endIndex]))
+	bs, err := object.NewBlueStruct(fields.Value, vm.stack[index:endIndex])
 	if err != nil {
 		return nil, err
 	}
@@ -1565,6 +1608,10 @@ func (vm *VM) callClosureFastFrame(cl *object.Closure, numArgs int) error {
 	if err != nil {
 		return err
 	}
+	newSP := vm.sp - newArgCount + cl.Fun.NumLocals
+	if !vm.growStackTo(newSP) {
+		return fmt.Errorf("stack overflow when calling %s", cl.Fun.DisplayString)
+	}
 
 	// CurrentFrame looks at frameIndex-1; replace that slot in place.
 	frame := vm.newCallFrameReplaceTop(cl, vm.sp-newArgCount)
@@ -1573,7 +1620,7 @@ func (vm *VM) callClosureFastFrame(cl *object.Closure, numArgs int) error {
 		frame.inTry = cf.inTry
 		frame.inCatch = cf.inCatch
 	}
-	vm.sp = frame.bp + cl.Fun.NumLocals
+	vm.sp = newSP
 	return nil
 }
 
@@ -1581,6 +1628,10 @@ func (vm *VM) callClosure(cl *object.Closure, numArgs int) error {
 	newArgCount, err := vm.interweaveArgsForCall(cl.Fun, numArgs)
 	if err != nil {
 		return err
+	}
+	newSP := vm.sp - newArgCount + cl.Fun.NumLocals
+	if !vm.growStackTo(newSP) {
+		return fmt.Errorf("stack overflow when calling %s", cl.Fun.DisplayString)
 	}
 
 	frame := vm.newCallFrame(cl, vm.sp-newArgCount)
@@ -1594,7 +1645,7 @@ func (vm *VM) callClosure(cl *object.Closure, numArgs int) error {
 	// the next slot so just advance the index (pushFrame would copy onto
 	// itself).
 	vm.framesIndex++
-	vm.sp = frame.bp + cl.Fun.NumLocals
+	vm.sp = newSP
 	return nil
 }
 
@@ -1734,6 +1785,7 @@ func (vm *VM) callBuiltin(builtin *object.Builtin, numArgs int) (err error) {
 // code; minimal VM-only builds leave it nil and evaluation attempts return
 // a clear runtime error instead.
 var EvalHook func(src string) object.Object
+var ParseNumHook func(src string) object.Object
 
 // vmStr evaluates a source string through the installed EvalHook.
 func vmStr(s string) object.Object {
@@ -1741,6 +1793,13 @@ func vmStr(s string) object.Object {
 		return newError("`eval` is not available in this build: it requires the full blue toolchain (rebuild the standard binary or run via the full blue executable)")
 	}
 	return EvalHook(s)
+}
+
+func parseNum(s string) object.Object {
+	if ParseNumHook == nil {
+		return newError("`parse_num` is not available in this build: it requires the full blue toolchain (rebuild the standard binary or run via the full blue executable)")
+	}
+	return ParseNumHook(s)
 }
 
 func (vm *VM) executeSpawn(args []object.Object, funArgIndex, listArgIndex int) {
@@ -1762,7 +1821,7 @@ func (vm *VM) executeSpawn(args []object.Object, funArgIndex, listArgIndex int) 
 		NodeName: vm.NodeName,
 	}
 	object.ProcessMap.Store(object.Pk(vm.NodeName, pid), process)
-	clonedVm := vm.Clone(pid)
+	clonedVm := vm.CloneWithGlobalsOwned(pid)
 	// Dont clone args list so if processes are sent through then they will be usable by the process (channel must not be "cloned")
 	go spawnFunction(clonedVm, vm.NodeName, fun.Clone().(*object.Closure), args[listArgIndex].(*object.List))
 	_ = vm.push(process)
@@ -1780,14 +1839,6 @@ func spawnFunction(vm *VM, nodeName string, fun *object.Closure, arg1 object.Obj
 	elems := arg1.(*object.List).Elements
 	newObj := vm.applyFunctionFastWithMultipleArgs(fun, elems)
 	if isError(newObj) {
-		// err := newObj.(*object.Error)
-		// var buf bytes.Buffer
-		// buf.WriteString(err.Message)
-		// buf.WriteByte('\n')
-		// for newE.ErrorTokens.Len() > 0 {
-		// 	tok := newE.ErrorTokens.PopBack()
-		// 	fmt.Fprintf(&buf, "%s\n", lexer.GetErrorLineMessage(tok))
-		// }
 		fmt.Printf("%s%s\n", consts.PROCESS_ERROR_PREFIX, newObj.(*object.Error).Message)
 	}
 }

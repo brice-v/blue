@@ -4,10 +4,8 @@ import (
 	"blue/code"
 	"blue/consts"
 	"blue/object"
-	"bytes"
 	"encoding/json"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -15,11 +13,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/clbanning/mxj/v2"
 	"github.com/gofiber/fiber/v3"
 )
+
+const fiberCtxFunctionStateKey = "blue.ctx.functions.state"
 
 func executeIntegerRangeOperator(leftVal, rightVal int64) object.Object {
 	var i int64
@@ -642,179 +643,19 @@ func getErrorTokenTraceAsJsonWithError(vm *VM, errorMsg string) any {
 	return errors
 }
 
-func blueObjToJsonObject(obj object.Object) object.Object {
-	rootNodeType := obj.Type()
-	if isError(obj) {
-		return obj
-	}
-	// https://www.w3schools.com/Js/js_json_objects.asp
-	// Keys must be strings, and values must be a valid JSON data type:
-	// string
-	// number
-	// object
-	// array
-	// boolean
-	// null
-	if !isValidJsonValueType(rootNodeType) {
-		return newPositionalTypeError("to_json", 1, "MAP, LIST, NUM, NULL, BOOLEAN", rootNodeType)
-	}
-	switch rootNodeType {
-	case object.MAP_OBJ:
-		mObj := obj.(*object.Map)
-		ok, err := checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
-		if !ok {
-			return newError("`to_json` error validating MAP object. %s", err.Error())
-		}
-		var buf bytes.Buffer
-		jsonString := generateJsonStringFromValidMapObjPairs(buf, mObj.Pairs)
-		return &object.Stringo{Value: jsonString.String()}
-	case object.LIST_OBJ:
-		lObj := obj.(*object.List)
-		ok, err := checkListElementsForValidJsonValues(lObj.Elements)
-		if !ok {
-			return newError("`to_json` error validating LIST object. %s", err.Error())
-		}
-		var buf bytes.Buffer
-		jsonString := generateJsonStringFromValidListElements(buf, lObj.Elements)
-		return &object.Stringo{Value: jsonString.String()}
-	default:
-		// We can do this as the default because the arg is verified up above
-		var buf bytes.Buffer
-		jsonString := generateJsonStringFromOtherValidTypes(buf, obj)
-		return &object.Stringo{Value: jsonString.String()}
-	}
-}
-
-func isValidJsonValueType(t object.Type) bool {
-	return t == object.STRING_OBJ || t == object.INTEGER_OBJ || t == object.UINTEGER_OBJ || t == object.BIG_FLOAT_OBJ || t == object.BIG_INTEGER_OBJ || t == object.FLOAT_OBJ || t == object.NULL_OBJ || t == object.BOOLEAN_OBJ || t == object.MAP_OBJ || t == object.LIST_OBJ
-}
-
-func checkListElementsForValidJsonValues(elements []object.Object) (bool, error) {
-	for _, e := range elements {
-		elType := e.Type()
-		if !isValidJsonValueType(elType) {
-			return false, errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(elType))
-		}
-		if elType == object.LIST_OBJ {
-			elements2 := e.(*object.List).Elements
-			return checkListElementsForValidJsonValues(elements2)
-		}
-		if elType == object.MAP_OBJ {
-			mapPairs := e.(*object.Map).Pairs
-			return checkMapObjPairsForValidJsonKeysAndValues(mapPairs)
-		}
-	}
-	return true, nil
-}
-
-func checkMapObjPairsForValidJsonKeysAndValues(pairs object.OrderedMap2[object.HashKey, object.MapPair]) (bool, error) {
-	for _, hk := range pairs.Keys {
-		mp, _ := pairs.Get(hk)
-		keyType := mp.Key.Type()
-		valueType := mp.Value.Type()
-		if keyType != object.STRING_OBJ {
-			return false, errors.New("all keys should be STRING, found invalid key type " + string(keyType))
-		}
-		if !isValidJsonValueType(valueType) {
-			return false, errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(valueType))
-		}
-		// These types are all okay but if its
-		if valueType == object.MAP_OBJ {
-			mapPairs := mp.Value.(*object.Map).Pairs
-			return checkMapObjPairsForValidJsonKeysAndValues(mapPairs)
-		}
-		if valueType == object.LIST_OBJ {
-			elements := mp.Value.(*object.List).Elements
-			return checkListElementsForValidJsonValues(elements)
-		}
-	}
-	// Empty pairs should be okay
-	return true, nil
-}
-
-func generateJsonStringFromValidListElements(buf bytes.Buffer, elements []object.Object) bytes.Buffer {
-	buf.WriteRune('[')
-	for i, e := range elements {
-		elemType := e.Type()
-		switch elemType {
-		case object.LIST_OBJ:
-			elements1 := e.(*object.List).Elements
-			buf = generateJsonStringFromValidListElements(buf, elements1)
-		case object.MAP_OBJ:
-			pairs := e.(*object.Map).Pairs
-			buf = generateJsonStringFromValidMapObjPairs(buf, pairs)
-		default:
-			buf = generateJsonStringFromOtherValidTypes(buf, e)
-		}
-		if i < len(elements)-1 {
-			buf.WriteRune(',')
-		}
-	}
-	buf.WriteRune(']')
-	return buf
-}
-
-func generateJsonStringFromValidMapObjPairs(buf bytes.Buffer, pairs object.OrderedMap2[object.HashKey, object.MapPair]) bytes.Buffer {
-	buf.WriteRune('{')
-	length := len(pairs.Keys)
-	i := 0
-	for _, hk := range pairs.Keys {
-		mp, _ := pairs.Get(hk)
-		fmt.Fprintf(&buf, "%q:", mp.Key.Inspect())
-		valueType := mp.Value.Type()
-		switch valueType {
-		case object.MAP_OBJ:
-			pairs1 := mp.Value.(*object.Map).Pairs
-			buf = generateJsonStringFromValidMapObjPairs(buf, pairs1)
-		case object.LIST_OBJ:
-			elements := mp.Value.(*object.List).Elements
-			buf = generateJsonStringFromValidListElements(buf, elements)
-		default:
-			buf = generateJsonStringFromOtherValidTypes(buf, mp.Value)
-		}
-		if i < length-1 {
-			buf.WriteRune(',')
-		}
-		i++
-	}
-	buf.WriteRune('}')
-	return buf
-}
-
-func generateJsonStringFromOtherValidTypes(buf bytes.Buffer, element object.Object) bytes.Buffer {
-	switch t := element.(type) {
-	case *object.Integer:
-		fmt.Fprintf(&buf, "%d", t.Value)
-	case *object.UInteger:
-		fmt.Fprintf(&buf, "%d", t.Value)
-	case *object.BigInteger:
-		buf.WriteString(t.Value.String())
-	case *object.BigFloat:
-		buf.WriteString(t.Value.String())
-	case *object.Stringo:
-		fmt.Fprintf(&buf, "%q", t.Value)
-	case *object.Null:
-		buf.WriteString("null")
-	case *object.Float:
-		fmt.Fprintf(&buf, "%f", t.Value)
-	case *object.Boolean:
-		fmt.Fprintf(&buf, "%t", t.Value)
-	}
-	return buf
-}
-
-func prepareAndApplyHttpHandleFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) (bool, object.Object, []string) {
+func prepareAndApplyHttpHandleFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) (*VM, object.Object) {
 	isGet := method == "GET"
 	isDelete := method == "DELETE"
 	methodLower := strings.ToLower(method)
-	vm.execMu.Lock()
-	defer vm.execMu.Unlock()
+	defer expireCtxFunctions(c)
+	handlerFn := cloneHandlerClosure(fn)
 	if !isGet && !isDelete {
-		handleSpecialFunctionArgs2(fn, methodLower+"_values", c)
+		handleSpecialFunctionArgs2(handlerFn, methodLower+"_values", c)
 	}
-	handleSpecialFunctionArgs2(fn, "query_params", c)
-	fnArgs := getAndSetHttpParams(fn, c)
-	return true, vm.applyFunctionFastWithMultipleArgs(fn, fnArgs), []string{}
+	handleSpecialFunctionArgs2(handlerFn, "query_params", c)
+	fnArgs := getAndSetHttpParams(handlerFn, c)
+	handlerVM := vm.CloneForHTTPHandler(vm.PID)
+	return handlerVM, handlerVM.applyFunctionFastWithMultipleArgs(handlerFn, fnArgs)
 }
 
 func handleSpecialFunctionArgs2(fn *object.Closure, varName string, c fiber.Ctx) {
@@ -920,23 +761,24 @@ func decodeInterfaceToObject(value any) object.Object {
 		}
 		return list
 	case map[string]any:
-		mapObj := object.NewOrderedMap[string, object.Object]()
+		m := object.NewMapWithSize(len(x))
 		for k, v := range x {
-			mapObj.Set(k, decodeInterfaceToObject(v))
+			m.SetStrKey(k, decodeInterfaceToObject(v))
 		}
-		return object.CreateMapObjectForGoMap(*mapObj)
+		return m
 	case *object.OrderedMap2[string, any]:
-		mapObj := object.NewOrderedMap[string, object.Object]()
+		m := object.NewMapWithSize(len(x.Keys))
 		for _, k := range x.Keys {
 			v, _ := x.Get(k)
-			mapObj.Set(k, decodeInterfaceToObject(v))
+			m.SetStrKey(k, decodeInterfaceToObject(v))
 		}
-		return object.CreateMapObjectForGoMap(*mapObj)
+		return m
+	case nil:
+		// null json object would come to here
+		return object.NULL
 	default:
-		consts.ErrorPrinter("decodeInterfaceToObject: HANDLE TYPE = %T\n", x)
-		os.Exit(1)
+		return newError("decodeInterfaceToObject: unsupported type %T", value)
 	}
-	return object.NULL
 }
 
 func getAndSetHttpParams(fn *object.Closure, c fiber.Ctx) []object.Object {
@@ -958,25 +800,25 @@ func getAndSetHttpParams(fn *object.Closure, c fiber.Ctx) []object.Object {
 
 func getReqRequestMapObj(c fiber.Ctx) object.Object {
 	req := c.Request()
-	mapObj := object.NewOrderedMap[string, object.Object]()
-	mapObj.Set("method", &object.Stringo{Value: c.Method()})
-	mapObj.Set("proto", &object.Stringo{Value: c.Scheme()})
-	mapObj.Set("uri", &object.Stringo{Value: string(req.URI().FullURI())})
-	mapObj.Set("scheme", &object.Stringo{Value: string(req.URI().Scheme())})
-	mapObj.Set("host", &object.Stringo{Value: string(req.URI().Host())})
-	mapObj.Set("request_uri", &object.Stringo{Value: string(req.URI().RequestURI())})
-	mapObj.Set("hash", &object.Stringo{Value: string(req.URI().Hash())})
-	mapObj.Set("headers", getReqHeaderMapObj(c))
-	mapObj.Set("ip", &object.Stringo{Value: c.IP()})
-	mapObj.Set("is_from_local", nativeToBooleanObject(c.IsFromLocal()))
-	mapObj.Set("is_secure", nativeToBooleanObject(c.Secure()))
-	return object.CreateMapObjectForGoMap(*mapObj)
+	m := object.NewMapWithSize(11)
+	m.SetStrKey("method", &object.Stringo{Value: c.Method()})
+	m.SetStrKey("proto", &object.Stringo{Value: c.Scheme()})
+	m.SetStrKey("uri", &object.Stringo{Value: string(req.URI().FullURI())})
+	m.SetStrKey("scheme", &object.Stringo{Value: string(req.URI().Scheme())})
+	m.SetStrKey("host", &object.Stringo{Value: string(req.URI().Host())})
+	m.SetStrKey("request_uri", &object.Stringo{Value: string(req.URI().RequestURI())})
+	m.SetStrKey("hash", &object.Stringo{Value: string(req.URI().Hash())})
+	m.SetStrKey("headers", getReqHeaderMapObj(c))
+	m.SetStrKey("ip", &object.Stringo{Value: c.IP()})
+	m.SetStrKey("is_from_local", nativeToBooleanObject(c.IsFromLocal()))
+	m.SetStrKey("is_secure", nativeToBooleanObject(c.Secure()))
+	return m
 }
 
 func getReqHeaderMapObj(c fiber.Ctx) object.Object {
 	headers := c.GetReqHeaders()
-	mapObj := object.NewOrderedMap[string, object.Object]()
 	headerKeys := make([]string, len(headers))
+	m := object.NewMapWithSize(len(headers))
 	i := 0
 	for k := range headers {
 		headerKeys[i] = k
@@ -985,16 +827,36 @@ func getReqHeaderMapObj(c fiber.Ctx) object.Object {
 	// Sort by key to always have the headers in order
 	sort.Strings(headerKeys)
 	for i := 0; i < len(headers); i++ {
-		mapObj.Set(headerKeys[i], &object.Stringo{Value: strings.Join(headers[headerKeys[i]], ", ")})
+		m.SetStrKey(headerKeys[i], &object.Stringo{Value: strings.Join(headers[headerKeys[i]], ", ")})
 	}
-	return object.CreateMapObjectForGoMap(*mapObj)
+	return m
+}
+
+type ctxFunctionState struct {
+	expired atomic.Bool
+}
+
+func expireCtxFunctions(c fiber.Ctx) {
+	if state, ok := c.Locals(fiberCtxFunctionStateKey).(*ctxFunctionState); ok {
+		state.expired.Store(true)
+	}
+}
+
+func ctxFunctionsActive(c fiber.Ctx) bool {
+	state, ok := c.Locals(fiberCtxFunctionStateKey).(*ctxFunctionState)
+	return ok && !state.expired.Load()
 }
 
 func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
-	mapObj := object.NewOrderedMap[string, object.Object]()
-	mapObj.Set("clear_cookie", &object.Builtin{
+	state := &ctxFunctionState{}
+	c.Locals(fiberCtxFunctionStateKey, state)
+	m := object.NewMapWithSize(5)
+	m.SetStrKey("clear_cookie", &object.Builtin{
 		Name: "clear_cookie",
 		Fun: func(args ...object.Object) object.Object {
+			if !ctxFunctionsActive(c) {
+				return newError("`clear_cookie` error: request context has expired")
+			}
 			cookieArgs := []string{}
 			for i, arg := range args {
 				if args[i].Type() != object.STRING_OBJ {
@@ -1007,7 +869,7 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			return object.NULL
 		},
 	})
-	mapObj.Set("set_cookie", &object.Builtin{
+	m.SetStrKey("set_cookie", &object.Builtin{
 		Name: "set_cookie",
 		Fun: func(args ...object.Object) object.Object {
 			// Arg len should be 1
@@ -1019,7 +881,10 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			if args[0].Type() != object.MAP_OBJ {
 				return newPositionalTypeError("set_cookie", 1, object.MAP_OBJ, args[0].Type())
 			}
-			jsonO := blueObjToJsonObject(args[0])
+			if !ctxFunctionsActive(c) {
+				return newError("`set_cookie` error: request context has expired")
+			}
+			jsonO := object.BlueObjToJsonObject(args[0])
 			if isError(jsonO) {
 				return newError("`set_cookie` error: %s", jsonO.(*object.Error).Message)
 			}
@@ -1037,7 +902,7 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			return object.NULL
 		},
 	})
-	mapObj.Set("get_cookie", &object.Builtin{
+	m.SetStrKey("get_cookie", &object.Builtin{
 		Name: "get_cookie",
 		Fun: func(args ...object.Object) object.Object {
 			if len(args) != 1 {
@@ -1046,10 +911,13 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			if args[0].Type() != object.STRING_OBJ {
 				return newPositionalTypeError("get_cookie", 1, object.STRING_OBJ, args[0].Type())
 			}
+			if !ctxFunctionsActive(c) {
+				return newError("`get_cookie` error: request context has expired")
+			}
 			return &object.Stringo{Value: c.Cookies(args[0].(*object.Stringo).Value)}
 		},
 	})
-	mapObj.Set("set_local", &object.Builtin{
+	m.SetStrKey("set_local", &object.Builtin{
 		Name: "set_local",
 		Fun: func(args ...object.Object) object.Object {
 			if len(args) != 2 {
@@ -1060,6 +928,9 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			}
 			if isError(args[1]) {
 				return args[1]
+			}
+			if !ctxFunctionsActive(c) {
+				return newError("`set_local` error: request context has expired")
 			}
 			a, err := blueObjectToGoObject(args[0])
 			if err != nil {
@@ -1073,7 +944,7 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			return object.NULL
 		},
 	})
-	mapObj.Set("get_local", &object.Builtin{
+	m.SetStrKey("get_local", &object.Builtin{
 		Name: "get_local",
 		Fun: func(args ...object.Object) object.Object {
 			if len(args) != 1 {
@@ -1081,6 +952,9 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			}
 			if isError(args[0]) {
 				return args[0]
+			}
+			if !ctxFunctionsActive(c) {
+				return newError("`get_local` error: request context has expired")
 			}
 			a, err := blueObjectToGoObject(args[0])
 			if err != nil {
@@ -1094,11 +968,15 @@ func getCtxFunctionMapObj(c fiber.Ctx) object.Object {
 			return obj
 		},
 	})
-	return object.CreateMapObjectForGoMap(*mapObj)
+	return m
 }
 
 func tryGetHttpActionAndMap(respObj object.Object) (isAction bool, action string, m *object.OrderedMap2[string, any]) {
 	isAction, action, m = false, "", nil
+	mapObj, ok := respObj.(*object.Map)
+	if !ok || !mapObj.IsHTTPAction {
+		return
+	}
 	mObj, err := blueObjectToGoObject(respObj)
 	if err == nil {
 		if mm, ok := mObj.(*object.OrderedMap2[string, any]); ok {

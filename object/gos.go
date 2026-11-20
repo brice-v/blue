@@ -33,11 +33,7 @@ var SubscriberCount = atomic.Uint64{}
 var PubSubBroker = NewBroker()
 
 var KVMap = xsync.NewMapOf[string, *Map]()
-
-// kvMu serializes the kv_* builtins' read-modify-write cycles on the per
-// topic *Map values: the xsync map is safe, the blue Maps stored in it
-// are not.
-var kvMu sync.Mutex
+var kvMutex sync.RWMutex
 
 var GoObjId = atomic.Uint64{}
 
@@ -55,6 +51,8 @@ func ClearGlobalState() {
 	ProcessMap.Clear()
 	SubscriberCount.Store(0)
 	PubSubBroker.Clear()
+	kvMutex.Lock()
 	KVMap.Clear()
+	kvMutex.Unlock()
 	GoObjId.Store(0)
 }

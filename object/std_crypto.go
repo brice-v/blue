@@ -18,6 +18,10 @@ import (
 	"golang.org/x/crypto/scrypt"
 )
 
+// scryptN is the CPU/memory cost used when deriving keys in _encrypt and _decrypt
+// https://pkg.go.dev/golang.org/x/crypto/scrypt#:~:text=The%20recommended%20parameters%20for%20interactive%20logins%20as%20of%202017%20are%20N%3D32768
+const scryptN = 1 << 15
+
 var CryptoBuiltins = []*Builtin{
 	{
 		Name: "_sha",
@@ -165,7 +169,7 @@ var CryptoBuiltins = []*Builtin{
 			if _, err := rand.Read(salt); err != nil {
 				return newError("encrypt error: %s", err.Error())
 			}
-			key, err := scrypt.Key(pw, salt, 1048576, 8, 1, 32)
+			key, err := scrypt.Key(pw, salt, scryptN, 8, 1, 32)
 			if err != nil {
 				return newError("encrypt error: %s", err.Error())
 			}
@@ -217,13 +221,13 @@ var CryptoBuiltins = []*Builtin{
 			}
 			data := args[1].(*Bytes).Value
 			getDataAsBytes := args[2].(*Boolean).Value
-			if len(data) < 32 {
+			if len(data) < 32+32 {
 				return newError("`decrypt` error: data too short to contain salt")
 			}
 
 			// Deriving key from pw as it needs to be 32 bytes
 			salt, data := data[len(data)-32:], data[:len(data)-32]
-			key, err := scrypt.Key(pw, salt, 1048576, 8, 1, 32)
+			key, err := scrypt.Key(pw, salt, scryptN, 8, 1, 32)
 			if err != nil {
 				return newError("decrypt error: %s", err.Error())
 			}

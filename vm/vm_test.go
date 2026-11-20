@@ -6,6 +6,7 @@ import (
 	"blue/object"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"blue/ast"
@@ -1100,6 +1101,22 @@ recv(p)
 	}
 }
 
+func TestSpawnPanicDoesNotTerminateVM(t *testing.T) {
+	got := runInspect(t, `
+fun child() {
+    self().send("before")
+    1 << -1
+}
+val p = spawn(child, [])
+val msg = recv(p)
+wait(p)
+msg
+`)
+	if got != "before" {
+		t.Fatalf("spawn panic result = %q, want %q", got, "before")
+	}
+}
+
 func TestProcessSendUsesSharedHelp(t *testing.T) {
 	v := New(&bluec.Bytecode{})
 	process := &object.Process{Ch: make(chan object.Object, 1)}
@@ -1143,7 +1160,7 @@ func TestSpawnFunctionRecoversAndCleansUpAfterPanic(t *testing.T) {
 	// synchronously: a stand-in for any Go-level panic inside a spawned
 	// process. It must not escape to the host, and the cleanup in the defer
 	// must still run.
-	spawnFunction(v.Clone(pid), v.NodeName, fun, &object.Integer{})
+	spawnFunction(v.CloneWithGlobalsOwned(pid), v.NodeName, fun, &object.Integer{})
 
 	if _, ok := object.ProcessMap.Load(object.Pk(v.NodeName, pid)); ok {
 		t.Error("process entry should be removed from ProcessMap after a panic")
@@ -1301,5 +1318,127 @@ func TestMapLiteralSizeHint(t *testing.T) {
 	large := `val m = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6, "g": 7, "h": 8, "i": 9}; m["i"]`
 	if got := runInspect(t, large); got != "9" {
 		t.Fatalf("large literal = %q, want 9", got)
+	}
+}
+
+func TestLazyRangeLoops(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{`var t = 0; for i in 0..3 { t += i }; t`, "6"},
+		{`var t = 0; for i in 0..<3 { t += i }; t`, "3"},
+		{`var t = 0; for i in 3..0 { t += i }; t`, "6"},
+		{`var t = 0; for i in 3..<0 { t += i }; t`, "6"},
+		{`var t = 0; for i in 2..2 { t += i }; t`, "2"},
+		{`var t = 0; for i in 2..<2 { t += i }; t`, "0"},
+		{`var t = 0; for i in 0..-3 { t += i }; t`, "-6"},
+		{`var n = 5; var t = 0; for i in 0..<n { t += i }; t`, "10"},
+		{`var a = 1; var b = 4; var t = 0; for i in a..b { t += i }; t`, "10"},
+		{`var t = 0; for i in 0..3 { t = i }; t`, "3"},
+		{`var t = 0; for i in 0..5 { if i == 3 { break }; t += i }; t`, "3"},
+		{`var t = 0; for i in 0..5 { if i % 2 == 0 { continue }; t += i }; t`, "9"},
+		{`var t = 0; for i in 0..2 { for j in 0..1 { t += 1 } }; t`, "6"},
+		{`var t = 0; for i in 0..5 { t += i; i += 1 }; t`, "15"},
+		{`var t = 0; for c in "a".."c" { t += 1 }; t`, "3"},
+	}
+	for _, tt := range tests {
+		if got := runInspect(t, tt.input); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestHTTPHandlerStackGrowsLazily(t *testing.T) {
+	parent := New(&bluec.Bytecode{})
+	child := parent.CloneForHTTPHandler(parent.PID)
+	if len(child.stack) != lazyStackFloor {
+		t.Fatalf("handler stack length = %d, want %d", len(child.stack), lazyStackFloor)
+	}
+	if len(child.frames) != handlerFramesFloor {
+		t.Fatalf("handler frames length = %d, want %d", len(child.frames), handlerFramesFloor)
+	}
+
+	for i := range lazyStackFloor + 1 {
+		if err := child.push(object.NewInteger(int64(i))); err != nil {
+			t.Fatalf("push %d: %s", i, err.Error())
+		}
+	}
+	if len(child.stack) <= lazyStackFloor {
+		t.Fatal("handler stack did not grow past the lazy floor")
+	}
+	if child.sp != lazyStackFloor+1 {
+		t.Fatalf("stack pointer = %d, want %d", child.sp, lazyStackFloor+1)
+	}
+	if got := child.stack[0].(*object.Integer).Value; got != 0 {
+		t.Fatalf("stack[0] = %d, want 0", got)
+	}
+}
+
+func TestCloneForHTTPHandlerIsolatesGlobals(t *testing.T) {
+	parent := New(&bluec.Bytecode{})
+	parent.globals = []object.Object{
+		object.NewInteger(1),
+		&object.List{Elements: []object.Object{object.NewInteger(2)}},
+	}
+	parent.globalsOwned = true
+	parent.globalsHighWater = len(parent.globals)
+
+	child := parent.CloneForHTTPHandler(parent.PID)
+	if !child.globalsOwned {
+		t.Fatal("handler clone should own its globals")
+	}
+	if len(child.globals) != len(parent.globals) {
+		t.Fatalf("handler globals length = %d, want %d", len(child.globals), len(parent.globals))
+	}
+	if &child.globals[0] == &parent.globals[0] {
+		t.Fatal("handler clone should not share the parent globals slice")
+	}
+	if child.globals[1] == parent.globals[1] {
+		t.Fatal("handler clone should not share mutable global containers")
+	}
+	if &child.stack[0] == &parent.stack[0] {
+		t.Fatal("handler clone should not share the value stack")
+	}
+
+	child.globals[0] = object.NewInteger(99)
+	child.globals[1].(*object.List).Elements[0] = object.NewInteger(3)
+
+	if got := parent.globals[0].(*object.Integer).Value; got != 1 {
+		t.Fatalf("parent global was mutated: got %d, want 1", got)
+	}
+	if got := child.globals[0].(*object.Integer).Value; got != 99 {
+		t.Fatalf("handler global = %d, want 99", got)
+	}
+	if got := parent.globals[1].(*object.List).Elements[0].(*object.Integer).Value; got != 2 {
+		t.Fatalf("parent list was mutated: got %d, want 2", got)
+	}
+	if got := child.globals[1].(*object.List).Elements[0].(*object.Integer).Value; got != 3 {
+		t.Fatalf("handler list = %d, want 3", got)
+	}
+}
+
+func TestConcurrentHTTPHandlerClonesHaveIndependentGlobals(t *testing.T) {
+	parent := New(&bluec.Bytecode{})
+	parent.globals = []object.Object{&object.Map{Pairs: object.NewPairsMap()}}
+	parent.globalsOwned = true
+	parent.globalsHighWater = 1
+
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			child := parent.CloneForHTTPHandler(parent.PID)
+			child.globals[0].(*object.Map).Set(
+				&object.Stringo{Value: fmt.Sprintf("key-%d", i)},
+				object.NewInteger(int64(i)),
+			)
+		}(i)
+	}
+	wg.Wait()
+
+	if got := parent.globals[0].(*object.Map).Pairs.Len(); got != 0 {
+		t.Fatalf("parent map has %d entries after handler clones mutated their own globals", got)
 	}
 }

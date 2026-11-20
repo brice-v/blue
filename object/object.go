@@ -9,6 +9,7 @@ import (
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -281,14 +282,7 @@ func (n *DefaultArgs) Type() Type { return DEFAULT_ARGS_OBJ }
 
 // Inspect returns the string value of DefaultArgs
 func (n *DefaultArgs) Inspect() string {
-	var out bytes.Buffer
-	out.WriteString("DefaultArgs{")
-	for k, v := range n.Value {
-		fmt.Fprintf(&out, "%s=%s, ", k, v.Inspect())
-	}
-	s := out.String()
-	s = strings.TrimSuffix(s, ", ")
-	return s + "}"
+	return newInspector().inspect(n)
 }
 
 func (n *DefaultArgs) Help() string {
@@ -585,6 +579,7 @@ type BuiltinFunction func(args ...Object) Object
 // Builtin is the Builtin function object struct
 type Builtin struct {
 	Name    string
+	Module  string
 	Fun     BuiltinFunction
 	HelpStr string
 
@@ -609,6 +604,8 @@ func (b *Builtin) Help() string {
 // BuiltinObj allows us to define a map object to be used for any builtins
 // that work better as a sort of module
 type BuiltinObj struct {
+	Name    string
+	Module  string
 	Obj     Object
 	HelpStr string
 }
@@ -631,18 +628,7 @@ func (l *List) Type() Type { return LIST_OBJ }
 
 // Inspect returns the stringified version of the list
 func (l *List) Inspect() string {
-	var out bytes.Buffer
-
-	elements := []string{}
-	for _, e := range l.Elements {
-		elements = append(elements, e.Inspect())
-	}
-
-	out.WriteString("[")
-	out.WriteString(strings.Join(elements, ", "))
-	out.WriteString("]")
-
-	return out.String()
+	return newInspector().inspect(l)
 }
 
 func (l *List) Help() string {
@@ -659,17 +645,7 @@ func (lcl *ListCompLiteral) Type() Type { return LIST_COMP_OBJ }
 
 // Inspect returns a string representation of the lcl object
 func (lcl *ListCompLiteral) Inspect() string {
-	var out bytes.Buffer
-	elements := []string{}
-	for _, e := range lcl.Elements {
-		elements = append(elements, e.Inspect())
-	}
-
-	out.WriteString("[")
-	out.WriteString(strings.Join(elements, ", "))
-	out.WriteString("]")
-
-	return out.String()
+	return newInspector().inspect(lcl)
 }
 
 func (lcl *ListCompLiteral) Help() string {
@@ -686,6 +662,7 @@ type MapPair struct {
 type Map struct {
 	Pairs        OrderedMap2[HashKey, MapPair] // Pairs is the map of HashKey to other MapPair objects
 	IsEnvBuiltin bool
+	IsHTTPAction bool
 }
 
 // Type returns the map object type
@@ -693,19 +670,7 @@ func (m *Map) Type() Type { return MAP_OBJ }
 
 // Inspect returns the stringified version of the map
 func (m *Map) Inspect() string {
-	var out bytes.Buffer
-
-	pairs := []string{}
-	for _, key := range m.Pairs.Keys {
-		pair, _ := m.Pairs.Get(key)
-		pairs = append(pairs, fmt.Sprintf("%s: %s", pair.Key.Inspect(), pair.Value.Inspect()))
-	}
-
-	out.WriteString("{")
-	out.WriteString(strings.Join(pairs, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return newInspector().inspect(m)
 }
 
 func (m *Map) Help() string {
@@ -730,6 +695,10 @@ func (m *Map) Get(key Object) (MapPair, bool) {
 	return m.Pairs.Get(hk)
 }
 
+func (m *Map) GetStrKey(key string) (MapPair, bool) {
+	return m.Get(&Stringo{Value: key})
+}
+
 func (m *Map) Set(key, value Object) {
 	if m.Pairs.Small() {
 		for i := range m.Pairs.vals {
@@ -744,6 +713,10 @@ func (m *Map) Set(key, value Object) {
 	}
 	hk := HashKey{Type: key.Type(), Value: HashObject(key)}
 	m.Pairs.Set(hk, MapPair{Key: key, Value: value})
+}
+
+func (m *Map) SetStrKey(key string, value Object) {
+	m.Set(&Stringo{Value: key}, value)
 }
 
 func (m *Map) Delete(key Object) {
@@ -775,19 +748,7 @@ func (mcl *MapCompLiteral) Type() Type { return MAP_COMP_OBJ }
 
 // Inspect returns a string representation of the mcl object
 func (mcl *MapCompLiteral) Inspect() string {
-	var out bytes.Buffer
-
-	pairs := []string{}
-	for _, key := range mcl.Pairs.Keys {
-		pair, _ := mcl.Pairs.Get(key)
-		pairs = append(pairs, fmt.Sprintf("%s: %s", pair.Key.Inspect(), pair.Value.Inspect()))
-	}
-
-	out.WriteString("{")
-	out.WriteString(strings.Join(pairs, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return newInspector().inspect(mcl)
 }
 
 func (mcl *MapCompLiteral) Help() string {
@@ -823,24 +784,7 @@ func (s *Set) Type() Type { return SET_OBJ }
 
 // Inspect returns the stringified version of the set
 func (s *Set) Inspect() string {
-	var out bytes.Buffer
-
-	out.WriteString("{")
-	keys := s.Elements.Keys
-	for i, k := range keys {
-		e, ok := s.Elements.Get(k)
-		if !ok {
-			continue
-		}
-		endStr := ""
-		if i != len(keys)-1 {
-			endStr = ", "
-		}
-		out.WriteString(e.Value.Inspect())
-		out.WriteString(endStr)
-	}
-	out.WriteString("}")
-	return out.String()
+	return newInspector().inspect(s)
 }
 
 func (s *Set) Help() string {
@@ -857,17 +801,7 @@ func (scl *SetCompLiteral) Type() Type { return SET_COMP_OBJ }
 
 // Inspect returns a string representation of the scl object
 func (scl *SetCompLiteral) Inspect() string {
-	var out bytes.Buffer
-	elements := []string{}
-	for _, e := range scl.Elements {
-		elements = append(elements, e.Value.Inspect())
-	}
-
-	out.WriteString("{")
-	out.WriteString(strings.Join(elements, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return newInspector().inspect(scl)
 }
 
 func (scl *SetCompLiteral) Help() string {
@@ -923,6 +857,66 @@ func (cs *ContinueStatement) Help() string {
 	return createHelpStringForObject("Continue", "is the object that stops the current execution and moves to the next iteration in the loop's scope", cs)
 }
 
+type smallBlueStruct1 struct {
+	BlueStruct
+	elems [1]Object
+}
+
+type smallBlueStruct2 struct {
+	BlueStruct
+	elems [2]Object
+}
+
+type smallBlueStruct3 struct {
+	BlueStruct
+	elems [3]Object
+}
+
+type smallBlueStruct4 struct {
+	BlueStruct
+	elems [4]Object
+}
+
+type smallBlueStruct5 struct {
+	BlueStruct
+	elems [5]Object
+}
+
+type smallBlueStruct6 struct {
+	BlueStruct
+	elems [6]Object
+}
+
+type smallBlueStruct7 struct {
+	BlueStruct
+	elems [7]Object
+}
+
+type smallBlueStruct8 struct {
+	BlueStruct
+	elems [8]Object
+}
+
+type smallBlueStruct9 struct {
+	BlueStruct
+	elems [9]Object
+}
+
+type smallBlueStruct10 struct {
+	BlueStruct
+	elems [10]Object
+}
+
+type smallBlueStruct11 struct {
+	BlueStruct
+	elems [11]Object
+}
+
+type smallBlueStruct12 struct {
+	BlueStruct
+	elems [12]Object
+}
+
 // BlueStruct is the struct object type struct
 type BlueStruct struct {
 	Fields []string
@@ -934,19 +928,7 @@ func (bs *BlueStruct) Type() Type { return BLUE_STRUCT_OBJ }
 
 // Inspect returns the stringified version of the blue struct
 func (bs *BlueStruct) Inspect() string {
-	var out bytes.Buffer
-
-	pairs := make([]string, 0, len(bs.Fields))
-	for i := range bs.Fields {
-		value := bs.Values[i]
-		pairs = append(pairs, fmt.Sprintf("%s: %s", bs.Fields[i], value.Inspect()))
-	}
-
-	out.WriteString("@{")
-	out.WriteString(strings.Join(pairs, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return newInspector().inspect(bs)
 }
 
 func (bs *BlueStruct) Help() string {
@@ -990,7 +972,72 @@ func NewBlueStruct(names []string, values []Object) (Object, error) {
 	if len(names) != len(values) {
 		return nil, fmt.Errorf("failed to create struct: names and values do not have equal lengths")
 	}
-	return &BlueStruct{Fields: names, Values: values}, nil
+	switch len(values) {
+	case 0:
+		return &BlueStruct{Fields: names, Values: []Object{}}, nil
+	case 1:
+		sb := &smallBlueStruct1{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 2:
+		sb := &smallBlueStruct2{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 3:
+		sb := &smallBlueStruct3{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 4:
+		sb := &smallBlueStruct4{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 5:
+		sb := &smallBlueStruct5{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 6:
+		sb := &smallBlueStruct6{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 7:
+		sb := &smallBlueStruct7{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 8:
+		sb := &smallBlueStruct8{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 9:
+		sb := &smallBlueStruct9{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 10:
+		sb := &smallBlueStruct10{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 11:
+		sb := &smallBlueStruct11{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	case 12:
+		sb := &smallBlueStruct12{BlueStruct: BlueStruct{Fields: names}}
+		copy(sb.elems[:], values)
+		sb.Values = sb.elems[:]
+		return &sb.BlueStruct, nil
+	default:
+		return &BlueStruct{Fields: names, Values: slices.Clone(values)}, nil
+	}
 }
 
 // CompiledFunction is the compiled function object struct
@@ -1091,58 +1138,95 @@ type HashKey struct {
 
 var _seed = maphash.MakeSeed()
 
-func newHasher() *maphash.Hash {
-	h := &maphash.Hash{}
+func newHashWriter() maphash.Hash {
+	var h maphash.Hash
 	h.SetSeed(_seed)
 	return h
 }
 
+const hashCycleMarker uint64 = 0x9e3779b97f4a7c15
+
+const hashCycleStackSize = 8
+
+type Hasher struct {
+	stack    [hashCycleStackSize]Object
+	depth    int
+	overflow []Object
+}
+
+func (c *Hasher) push(obj Object) bool {
+	limit := min(c.depth, len(c.stack))
+	for i := range limit {
+		if c.stack[i] == obj {
+			return false
+		}
+	}
+	if slices.Contains(c.overflow, obj) {
+		return false
+	}
+	if c.depth < len(c.stack) {
+		c.stack[c.depth] = obj
+	} else {
+		c.overflow = append(c.overflow, obj)
+	}
+	c.depth++
+	return true
+}
+
+func (c *Hasher) pop() {
+	c.depth--
+	if c.depth < len(c.stack) {
+		c.stack[c.depth] = nil
+	} else {
+		c.overflow = c.overflow[:len(c.overflow)-1]
+	}
+}
+
 // hashList implements hashing for list objects
-func (l *List) hashList() uint64 {
-	hasher := newHasher()
-	for _, obj := range l.Elements {
-		hashedObj := HashObject(obj)
-		maphash.WriteComparable(hasher, hashedObj)
+func (c *Hasher) hashList(elements []Object) uint64 {
+	hasher := newHashWriter()
+	for _, obj := range elements {
+		maphash.WriteComparable(&hasher, c.hash(obj))
 	}
 	return hasher.Sum64()
 }
 
 // hashSet implements hashing for set objects
 func (s *Set) hashSet() uint64 {
-	hasher := newHasher()
+	hasher := newHashWriter()
 	for _, k := range s.Elements.Keys {
-		maphash.WriteComparable(hasher, k)
+		maphash.WriteComparable(&hasher, k)
 	}
 	return hasher.Sum64()
 }
 
 // hashMap hashes the entire map to be used for checking equality
-func (m *Map) hashMap() uint64 {
-	hasher := newHasher()
+func (c *Hasher) hashMap(m *Map) uint64 {
+	hasher := newHashWriter()
 	for _, k := range m.Pairs.Keys {
 		v, _ := m.Pairs.Get(k)
 		// Just using xor as a way to get a unique uint64 with the value hash
-		hashedKeyObj := k.Value ^ HashObject(v.Value)
-		maphash.WriteComparable(hasher, hashedKeyObj)
+		hashedKeyObj := k.Value ^ c.hash(v.Value)
+		maphash.WriteComparable(&hasher, hashedKeyObj)
 	}
 	return hasher.Sum64()
 }
 
-func (da *DefaultArgs) hashDefaultArgs() uint64 {
-	hasher := newHasher()
+func (c *Hasher) hashDefaultArgs(da *DefaultArgs) uint64 {
+	hasher := newHashWriter()
 	for k, v := range da.Value {
 		hasher.WriteString(k)
-		maphash.WriteComparable(hasher, HashObject(v))
+		maphash.WriteComparable(&hasher, c.hash(v))
 	}
 	return hasher.Sum64()
 }
 
 // hashStruct hashes the entire struct to be used for checking equality
-func (bs *BlueStruct) hashStruct() uint64 {
-	hasher := newHasher()
+func (c *Hasher) hashStruct(bs *BlueStruct) uint64 {
+	hasher := newHashWriter()
 	for i, k := range bs.Fields {
 		hasher.WriteString(k)
-		maphash.WriteComparable(hasher, HashObject(bs.Values[i]))
+		maphash.WriteComparable(&hasher, c.hash(bs.Values[i]))
 	}
 	return hasher.Sum64()
 }
@@ -1151,53 +1235,85 @@ func (bs *BlueStruct) hashStruct() uint64 {
 // It is very likely I wont keep it like this because it will probably break things
 // but for now this naive implementation should do
 // TODO: Update to be generic
+func stringHash(s string) uint64 {
+	return maphash.String(_seed, s) ^ (uint64(i_STRING_OBJ) * 0x9E3779B1)
+}
+
 func HashObject(obj Object) uint64 {
-	hasher := newHasher()
-	if obj.Type() == BOOLEAN_OBJ {
-		if obj.(*Boolean).Value {
+	switch o := obj.(type) {
+	case *Stringo:
+		return stringHash(o.Value)
+	case *Boolean:
+		if o.Value {
 			return 1
 		}
 		return 0
-	} else if obj.Type() == NULL_OBJ {
+	case *Null:
 		return 2
 	}
+	var hasher Hasher
+	return hasher.hash(obj)
+}
+
+func printHashPanicMessage(obj Object) {
+	println("blue bug")
+	panic(fmt.Sprintf("This is the object trying to be hashed = %v\n\nUnsupported hashable object: %T", obj, obj))
+}
+
+func (c *Hasher) hash(obj Object) uint64 {
+	if obj == nil || !isHashableType(obj.Type()) {
+		printHashPanicMessage(obj)
+	}
+	switch o := obj.(type) {
+	case *Stringo:
+		return stringHash(o.Value)
+	case *Boolean:
+		if o.Value {
+			return 1
+		}
+		return 0
+	case *Null:
+		return 2
+	}
+	if !c.push(obj) {
+		return hashCycleMarker
+	}
+	defer c.pop()
+
+	hasher := newHashWriter()
 	hasher.WriteByte(byte(obj.IType()))
 	switch obj.Type() {
 	case INTEGER_OBJ:
-		maphash.WriteComparable(hasher, obj.(*Integer).Value)
+		maphash.WriteComparable(&hasher, obj.(*Integer).Value)
 	case UINTEGER_OBJ:
-		maphash.WriteComparable(hasher, obj.(*UInteger).Value)
+		maphash.WriteComparable(&hasher, obj.(*UInteger).Value)
 	case FLOAT_OBJ:
-		maphash.WriteComparable(hasher, obj.(*Float).Value)
-	case STRING_OBJ:
-		hasher.WriteString(obj.(*Stringo).Value)
+		maphash.WriteComparable(&hasher, obj.(*Float).Value)
 	case EXEC_STRING_OBJ:
 		hasher.WriteString(obj.(*ExecString).Value)
 	case FUNCTION_OBJ:
 		// Note: This is a naive way of determining if two functions are identical
-		// come back and fix this or make it smarter if possible
-		hasher.WriteString(obj.(*Function).Inspect())
+		hasher.WriteString(obj.Inspect())
 	case CLOSURE:
 		hasher.WriteString(obj.(*Closure).Fun.DisplayString)
 	case ERROR_OBJ:
-		// Although i dont think this should happen, lets give it a hash anyways
 		hasher.WriteString(obj.(*Error).Message)
 	case LIST_OBJ:
-		maphash.WriteComparable(hasher, obj.(*List).hashList())
+		maphash.WriteComparable(&hasher, c.hashList(obj.(*List).Elements))
 	case SET_OBJ:
-		maphash.WriteComparable(hasher, obj.(*Set).hashSet())
+		maphash.WriteComparable(&hasher, obj.(*Set).hashSet())
 	case IGNORE_OBJ:
 		hasher.WriteString("##IGNORE##")
 	case MAP_OBJ:
-		maphash.WriteComparable(hasher, obj.(*Map).hashMap())
+		maphash.WriteComparable(&hasher, c.hashMap(obj.(*Map)))
 	case DEFAULT_ARGS_OBJ:
-		maphash.WriteComparable(hasher, obj.(*DefaultArgs).hashDefaultArgs())
+		maphash.WriteComparable(&hasher, c.hashDefaultArgs(obj.(*DefaultArgs)))
 	case BLUE_STRUCT_OBJ:
-		maphash.WriteComparable(hasher, obj.(*BlueStruct).hashStruct())
+		maphash.WriteComparable(&hasher, c.hashStruct(obj.(*BlueStruct)))
 	case BYTES_OBJ:
 		hasher.Write(obj.(*Bytes).Value)
 	case BIG_FLOAT_OBJ:
-		hasher.WriteString(obj.(*BigFloat).Value.String())
+		hasher.WriteString(obj.Inspect())
 	case BIG_INTEGER_OBJ:
 		hasher.WriteString(obj.(*BigInteger).Value.String())
 	case GO_OBJ:
@@ -1208,35 +1324,43 @@ func HashObject(obj Object) uint64 {
 		hasher.WriteString(obj.Inspect())
 	case COMPILED_FUNCTION_OBJ:
 		hasher.Write(obj.(*CompiledFunction).Instructions)
+	case BUILTIN_OBJ:
+		if module, name, ok := builtinIdentity(obj); ok {
+			hasher.WriteString(module)
+			hasher.WriteByte(0)
+			hasher.WriteString(name)
+		} else {
+			_, err := fmt.Fprintf(&hasher, "%p", obj)
+			if err != nil {
+				println(err)
+				printHashPanicMessage(obj)
+			}
+		}
 	case MODULE_OBJ:
 		hasher.WriteString(obj.(*Module).Name)
 	case TENSOR_OBJ:
-		maphash.WriteComparable(hasher, obj.(*Tensor).hashTensor())
+		maphash.WriteComparable(&hasher, obj.(*Tensor).hashTensor())
 	default:
-		panic(fmt.Sprintf("This is the object trying to be hashed = %v\n\nUnsupported hashable object: %T\n", obj, obj))
+		printHashPanicMessage(obj)
 	}
 	return hasher.Sum64()
+}
+
+func isHashableType(t Type) bool {
+	switch t {
+	case INTEGER_OBJ, BIG_INTEGER_OBJ, BOOLEAN_OBJ, NULL_OBJ, UINTEGER_OBJ, FLOAT_OBJ, BIG_FLOAT_OBJ,
+		ERROR_OBJ, FUNCTION_OBJ, STRING_OBJ, BYTES_OBJ, GO_OBJ, REGEX_OBJ, LIST_OBJ, MAP_OBJ, SET_OBJ,
+		MODULE_OBJ, PROCESS_OBJ, BLUE_STRUCT_OBJ, COMPILED_FUNCTION_OBJ, CLOSURE, EXEC_STRING_OBJ,
+		IGNORE_OBJ, DEFAULT_ARGS_OBJ, TENSOR_OBJ, BUILTIN_OBJ:
+		return true
+	default:
+		return false
+	}
 }
 
 func IsHashable(obj Object) bool {
 	if obj == nil {
 		return false
 	}
-	t := obj.Type()
-	return t == INTEGER_OBJ ||
-		t == UINTEGER_OBJ ||
-		t == BOOLEAN_OBJ ||
-		t == NULL_OBJ ||
-		t == FLOAT_OBJ ||
-		t == STRING_OBJ ||
-		t == FUNCTION_OBJ ||
-		t == ERROR_OBJ ||
-		t == LIST_OBJ ||
-		t == SET_OBJ ||
-		t == IGNORE_OBJ ||
-		t == MAP_OBJ ||
-		t == BYTES_OBJ ||
-		t == BIG_FLOAT_OBJ ||
-		t == BIG_INTEGER_OBJ ||
-		t == GO_OBJ
+	return isHashableType(obj.Type())
 }

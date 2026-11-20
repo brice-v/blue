@@ -152,12 +152,22 @@ func TestDownloadBuiltin(t *testing.T) {
 	runBuiltinTestsFor(t, HttpBuiltins, "_download", tests)
 }
 
+func newServerArgs(network string) []Object {
+	return []Object{
+		&Stringo{Value: network},
+		&Integer{Value: 15},
+		&Integer{Value: 30},
+		&Integer{Value: 60},
+		&Integer{Value: 8},
+	}
+}
+
 func TestNewServerStaticMonitor(t *testing.T) {
 	newServerFn := httpBuiltinFn(t, "_new_server")
 	staticFn := httpBuiltinFn(t, "_static")
 	monitorFn := httpBuiltinFn(t, "_handle_monitor")
 
-	appRes := newServerFn(&Stringo{Value: "tcp"})
+	appRes := newServerFn(newServerArgs("tcp")...)
 	app, ok := appRes.(*GoObj[*fiber.App])
 	if !ok {
 		t.Fatalf("new_server returned %T, want GoObj[*fiber.App]", appRes)
@@ -178,8 +188,10 @@ func TestNewServerStaticMonitor(t *testing.T) {
 	}
 
 	runBuiltinTestsFor(t, HttpBuiltins, "_new_server", []builtinTestCase{
-		{name: "not a string", args: []Object{in(1)}, err: "PositionalTypeError"},
 		{name: "no args", args: []Object{}, err: "InvalidArgCountError"},
+		{name: "too many args", args: []Object{&Stringo{Value: "tcp"}, in(15), in(30), in(60), in(8), in(1)}, err: "InvalidArgCountError"},
+		{name: "network not a string", args: []Object{in(1), in(15), in(30), in(60), in(8)}, err: "PositionalTypeError"},
+		{name: "timeout not an integer", args: []Object{&Stringo{Value: "tcp"}, &Stringo{Value: "15"}, in(30), in(60), in(8)}, err: "PositionalTypeError"},
 	})
 	runBuiltinTestsFor(t, HttpBuiltins, "_static", []builtinTestCase{
 		{name: "app wrong goobj", args: []Object{NewGoObj("str"), &Stringo{Value: "/"}, &Stringo{Value: tmp}, FALSE}, err: "PositionalTypeError"},
@@ -203,7 +215,7 @@ func TestNewServerStaticMonitor(t *testing.T) {
 
 func newHttpTestApp(t *testing.T) *GoObj[*fiber.App] {
 	t.Helper()
-	res := httpBuiltinFn(t, "_new_server")(&Stringo{Value: "tcp"})
+	res := httpBuiltinFn(t, "_new_server")(newServerArgs("tcp")...)
 	app, ok := res.(*GoObj[*fiber.App])
 	if !ok {
 		t.Fatalf("new_server returned %T, want GoObj[*fiber.App]", res)
@@ -211,12 +223,17 @@ func newHttpTestApp(t *testing.T) *GoObj[*fiber.App] {
 	return app
 }
 
+// Increase timeouts for test on ci
+func testFiberApp(app *fiber.App, req *http.Request) (*http.Response, error) {
+	return app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second, FailOnTimeout: true})
+}
+
 func newHttpTestOptions(values map[string]Object) *Map {
-	ordered := NewOrderedMap[string, Object]()
+	m := NewMapWithSize(len(values))
 	for k, v := range values {
-		ordered.Set(k, v)
+		m.SetStrKey(k, v)
 	}
-	return CreateMapObjectForGoMap(*ordered)
+	return m
 }
 
 func TestHelmetMiddleware(t *testing.T) {
@@ -232,7 +249,7 @@ func TestHelmetMiddleware(t *testing.T) {
 	app.Value.Get("/", func(c fiber.Ctx) error {
 		return c.SendString("ok")
 	})
-	resp, err := app.Value.Test(httptest.NewRequest(http.MethodGet, "https://example.com/", nil))
+	resp, err := testFiberApp(app.Value, httptest.NewRequest(http.MethodGet, "https://example.com/", nil))
 	if err != nil {
 		t.Fatalf("request failed: %s", err)
 	}
@@ -272,7 +289,7 @@ func TestCompressMiddleware(t *testing.T) {
 	})
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
-	resp, err := app.Value.Test(req)
+	resp, err := testFiberApp(app.Value, req)
 	if err != nil {
 		t.Fatalf("request failed: %s", err)
 	}
@@ -320,7 +337,7 @@ func TestLimiterMiddleware(t *testing.T) {
 		return c.SendString("ok")
 	})
 	for i, want := range []int{http.StatusOK, http.StatusTooManyRequests} {
-		resp, err := app.Value.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+		resp, err := testFiberApp(app.Value, httptest.NewRequest(http.MethodGet, "/", nil))
 		if err != nil {
 			t.Fatalf("request %d failed: %s", i, err)
 		}
@@ -363,7 +380,7 @@ func TestEncryptCookieMiddleware(t *testing.T) {
 		return c.SendString("set")
 	})
 
-	resp, err := app.Value.Test(httptest.NewRequest(http.MethodGet, "/", nil))
+	resp, err := testFiberApp(app.Value, httptest.NewRequest(http.MethodGet, "/", nil))
 	if err != nil {
 		t.Fatalf("first request failed: %s", err)
 	}
@@ -380,7 +397,7 @@ func TestEncryptCookieMiddleware(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(cookies[0])
-	resp, err = app.Value.Test(req)
+	resp, err = testFiberApp(app.Value, req)
 	if err != nil {
 		t.Fatalf("second request failed: %s", err)
 	}
@@ -573,7 +590,7 @@ func TestSSESendBuiltin(t *testing.T) {
 }
 
 func TestWsAndMiscTypeErrors(t *testing.T) {
-	newServerApp := httpBuiltinFn(t, "_new_server")(&Stringo{Value: "tcp"}).(*GoObj[*fiber.App])
+	newServerApp := httpBuiltinFn(t, "_new_server")(newServerArgs("tcp")...).(*GoObj[*fiber.App])
 
 	for _, name := range []string{"_ws_send", "_ws_recv", "_ws_client_send", "_ws_client_recv"} {
 		fn := httpBuiltinFn(t, name)
