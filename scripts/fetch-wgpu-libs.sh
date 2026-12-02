@@ -174,8 +174,11 @@ EOF
 copy_libs() {
 	system="$1"
 	if [ "$FORCE" -eq 0 ] && has_libs "$system"; then
-		echo "libs: $system (already present)"
-		return 0
+		if verify_libs "$system" 2>/dev/null; then
+			echo "libs: $system (already present)"
+			return 0
+		fi
+		echo "libs: $system present but does not match the pinned sha256, re-fetching"
 	fi
 
 	tmp="$(mktemp -d)"
