@@ -523,7 +523,7 @@ func BenchmarkMixedWorkload(b *testing.B) {
 	for b.Loop() {
 		r := compileAndRunBench(b, src)
 		i, ok := r.(*object.Integer)
-		if !ok || i.Value != 4432407 {
+		if !ok || i.Value != 4432405 {
 			b.Fatalf("bad result %v", r)
 		}
 	}

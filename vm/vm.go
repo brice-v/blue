@@ -1541,13 +1541,23 @@ func (vm *VM) buildStringWithInterp(startIndex, endIndex, stringIndex int) objec
 	if !ok {
 		return newError("string interpolation failed with non-string `%s`", str.Inspect())
 	}
-	newStr := s.Value
+	rest := s.Value
+	var b strings.Builder
+	b.Grow(len(rest))
 	for i := startIndex; i < endIndex; i += 2 {
 		exp := vm.stack[i]
 		orig := vm.stack[i+1]
-		newStr = strings.Replace(newStr, orig.Inspect(), vm.CustomInspect(exp), 1)
+		placeholder := orig.Inspect()
+		idx := strings.Index(rest, placeholder)
+		if idx < 0 {
+			continue
+		}
+		b.WriteString(rest[:idx])
+		b.WriteString(vm.CustomInspect(exp))
+		rest = rest[idx+len(placeholder):]
 	}
-	return object.NewString(newStr)
+	b.WriteString(rest)
+	return object.NewString(b.String())
 }
 
 func (vm *VM) executeIndexExpression(left, indx object.Object) error {
