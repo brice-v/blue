@@ -302,6 +302,23 @@ func TestConditionals(t *testing.T) {
 				code.Make(code.OpPop),
 			},
 		},
+		{
+			input: `
+			if (true) { } else { }; 3333;
+			`,
+			expectedConstants: []any{3333},
+			expectedInstructions: []code.Instructions{
+				code.Make(code.OpNode, 0),
+				code.Make(code.OpTrue),
+				code.Make(code.OpJumpNotTruthy, 11),
+				code.Make(code.OpNull),
+				code.Make(code.OpJump, 12),
+				code.Make(code.OpNull),
+				code.Make(code.OpPop),
+				code.Make(code.OpConstant, constOffset+0),
+				code.Make(code.OpPop),
+			},
+		},
 	}
 	runCompilerTests(t, tests)
 }

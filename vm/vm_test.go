@@ -1442,3 +1442,58 @@ func TestConcurrentHTTPHandlerClonesHaveIndependentGlobals(t *testing.T) {
 		t.Fatalf("parent map has %d entries after handler clones mutated their own globals", got)
 	}
 }
+
+func TestConditionalBranchesWithoutValueKeepStackBalanced(t *testing.T) {
+	tests := []vmTestCase{
+		{`fun f() {
+			var s = 0
+			if true { for n in [1] { } }
+			for n1 in [2] { s += n1 }
+			return s
+		}; f()`, 2},
+		{`fun g() {
+			var s = 0
+			if false { 0 } else { for n in [1, 2] { s += n } }
+			for n1 in [3, 4] { s += n1 * 10 }
+			return s
+		}; g()`, 73},
+		{`fun g2() {
+			var s = 0
+			if false { 0 } else if true { for n in [1, 2] { s += n } } else { 1 }
+			for n1 in [3, 4] { s += n1 * 10 }
+			return s
+		}; g2()`, 73},
+		{`fun e() {
+			var s = 0
+			if true { }
+			if false { 1 } else { }
+			for n in [5, 6] { s += n }
+			return s
+		}; e()`, 11},
+		{`fun m(x) {
+			var s = 0
+			match x { 1 => { for n in [9] { } }, _ => { 0 } }
+			for k in [5, 6] { s += k }
+			return s
+		}; m(1)`, 11},
+		{`fun m2(x) {
+			var s = 0
+			match x { 1 => { }, _ => { 0 } }
+			for k in [5, 6] { s += k }
+			return s
+		}; m2(1)`, 11},
+		{`fun l() {
+			if true { for n in [1] { } }
+			val z = 7
+			return z
+		}; l()`, 7},
+		{`fun v() { val x = if true { for n in [1] { } }; return x == null }; v()`, true},
+		{`fun bc() {
+			var s = 0
+			for i in [1, 2, 3, 4] { if i == 2 { continue }; if i == 4 { break }; s += i }
+			for j in [10] { s += j }
+			return s
+		}; bc()`, 14},
+	}
+	runVmTests(t, tests)
+}

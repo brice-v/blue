@@ -71,6 +71,16 @@ func (c *Compiler) compileInfixExpression(operator string) error {
 	return nil
 }
 
+func (c *Compiler) leaveBranchValue(block *ast.BlockStatement) {
+	if block != nil && len(block.Statements) > 0 {
+		if _, ok := block.Statements[len(block.Statements)-1].(*ast.ExpressionStatement); ok && c.lastInstructionIs(code.OpPop) {
+			c.removeLastPop()
+			return
+		}
+	}
+	c.emit(code.OpNull)
+}
+
 func (c *Compiler) compileIfExpression(node *ast.IfExpression) error {
 	allEndingJumpPos := []int{}
 	for i := range node.Conditions {
@@ -84,12 +94,7 @@ func (c *Compiler) compileIfExpression(node *ast.IfExpression) error {
 		if err != nil {
 			return err
 		}
-		if c.lastInstructionIsSet() {
-			c.emit(code.OpNull)
-		}
-		if c.lastInstructionIs(code.OpPop) {
-			c.removeLastPop()
-		}
+		c.leaveBranchValue(node.Consequences[i])
 		// Emit an `OpJump` with a bogus value
 		jumpPos := c.emit(code.OpJump, 9999)
 		allEndingJumpPos = append(allEndingJumpPos, jumpPos)
@@ -103,12 +108,7 @@ func (c *Compiler) compileIfExpression(node *ast.IfExpression) error {
 		if err != nil {
 			return err
 		}
-		if c.lastInstructionIsSet() {
-			c.emit(code.OpNull)
-		}
-		if c.lastInstructionIs(code.OpPop) {
-			c.removeLastPop()
-		}
+		c.leaveBranchValue(node.Alternative)
 	}
 	afterAlternativePos := len(c.currentInstructions())
 	for _, jumpPos := range allEndingJumpPos {
@@ -884,12 +884,7 @@ func (c *Compiler) compileMatchExpression(node *ast.MatchExpression) error {
 		if err != nil {
 			return err
 		}
-		if c.lastInstructionIsSet() {
-			c.emit(code.OpNull)
-		}
-		if c.lastInstructionIs(code.OpPop) {
-			c.removeLastPop()
-		}
+		c.leaveBranchValue(node.Consequences[i])
 		allEndingJumpPos = append(allEndingJumpPos, c.emit(code.OpJump, 9999))
 		if skipConsequencePos >= 0 {
 			c.changeOperand(skipConsequencePos, len(c.currentInstructions()))
