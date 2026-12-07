@@ -1,6 +1,7 @@
-package runner_test
+package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,15 +14,14 @@ import (
 	"blue/lexer"
 	"blue/object"
 	"blue/parser"
-	"blue/runner"
 )
 
-// compileForRunnerTest lexes, parses and compiles src with the core prelude
+// compileForRunTest lexes, parses and compiles src with the core prelude
 // (the same setup the b_program_test harness uses), so the produced image
-// carries the token table RunBytecode uses for error traces. The source is
+// carries the token table runBytecode uses for error traces. The source is
 // written to a real temp file because the error formatter reads it back
 // from disk to print the offending line.
-func compileForRunnerTest(t *testing.T, src string) *bluec.Bytecode {
+func compileForRunTest(t *testing.T, src string) *bluec.Bytecode {
 	t.Helper()
 	fpath := filepath.Join(t.TempDir(), "prog.b")
 	if err := os.WriteFile(fpath, []byte(src), 0o600); err != nil {
@@ -46,10 +46,10 @@ func compileForRunnerTest(t *testing.T, src string) *bluec.Bytecode {
 }
 
 // captureStd replaces os.Stdout, os.Stderr and consts.ErrorPrinter (which
-// the runner's error formatting goes through) with temp files, returning
-// restore and read-back functions. RunBytecode writes user-facing output
-// only through these three, so this is enough to make its formatting
-// observable without a terminal.
+// the error formatting goes through) with temp files, returning a restore
+// and read-back functions. runBytecode writes user-facing output only
+// through these three, so this is enough to make its formatting observable
+// without a terminal.
 func captureStd(t *testing.T) (restore func(), readStdout, readStderr func() string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -92,14 +92,14 @@ func captureStd(t *testing.T) (restore func(), readStdout, readStderr func() str
 	return restore, readStdout, readStderr
 }
 
-func TestRunBytecodePrintsLastValueAndExitsZero(t *testing.T) {
-	bc := compileForRunnerTest(t, `2 + 3`)
+func TestRunBytecodePrintsLastValueAndSucceeds(t *testing.T) {
+	bc := compileForRunTest(t, `2 + 3`)
 	restore, readStdout, readStderr := captureStd(t)
 	defer restore()
 	defer object.ClearGlobalState()
 
-	if code := runner.RunBytecode(bc, false, true); code != 0 {
-		t.Fatalf("RunBytecode exit code = %d, want 0", code)
+	if err := runBytecode(bc, false, true); err != nil {
+		t.Fatalf("runBytecode returned %v, want nil", err)
 	}
 	if got := readStdout(); !strings.Contains(got, "5") {
 		t.Errorf("stdout should contain the last value 5, got %q", got)
@@ -110,13 +110,13 @@ func TestRunBytecodePrintsLastValueAndExitsZero(t *testing.T) {
 }
 
 func TestRunBytecodeWithoutPrintResultStaysQuiet(t *testing.T) {
-	bc := compileForRunnerTest(t, `2 + 3`)
+	bc := compileForRunTest(t, `2 + 3`)
 	restore, readStdout, _ := captureStd(t)
 	defer restore()
 	defer object.ClearGlobalState()
 
-	if code := runner.RunBytecode(bc, false, false); code != 0 {
-		t.Fatalf("RunBytecode exit code = %d, want 0", code)
+	if err := runBytecode(bc, false, false); err != nil {
+		t.Fatalf("runBytecode returned %v, want nil", err)
 	}
 	if got := readStdout(); got != "" {
 		t.Errorf("stdout should stay empty without printResult, got %q", got)
@@ -125,17 +125,18 @@ func TestRunBytecodeWithoutPrintResultStaysQuiet(t *testing.T) {
 
 // TestRunBytecodeFormatsRuntimeErrorGolden pins the user-facing error
 // formatting: the [ERROR] VMError header, the failing source line read back
-// from disk with a position pointer, and exit code 1.
+// from disk with a position pointer, and ErrProgramFailed.
 func TestRunBytecodeFormatsRuntimeErrorGolden(t *testing.T) {
 	src := `val x = 1
 assert(x == 2, "runner golden mismatch")`
-	bc := compileForRunnerTest(t, src)
+	bc := compileForRunTest(t, src)
 	restore, readStdout, readStderr := captureStd(t)
 	defer restore()
 	defer object.ClearGlobalState()
 
-	if code := runner.RunBytecode(bc, false, false); code != 1 {
-		t.Fatalf("RunBytecode exit code = %d, want 1", code)
+	err := runBytecode(bc, false, false)
+	if !errors.Is(err, ErrProgramFailed) {
+		t.Fatalf("runBytecode returned %v, want ErrProgramFailed", err)
 	}
 	stderr := readStderr()
 	for _, want := range []string{
@@ -157,15 +158,17 @@ assert(x == 2, "runner golden mismatch")`
 
 // TestRunBytecodeFormatsUncaughtErrorObjectGolden covers the
 // last-popped-error path: an error value left as the program result prints
-// with the VMError prefix and exits 1 instead of leaking to stdout.
+// with the VMError prefix and fails with ErrProgramFailed instead of
+// leaking to stdout.
 func TestRunBytecodeFormatsUncaughtErrorObjectGolden(t *testing.T) {
-	bc := compileForRunnerTest(t, `val oops = error("boom from runner test")`)
+	bc := compileForRunTest(t, `val oops = error("boom from runner test")`)
 	restore, readStdout, readStderr := captureStd(t)
 	defer restore()
 	defer object.ClearGlobalState()
 
-	if code := runner.RunBytecode(bc, false, false); code != 1 {
-		t.Fatalf("RunBytecode exit code = %d, want 1", code)
+	err := runBytecode(bc, false, false)
+	if !errors.Is(err, ErrProgramFailed) {
+		t.Fatalf("runBytecode returned %v, want ErrProgramFailed", err)
 	}
 	stderr := readStderr()
 	if !strings.Contains(stderr, "[ERROR] VMError: ") {

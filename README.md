@@ -71,10 +71,8 @@ blue lsp --trace                # log every message to stderr
 
 Stop it with `Ctrl+C` (`SIGINT`) or `SIGTERM`; both exit cleanly. Diagnostics,
 log output and trace all go to stderr so the JSON-RPC channel on stdout stays
-clean. `BLUE_INSTALL_PATH` matters for the server process as well: launch the editor
-from an environment where it is already set, or put it in the launcher, so std module
-lookups (`import math`, `import csv`, ...) resolve to your local checkout instead of
-whatever was embedded at build time.
+clean. Std module lookups (`import math`, `import csv`, ...) resolve against the
+sources embedded in the binary at build time.
 
 Neovim example:
 
@@ -169,19 +167,11 @@ When something looks wrong at the protocol level, set `blue.trace.server` to
 
 ## Notes
 
-- bundler will only work with ui deps installed (on linux/mac)
-  - does not work cross-platform yet for building (gh actions handles it)
-  - This will soon work with static builds (no ui or gg)
 - set `BLUE_DISABLE_HTTP_SERVER_DEBUG` to `true` to disable http server route/welcome
   message printing
   - it will also prevent the stack trace from returning in http request failures
-- set `BLUE_INSTALL_PATH` to the directory where `blue` is installed to
-  - this is used for the bundler currently
-  - if there are no files at the given path `git` will be used to clone the repo
-    there once to cache it
 - set `NO_COLOR` or `BLUE_NO_COLOR` to `true` to disable color printing in the
   terminal
-- my `BLUE_INSTALL_PATH` is set as `export BLUE_INSTALL_PATH=~/.blue/src`
 - my `blue` exe is located at `~/.blue/bin` with PATH set to
   `export PATH=$PATH:~/.blue/bin`
 
@@ -256,11 +246,6 @@ fun send(obj, value) {
   - only amd64 being built and tested
 - Ensure the binary is executable
   - `chmod +x BINARY_NAME`
-- For bundler
-  - ensure `BLUE_INSTALL_PATH` is set to an empty dir
-    - ex: `export BLUE_INSTALL_PATH=~/.blue/src`
-  - `blue bundle my_prog.b` - files should all be in the same directory with 1
-    file at the root level
 
 ```sh
 blue is a tool for running blue source code
@@ -275,9 +260,6 @@ The commands are:
     parse    start the parser repl or parse the given file (converts the file to an inspectable AST without node names)
                                                                                               
              --all-parser-errors   show all parser errors instead of stopping at the first one
-
-    bundle   bundle the given file into a go executable with the runtime included (bundle accepts a '-d' flag for debugging)
-             (NOTE: currently non-functional)
 
     doc      print the help strings of all publicly accesible functions in the given filepath or module
                                                                                               
@@ -294,35 +276,13 @@ The commands are:
     compile  compiles the given string or file to bytecode
                                                                               
              -o <file>             write a compiled .bluec binary image instead of printing bytecode.
-                                   run it with: blue vm out.bluec, bluerun out.bluec, or bundle it into an executable
+                                   run it with: blue vm out.bluec
                                                                               
              --no-tokens           strip the token table from the image (smaller file, error traces lose file/line info)
                                                                               
              --all-parser-errors   show all parser errors instead of stopping at the first one
 
-    bundle   compile the given .b file and append it to a copy of the minimal bluerun runner template,
-             producing a single self-contained executable. by default the template is built
-             with the local go toolchain from the installed source (see blue install)
-                                                                              
-              -o <file>             path of the bundled executable to write
-                                                                              
-             --bluerun             use a prebuilt bluerun-<GOOS>-<GOARCH> (or bluerun) template
-                                   found next to this executable instead of building one
-                                                                              
-             --all-parser-errors   show all parser errors instead of stopping at the first one
-
     help     prints this help message
-
-    install  install blue source and binary to ~/.local/blue (src, bin)
-             on windows the default root is %USERPROFILE%\.blue
-
-             --prefix <dir>    install under <dir> instead of the default root
-             -f, --force       overwrite an existing installed source tree
-             --no-src          skip source extraction and go mod download
-             --no-bin          skip binary copy
-
-             re-running install refreshes the installed source when this binary
-             carries newer source; blue and blues share one source tree
 
     version  prints the current version
 
@@ -334,37 +294,32 @@ Environment Variables:
 
 BLUE_DISABLE_HTTP_SERVER_DEBUG   set to true to disable the gofiber http route path printing and message
 
-BLUE_INSTALL_PATH                set to the path where the blue src is installed. ie. ~/.blue/src
-
 NO_COLOR or BLUE_NO_COLOR        set to true (or any non empty string) to disable colored printing
 
 PATH                             add blue to the path variable to access it anywhere. ie. ~/.blue/bin could be added to path with the blue exe inside of it
 ```
 
-### Compiled programs (.bluec) and single executables
+### Benchmarks
+
+`benchmarks/` contains a small set of SunSpider/Octane workloads ported to blue
+(nbody, spectral norm, fannkuch, binary trees, splay, Richards, DeltaBlue, and
+MD5) with checksums that catch miscompiles. See `benchmarks/README.md` for
+sources and scaling, or run them directly:
+
+```sh
+./benchmarks/run.sh                     # source mode
+./benchmarks/run.sh --mode compiled     # precompiled, run with bluerun
+./benchmarks/run.sh --check             # verify checksums once
+```
+
+### Compiled programs (.bluec)
 
 Programs can be precompiled once and reused, skipping the lexer/parser/compiler on
 every subsequent run:
 
 ```sh
 blue compile -o out.bluec main.b   # compile core + std + main.b into one binary image
-blue vm out.bluec                  # run it with the full binary (no recompilation)
-```
-
-The `bluerun` runner is a minimal build that embeds NO lexer/parser/compiler and can
-only execute `.bluec` images. It comes in two modes:
-
-```sh
-bluerun out.bluec arg1 arg2        # run a sidecar image, forwarding args to the program
-```
-
-Bundling produces a single self-contained executable by appending the compiled image
-to a copy of the `bluerun` template:
-
-```sh
-blue bundle -o myapp main.b       # builds the template with go from the installed source
-blue bundle --bluerun -o myapp main.b  # use a prebuilt bluerun-<GOOS>-<GOARCH> template next to blue
-./myapp                          # run; all argv is forwarded to the program
+blue vm out.bluec                  # run it (no recompilation)
 ```
 
 Notes and limitations:
@@ -372,8 +327,5 @@ Notes and limitations:
 - images are fingerprinted: they only load into a binary built from the same source
   version, opcode set and flavor tags (`static`/`rgfw`). A mismatch prints an
   actionable error instead of misexecuting
-- `eval(...)` requires the full toolchain, so it is unavailable inside `bluerun` or
-  bundled executables (it returns a clear runtime error). The full `blue` binary is
-  unaffected
 - images compiled with `--no-tokens` are smaller but runtime error traces cannot show
   file/line pointers

@@ -27,9 +27,7 @@ import (
 //   - opcode set hash (names + operand widths of every opcode)
 //   - reserved constant count
 //   - builtin surface hash (module order and every builtin name/slot)
-//   - go build tags (`-tags` from build info, empty when unset), with the
-//     structural `minivm` tag filtered out: it selects which main package
-//     is built, not what the runtime can do
+//   - go build tags (`-tags` from build info, empty when unset)
 //   - GOOS/GOARCH
 func Fingerprint() string {
 	tags := ""
@@ -52,19 +50,14 @@ func Fingerprint() string {
 	)
 }
 
-// minivmTag is the structural build tag of the minimal runner main package.
-// It does not change the builtin/opcode surface so it is excluded from the
-// fingerprint.
-const minivmTag = "minivm"
-
-// NormalizeTags sorts a comma-separated -tags value and drops minivm so
-// that `blue` and `bluerun` built with the same flavor compare equal.
+// NormalizeTags sorts a comma-separated -tags value so that two builds with
+// the same flavor but differently ordered tags compare equal.
 func NormalizeTags(tags string) string {
 	parts := strings.Split(tags, ",")
 	kept := make([]string, 0, len(parts))
 	for _, p := range parts {
 		p = strings.TrimSpace(p)
-		if p == "" || p == minivmTag {
+		if p == "" {
 			continue
 		}
 		kept = append(kept, p)

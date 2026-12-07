@@ -72,16 +72,6 @@ func stripLogTimestamps(s string) string {
 	return logTimestampRe.ReplaceAllString(s, "")
 }
 
-func runCmd(bin string, args ...string) (string, int) {
-	cmd := exec.Command(bin, args...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	_ = cmd.Run()
-	code := cmd.ProcessState.ExitCode()
-	return stripLogTimestamps(stdout.String()) + stripLogTimestamps(stderr.String()), code
-}
-
 // goldenCmdTimeout bounds a single source, compile or image subprocess in the
 // golden suite. A program that blocks forever (a spawn/recv deadlock, or a
 // platform-specific wait) would otherwise hang runCmd and burn the whole

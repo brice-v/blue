@@ -1,10 +1,33 @@
 package cmd
 
 import (
+	"blue/consts"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 )
+
+func writeTempProgram(t *testing.T, body string) string {
+	t.Helper()
+	fpath := filepath.Join(t.TempDir(), "prog.b")
+	if err := os.WriteFile(fpath, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return fpath
+}
+
+func TestFormatVersion(t *testing.T) {
+	if got := formatVersion(false); got != "blue v"+consts.ShortVersion() {
+		t.Fatalf("short version mismatch: %s", got)
+	}
+	if got := formatVersion(true); got != "blue v"+consts.FullVersion() {
+		t.Fatalf("full version mismatch: %s", got)
+	}
+	if consts.ShortVersion() == "" || consts.FullVersion() == "" {
+		t.Fatal("versions must not be empty")
+	}
+}
 
 func TestRunVersion(t *testing.T) {
 	if err := Run("blue", "version"); err != nil {
@@ -122,22 +145,6 @@ func TestParseVersionArgs(t *testing.T) {
 		t.Fatalf("unexpected result: full=%v err=%v", full, err)
 	}
 	if _, err := parseVersionArgs([]string{"version", "bogus"}); err == nil {
-		t.Fatal("expected error for unexpected argument")
-	}
-}
-
-func TestParseInstallArgs(t *testing.T) {
-	opts, err := parseInstallArgs(5, []string{"install", "--prefix", "/tmp/x", "-f", "--no-src"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Prefix != "/tmp/x" || !opts.Force || !opts.NoSrc {
-		t.Fatalf("unexpected options: %+v", opts)
-	}
-	if _, err := parseInstallArgs(2, []string{"install", "--prefix"}); err == nil {
-		t.Fatal("expected error when --prefix is missing its value")
-	}
-	if _, err := parseInstallArgs(3, []string{"install", "bogus"}); err == nil {
 		t.Fatal("expected error for unexpected argument")
 	}
 }

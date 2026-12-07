@@ -152,8 +152,7 @@ func Encode(bc *Bytecode, opts EncodeOptions) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Decode decodes a container previously produced by Encode (or found
-// appended to an executable, see FindAppendedPayload). It validates magic,
+// Decode decodes a container previously produced by Encode. It validates magic,
 // format version, payload size, CRC-32 and the trailing reverse magic. Set
 // checkEnv to also verify blue version and build fingerprint against the
 // running process.
@@ -306,27 +305,4 @@ func readLPStringAt(data []byte, off int) (string, int, error) {
 		return "", 0, ErrTruncated
 	}
 	return string(data[start:end]), lpStrLen + n, nil
-}
-
-// FindAppendedPayload looks for a container appended to raw executable
-// bytes: it validates the reverse-magic trailer at the end and returns the
-// full payload slice (header through trailer).
-func FindAppendedPayload(exeBytes []byte) ([]byte, bool) {
-	minSize := 8 + 2 + 2 + lpStrLen + lpStrLen + crc32Size + trailerSize
-	if len(exeBytes) < minSize {
-		return nil, false
-	}
-	trailer := exeBytes[len(exeBytes)-trailerSize:]
-	if !bytes.Equal(trailer[8:], ReverseMagic[:]) {
-		return nil, false
-	}
-	payloadSize := binary.LittleEndian.Uint64(trailer[:8])
-	if payloadSize < uint64(minSize) || payloadSize > uint64(len(exeBytes)) {
-		return nil, false
-	}
-	payload := exeBytes[uint64(len(exeBytes))-payloadSize:]
-	if !SniffMagic(payload) {
-		return nil, false
-	}
-	return payload, true
 }

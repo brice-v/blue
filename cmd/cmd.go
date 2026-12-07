@@ -38,21 +38,10 @@ The commands are:
     compile  compiles the given string or file to bytecode
                                                                               
              -o <file>             write a compiled .bluec binary image instead of printing bytecode.
-                                   run it with: blue vm out.bluec, bluerun out.bluec, or bundle it into an executable
+                                   run it with: blue vm out.bluec
                                                                               
              --no-tokens           strip the token table from the image (smaller file, error traces lose file/line info)
                                                                               
-             --all-parser-errors   show all parser errors instead of stopping at the first one
-
-    bundle   compile the given .b file and append it to a copy of the minimal bluerun runner template,
-             producing a single self-contained executable. by default the template is built
-             with the local go toolchain from the installed source (see blue install)
-
-              -o <file>             path of the bundled executable to write
-
-             --bluerun             use a prebuilt bluerun-<GOOS>-<GOARCH> (or bluerun) template
-                                   found next to this executable instead of building one
-
              --all-parser-errors   show all parser errors instead of stopping at the first one
 
     lsp      start a language server (LSP) for editor integration over stdio
@@ -65,17 +54,6 @@ The commands are:
              see "Editor Integration" in the README for editor setup snippets.
 
     help     prints this help message
-
-    install  install blue source and binary to ~/.local/blue (src, bin)
-             on windows the default root is %USERPROFILE%\.blue
-
-             --prefix <dir>    install under <dir> instead of the default root
-             -f, --force       overwrite an existing installed source tree
-             --no-src          skip source extraction and go mod download
-             --no-bin          skip binary copy
-
-             re-running install refreshes the installed source when this binary
-             carries newer source; blue and blues share one source tree
 
     version  prints the current version
 
@@ -95,8 +73,6 @@ Errors are printed to STDERR so that program output and errors can be separated.
 Environment Variables:
 
 BLUE_DISABLE_HTTP_SERVER_DEBUG   set to true to disable the gofiber http route path printing and message
-
-BLUE_INSTALL_PATH                set to the path where the blue src is installed. ie. ~/.blue/src
 
 NO_COLOR or BLUE_NO_COLOR        set to true (or any non empty string) to disable colored printing
 
@@ -139,10 +115,6 @@ func Run(args ...string) error {
 		return handleCompileCommand(argc, arguments)
 	case "doc":
 		return handleDocCommand(argc, arguments)
-	case "install":
-		return handleInstallCommand(argc, arguments)
-	case "bundle":
-		return handleBundleCommand(argc, arguments)
 	case "lsp":
 		return handleLspCommand(argc, arguments)
 	default:
@@ -306,64 +278,6 @@ func handleCompileCommand(argc int, arguments []string) error {
 		return err
 	}
 	return saveImageFile(bc, outPath, noTokens)
-}
-
-// bundleOptions is the parsed form of `blue bundle` arguments.
-type bundleOptions struct {
-	fpath       string
-	outPath     string
-	allErrors   bool
-	usePrebuilt bool
-}
-
-// parseBundleArgs parses `blue bundle` arguments. The template is built
-// with the local go toolchain by default; --bluerun selects a prebuilt
-// template next to the executable instead. --go-build is kept as a
-// deprecated alias for the default.
-func parseBundleArgs(argc int, arguments []string) (bundleOptions, error) {
-	if argc < 3 || argc > 6 {
-		return bundleOptions{}, fmt.Errorf("unexpected `bundle` arguments. got=%+v", arguments)
-	}
-	var opts bundleOptions
-	sawGoBuild := false
-	for i, arg := range arguments[1:] {
-		switch arg {
-		case "--all-parser-errors":
-			opts.allErrors = true
-		case "--bluerun":
-			opts.usePrebuilt = true
-		case "--go-build":
-			sawGoBuild = true
-		case "-o":
-			if i+2 >= argc {
-				return bundleOptions{}, fmt.Errorf("`bundle` flag -o requires a file path")
-			}
-			opts.outPath = arguments[i+2]
-		default:
-			if arg == opts.outPath && opts.outPath != "" {
-				continue
-			}
-			opts.fpath = arg
-		}
-	}
-	if opts.usePrebuilt && sawGoBuild {
-		return bundleOptions{}, fmt.Errorf("`bundle` flags --bluerun and --go-build conflict; --go-build is the default")
-	}
-	if opts.fpath == "" || !isFile(opts.fpath) || opts.fpath == STDIN_ARG {
-		return bundleOptions{}, fmt.Errorf("`bundle` expects a valid .b source file as argument. got=%s", opts.fpath)
-	}
-	if opts.outPath == "" {
-		return bundleOptions{}, fmt.Errorf("`bundle` requires -o <output-executable>")
-	}
-	return opts, nil
-}
-
-func handleBundleCommand(argc int, arguments []string) error {
-	opts, err := parseBundleArgs(argc, arguments)
-	if err != nil {
-		return failf("%s", err.Error())
-	}
-	return bundleProgram(opts.fpath, opts.outPath, opts.allErrors, opts.usePrebuilt)
 }
 
 func handleDocCommand(argc int, arguments []string) error {

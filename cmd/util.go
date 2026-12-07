@@ -10,7 +10,6 @@ import (
 	"blue/lexer"
 	"blue/object"
 	"blue/parser"
-	"blue/runner"
 	"blue/token"
 	"blue/vm"
 	"bytes"
@@ -20,175 +19,13 @@ import (
 	"log"
 	"math/big"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"runtime/debug"
 	"sort"
 	"strings"
 )
 
 // ImageFileExtension is the conventional extension for compiled blue images.
 const ImageFileExtension = ".bluec"
-
-// runnerTemplateName returns the expected filename of the minimal runner
-// template for the host platform.
-func runnerTemplateName() string {
-	return "bluerun-" + runtime.GOOS + "-" + runtime.GOARCH
-}
-
-// findRunnerTemplate looks for a prebuilt bluerun template next to the blue
-// executable: first the platform-suffixed name, then a plain `bluerun`.
-func findRunnerTemplate() (string, error) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Dir(exePath)
-	for _, name := range []string{runnerTemplateName(), "bluerun"} {
-		candidate := filepath.Join(dir, name)
-		if isFile(candidate) {
-			return candidate, nil
-		}
-	}
-	return "", fmt.Errorf("runner template not found: looked for %s and bluerun next to %s\nbuild one with: go build -tags \"minivm,<your-flavor-tags>\" -o %s ./cmd/bluerun\nor run `blue bundle` without --bluerun to build it from source automatically", runnerTemplateName(), dir, runnerTemplateName())
-}
-
-// runnerPackageRelPath is where the minimal runner lives inside the blue
-// source tree.
-const runnerPackageRelPath = "cmd/bluerun"
-
-// findBlueSourceDir locates the blue module root so the default bundle
-// template build can compile the runner package no matter where blue was
-// invoked from. It walks up from the working directory, then consults
-// BLUE_INSTALL_PATH, then the default install roots (see blue install).
-func findBlueSourceDir() (string, bool) {
-	if dir, err := os.Getwd(); err == nil {
-		for {
-			if isFile(filepath.Join(dir, "go.mod")) && isDir(filepath.Join(dir, runnerPackageRelPath)) {
-				return dir, true
-			}
-			parent := filepath.Dir(dir)
-			if parent == dir {
-				break
-			}
-			dir = parent
-		}
-	}
-	if install := os.Getenv(consts.BLUE_INSTALL_PATH); install != "" {
-		if isDir(filepath.Join(install, runnerPackageRelPath)) {
-			return install, true
-		}
-	}
-	for _, candidate := range defaultSourceCandidates() {
-		if isDir(filepath.Join(candidate, runnerPackageRelPath)) {
-			return candidate, true
-		}
-	}
-	return "", false
-}
-
-func isDir(fpath string) bool {
-	info, err := os.Stat(fpath)
-	return err == nil && info.IsDir()
-}
-
-// runningBuildTags returns the -tags value the CURRENT executable was
-// built with (from build info), so the bundle template build can
-// reproduce the exact same runtime flavor.
-func runningBuildTags() string {
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, setting := range info.Settings {
-			if setting.Key == "-tags" {
-				return setting.Value
-			}
-		}
-	}
-	return ""
-}
-
-// buildRunnerWithGo shells out to the go toolchain to obtain a runner
-// template. The template is built with the same flavor tags as the
-// running blue binary (plus the structural minivm tag) so that bundled
-// images match the bundler's fingerprint.
-func buildRunnerWithGo(outPath string) error {
-	sourceDir, ok := findBlueSourceDir()
-	if !ok {
-		return fmt.Errorf("cannot find the blue source tree (looked up from the working directory, $BLUE_INSTALL_PATH and the default install roots); run `blue install` or place a %s template next to the blue executable or run bundle from inside the blue repository", runnerTemplateName())
-	}
-	tags := []string{"minivm"}
-	if t := runningBuildTags(); t != "" {
-		tags = append(tags, strings.Split(t, ",")...)
-	}
-	cmd := exec.Command("go", "build", "-ldflags=-s -w", "-tags", strings.Join(tags, ","), "-o", outPath, "./"+runnerPackageRelPath)
-	cmd.Dir = sourceDir
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to build runner template with go: %w\nif the source tree at %s is older than this blue binary, refresh it with `blue install --force`", err, sourceDir)
-	}
-	return nil
-}
-
-// runnerTempPath returns the temp runner template path for a bundle
-// output. It is absolute so the go build, which runs inside the source
-// directory, writes where the bundler reads.
-func runnerTempPath(outPath string) string {
-	if abs, err := filepath.Abs(outPath); err == nil {
-		return abs + ".bluerun-tmp"
-	}
-	return outPath + ".bluerun-tmp"
-}
-
-// bundleProgram compiles source through the normal pipeline, encodes it as a
-// binary image, and appends it to a copy of the minimal runner template,
-// producing a single self-contained executable. By default the template is
-// built with the local go toolchain; usePrebuilt selects a prebuilt
-// template next to the executable instead.
-func bundleProgram(sourcePath string, outPath string, allErrors bool, usePrebuilt bool) error {
-	bc, err := compileFileOrStringToImage(sourcePath, true, allErrors)
-	if err != nil {
-		consts.ErrorPrinter("%s%s\n", consts.COMPILER_ERROR_PREFIX, err.Error())
-		return err
-	}
-	payload, err := bluec.Encode(bc, bluec.EncodeOptions{})
-	if err != nil {
-		return failf("error encoding program: %w", err)
-	}
-
-	var templateBytes []byte
-	if !usePrebuilt {
-		tmpTemplate := runnerTempPath(outPath)
-		if err := buildRunnerWithGo(tmpTemplate); err != nil {
-			return failf("%s", err.Error())
-		}
-		defer func() {
-			err := os.Remove(tmpTemplate)
-			if err != nil {
-				log.Printf("Failed to remove temporary bluerun template, error: %s", err.Error())
-			}
-		}()
-		templateBytes, err = os.ReadFile(tmpTemplate)
-	} else {
-		templatePath, terr := findRunnerTemplate()
-		if terr != nil {
-			return failf("error bundling: %w", terr)
-		}
-		templateBytes, err = os.ReadFile(templatePath)
-	}
-	if err != nil {
-		return failf("error reading runner template: %w", err)
-	}
-
-	out := make([]byte, 0, len(templateBytes)+len(payload))
-	out = append(out, templateBytes...)
-	out = append(out, payload...)
-	if err := os.WriteFile(outPath, out, 0o755); err != nil {
-		return failf("error trying to write `%s`: %w", outPath, err)
-	}
-	fmt.Printf("bundled %s into %s (%d bytes)\nrun it with ./%s\n", sourcePath, outPath, len(out), outPath)
-	return nil
-}
 
 // installFullBuildHooks wires up runtime features that require the full
 // lexer/parser/compiler toolchain (the `eval` keyword and builtins like
@@ -521,16 +358,6 @@ func vmFileOrString(inputOrFpath string, isFpath, noExec, allErrors, printResult
 		bc = c.Bytecode()
 	}
 	return runBytecode(bc, noExec, printResult)
-}
-
-// runBytecode runs a program image and handles exit-code/error semantics.
-// It delegates to the shared runner package so the minimal standalone
-// runner behaves identically.
-func runBytecode(bc *bluec.Bytecode, noExec, printResult bool) error {
-	if runner.RunBytecode(bc, noExec, printResult) != 0 {
-		return ErrProgramFailed
-	}
-	return nil
 }
 
 func getBuiltinHelpIfExists(name string) string {

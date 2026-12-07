@@ -170,30 +170,6 @@ func crcFieldOffset() int {
 	return 8 + 2 + 2 + 4 + len(bluec.BlueVersion()) + 4 + len(bluec.Fingerprint())
 }
 
-func TestFindAppendedPayload(t *testing.T) {
-	bc := compileSource(t, sampleProgram)
-	payload, err := bluec.Encode(bc, bluec.EncodeOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	exe := append([]byte("fake mach-o / elf executable bytes \x00\x01\x02"), payload...)
-
-	found, ok := bluec.FindAppendedPayload(exe)
-	if !ok {
-		t.Fatalf("payload not found in fake executable")
-	}
-	if !bytes.Equal(found, payload) {
-		t.Fatalf("found payload does not match original")
-	}
-
-	if _, ok := bluec.FindAppendedPayload([]byte("short")); ok {
-		t.Errorf("should not find payload in short data")
-	}
-	if _, ok := bluec.FindAppendedPayload(nil); ok {
-		t.Errorf("should not find payload in empty data")
-	}
-}
-
 func TestFingerprintIsStableAndDescriptive(t *testing.T) {
 	fp1 := bluec.Fingerprint()
 	fp2 := bluec.Fingerprint()

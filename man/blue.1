@@ -41,25 +41,10 @@ compiles the given string or file to bytecode
 .TP
 \fB\-o\fR <file>
 write a compiled .bluec binary image instead of printing bytecode.
-run it with: blue vm out.bluec, bluerun out.bluec, or bundle it into an executable
+run it with: blue vm out.bluec
 .TP
 \fB\-\-no\-tokens\fR
 strip the token table from the image (smaller file, error traces lose file/line info)
-.TP
-\fB\-\-all\-parser\-errors\fR
-show all parser errors instead of stopping at the first one
-.TP
-bundle
-compile the given .b file and append it to a copy of the minimal bluerun runner template,
-producing a single self\-contained executable. by default the template is built
-with the local go toolchain from the installed source (see blue install)
-.TP
-\fB\-o\fR <file>
-path of the bundled executable to write
-.TP
-\fB\-\-bluerun\fR
-use a prebuilt bluerun\-<GOOS>\-<GOARCH> (or bluerun) template
-found next to this executable instead of building one
 .TP
 \fB\-\-all\-parser\-errors\fR
 show all parser errors instead of stopping at the first one
@@ -79,25 +64,6 @@ see "Editor Integration" in the README for editor setup snippets.
 .TP
 help
 prints this help message
-.TP
-install
-install blue source and binary to ~/.local/blue (src, bin)
-on windows the default root is %USERPROFILE%\e.blue
-.TP
-\fB\-\-prefix\fR <dir>
-install under <dir> instead of the default root
-.TP
-\fB\-f\fR, \fB\-\-force\fR
-overwrite an existing installed source tree
-.TP
-\fB\-\-no\-src\fR
-skip source extraction and go mod download
-.TP
-\fB\-\-no\-bin\fR
-skip binary copy
-.IP
-re\-running install refreshes the installed source when this binary
-carries newer source; blue and blues share one source tree
 .TP
 version
 prints the current version
@@ -119,8 +85,6 @@ Errors are printed to STDERR so that program output and errors can be separated.
 Environment Variables:
 .PP
 BLUE_DISABLE_HTTP_SERVER_DEBUG   set to true to disable the gofiber http route path printing and message
-.PP
-BLUE_INSTALL_PATH                set to the path where the blue src is installed. ie. ~/.blue/src
 .PP
 NO_COLOR or BLUE_NO_COLOR        set to true (or any non empty string) to disable colored printing
 .PP
