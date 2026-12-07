@@ -285,6 +285,10 @@ type workspaceSymbolParams struct {
 	Query string `json:"query"`
 }
 
+type documentSymbolParams struct {
+	TextDocument textDocumentIdentifier `json:"textDocument"`
+}
+
 type referenceParams struct {
 	TextDocument textDocumentIdentifier `json:"textDocument"`
 	Position     position               `json:"position"`

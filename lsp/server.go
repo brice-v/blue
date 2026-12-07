@@ -302,11 +302,11 @@ func (s *session) dispatch(method string, params json.RawMessage) (any, *respons
 		return s.references(p), nil
 
 	case "textDocument/documentSymbol":
-		var p textDocumentIdentifier
+		var p documentSymbolParams
 		if err := json.Unmarshal(paramsOf(&request{Params: params}), &p); err != nil {
 			return nil, &responseError{Code: codeInvalidParams, Message: err.Error()}
 		}
-		return s.documentSymbol(p), nil
+		return s.documentSymbol(p.TextDocument), nil
 
 	case "textDocument/documentHighlight":
 		var p documentHighlightParams

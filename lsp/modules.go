@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"blue/compiler"
+	"blue/lib"
 	"blue/object"
 	"os"
 	"path/filepath"
@@ -114,6 +115,15 @@ func stdSource(name string) (*docSource, bool) {
 	return newDocSource("<std/"+name+".b>", source), true
 }
 
+// coreSource returns the embedded blue core source (lib/core/core.b), which
+// is always available regardless of where on disk blue was invoked from.
+func coreSource() (*docSource, bool) {
+	if lib.CoreFile == "" {
+		return nil, false
+	}
+	return newDocSource("<core/core.b>", lib.CoreFile), true
+}
+
 // moduleEntry is a resolved module: its source plus the index built from it.
 type moduleEntry struct {
 	path string // backing file path, empty for embedded std modules
@@ -144,6 +154,31 @@ func (mc *moduleCache) std(name string) *moduleEntry {
 	mc.mu.Unlock()
 
 	source, ok := stdSource(name)
+	if !ok {
+		return nil
+	}
+	entry := &moduleEntry{src: source, ix: buildIndex(source)}
+	entry.ix.resolveExtents()
+
+	mc.mu.Lock()
+	mc.entries[key] = entry
+	mc.mu.Unlock()
+	return entry
+}
+
+// core returns the embedded core module. Core functions such as `read` are
+// written in blue itself, so a bare call to one has no Go builtin behind the
+// plain name and core is where its docs live.
+func (mc *moduleCache) core() *moduleEntry {
+	const key = "core:"
+	mc.mu.Lock()
+	if entry, ok := mc.entries[key]; ok {
+		mc.mu.Unlock()
+		return entry
+	}
+	mc.mu.Unlock()
+
+	source, ok := coreSource()
 	if !ok {
 		return nil
 	}

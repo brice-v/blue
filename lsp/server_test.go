@@ -279,6 +279,11 @@ func TestEndToEndSession(t *testing.T) {
 	if symReply.Error != nil {
 		t.Errorf("documentSymbol error: %s", symReply.Error.Message)
 	}
+	// The params must survive the wire shape {textDocument:{uri}}: unmarshaling
+	// them into the bare identifier would silently answer null forever.
+	if len(symReply.Result) == 0 || string(symReply.Result) == "null" {
+		t.Errorf("documentSymbol result = %s, want an outline for the open buffer", symReply.Result)
+	}
 
 	ps.send("workspace/symbol", 3, map[string]any{"query": ""})
 	symAll, _ := ps.responseFor(3, 3*time.Second)

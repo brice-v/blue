@@ -451,6 +451,20 @@ func (s *session) hover(p textDocumentHoverParams) any {
 		}
 	}
 
+	// Core functions such as `read` are written in blue itself, so a bare call
+	// to one has no Go builtin behind the plain name: the embedded core source
+	// explains it instead.
+	if c.index.definitionFor(word, c.offset) == nil {
+		if core := s.modules.core(); core != nil {
+			if decl := core.ix.definitionFor(word, 0); decl != nil {
+				return &hoverResult{
+					Contents: markupContent{Kind: hoverMarkdown, Value: declarationMarkdown(core.src.runes, decl)},
+					Range:    wordRange,
+				}
+			}
+		}
+	}
+
 	// Names declared in this buffer.
 	decl := c.index.definitionFor(word, c.offset)
 	if decl == nil {

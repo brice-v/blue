@@ -592,3 +592,28 @@ func TestHoverUnknown(t *testing.T) {
 		t.Errorf("hover over math.PI returned %v, want nil because blue has no PI", res)
 	}
 }
+
+// Core functions are written in blue itself (lib/core/core.b), so a bare call
+// to one has no Go builtin behind the plain name: the embedded core source
+// must explain it.
+func TestHoverCoreFunction(t *testing.T) {
+	text := "val data = read('/tmp/some-file.txt')\n"
+	s, uri := openDoc(t, text)
+
+	got, ok := hoverValue(hoverAt(t, s, uri, text, 0, "read"))
+	if !ok {
+		t.Fatal("hover over the core `read` returned nothing")
+	}
+	if !strings.Contains(got, "fun read(obj, as_bytes=false)") {
+		t.Errorf("hover = %q, want the core `read` signature", got)
+	}
+
+	// A name this buffer binds itself keeps its own declaration, even when a
+	// core function shares the name.
+	text2 := "fun read(mine) {\n\treturn mine\n}\nprint(read(1))\n"
+	s2, uri2 := openDoc(t, text2)
+	got2, ok := hoverValue(hoverAt(t, s2, uri2, text2, 3, "read"))
+	if !ok || !strings.Contains(got2, "fun read(mine)") {
+		t.Errorf("hover over a locally defined read = %q, want its own declaration", got2)
+	}
+}
