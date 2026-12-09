@@ -1,5 +1,7 @@
 TODO:
 
+- [ ] Support string interpolation helper to print out objects
+    - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
 - [ ] Sort operations on maps/sets/etc.
     - Sort by keys (ints/floats/etc.)
     - custom sorts
@@ -64,8 +66,6 @@ TODO:
 - [ ] Add serialization lib (optional path for kv to write it to file? like kv in deno)
 - [ ] Add variadic arguments (...)
 - [ ] Add formatting options for string interpolation?
-    - [ ] Support string interpolation helper to print out objects
-        - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
     - [ ] Add debug printing that works like ic to evaluator
 - [ ] transform read and write to support using file descriptors instead?
 - STD Updates:
