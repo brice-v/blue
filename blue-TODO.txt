@@ -1,5 +1,9 @@
 TODO:
 
+- [ ] Sort operations on maps/sets/etc.
+    - Sort by keys (ints/floats/etc.)
+    - custom sorts
+    - Basically allow it to not be a list
 - [ ] Bug with shadowing inside a function such as `fun f(reachable) { var this = {'reachable': 'field'}; this.reachable }`
     - Also `fun visit_all(this) { var reachable = set([]); for item in this.reachable ...`
 - [ ] Support println() to just print out endline
