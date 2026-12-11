@@ -1,5 +1,6 @@
 TODO:
 
+- [ ] Compiler Errors look like it has additional new line in the output, compare to regular vm errors, make it consistent
 - [ ] Support string interpolation helper to print out objects
     - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
 - [ ] Sort operations on maps/sets/etc.
