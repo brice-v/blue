@@ -27,12 +27,12 @@ val __ws_client_recv = _ws_client_recv;
 # _server is an id that corresponds to the gofiber server object
 var __server = {};
 val __new_server = _new_server;
-val _server = fun() {
+fun __get_server() {
     if (__server == {}) {
         __server.this = __new_server('tcp4', 15, 30, 60, 8);
     }
-    return __server;
-}();
+    return __server.this;
+}
 val __shutdown_server = _shutdown_server;
 val __md_to_html = _md_to_html;
 val __html_to_md = _html_to_md;
@@ -138,7 +138,7 @@ fun serve(addr_port="localhost:3001", use_embedded_lib_web=true) {
     ##                       or water-light.css or water.css which uses system theme
     ##
     ## serve(addr_port: str='localhost:3001', use_embedded_lib_web: bool=true) -> null
-    __serve(_server.this, addr_port, use_embedded_lib_web)
+    __serve(__get_server(), addr_port, use_embedded_lib_web)
 }
 
 fun handle(pattern, fn, method="GET") {
@@ -167,7 +167,7 @@ fun handle(pattern, fn, method="GET") {
     ## passed in
     ##
     ## handle(pattern: str, fn: fun, method: str='GET') -> null
-    __handle(_server.this, pattern, fn, method)
+    __handle(__get_server(), pattern, fn, method)
 }
 
 fun handle_use(pattern="", fn) {
@@ -192,7 +192,7 @@ fun handle_use(pattern="", fn) {
     ## passed in
     ##
     ## handle(pattern: str, fn: fun, method: str='GET') -> null
-    __handle_use(_server.this, pattern, fn, "")
+    __handle_use(__get_server(), pattern, fn, "")
 }
 
 fun handle_ws(pattern, fn) {
@@ -211,7 +211,7 @@ fun handle_ws(pattern, fn) {
     ## handler_ws("/ws", fun(ws) { for (true) { val x = ws.recv(); ws.send(x); } })
     ##
     ## handle_ws(pattern: str, fn: fun) -> null
-    __handle_ws(_server.this, pattern, fn)
+    __handle_ws(__get_server(), pattern, fn)
 }
 
 fun handle_sse(pattern, fn) {
@@ -239,7 +239,7 @@ fun handle_sse(pattern, fn) {
     ## handle_sse("/events", ticks)
     ##
     ## handle_sse(pattern: str, fn: fun) -> null
-    __handle_sse(_server.this, pattern, fn)
+    __handle_sse(__get_server(), pattern, fn)
 }
 
 fun static(prefix="/", dir_path=".", browse=false) {
@@ -256,7 +256,7 @@ fun static(prefix="/", dir_path=".", browse=false) {
     ## should be browsable by the end user, usually for ftp style sites
     ##
     ## static(prefix: str='/', dir_path: str='.', browse: bool=false) -> null
-    __static(_server.this, prefix, dir_path, browse)
+    __static(__get_server(), prefix, dir_path, browse)
 }
 
 fun helmet(options={}) {
@@ -275,7 +275,7 @@ fun helmet(options={}) {
     ## hsts_exclude_subdomains, csp_report_only, hsts_preload_enabled
     ##
     ## helmet(options: map[str]any={}) -> null
-    __helmet(_server.this, options)
+    __helmet(__get_server(), options)
 }
 
 fun compress(level=0) {
@@ -288,7 +288,7 @@ fun compress(level=0) {
     ## (best compression)
     ##
     ## compress(level: int=0) -> null
-    __compress(_server.this, level)
+    __compress(__get_server(), level)
 }
 
 fun limiter(max=5, expiration=60, skip_failed_requests=false, skip_successful_requests=false, disable_headers=false, disable_value_redaction=false) {
@@ -301,7 +301,7 @@ fun limiter(max=5, expiration=60, skip_failed_requests=false, skip_successful_re
     ## expiration window. expiration is in seconds.
     ##
     ## limiter(max: int=5, expiration: int=60, skip_failed_requests: bool=false, skip_successful_requests: bool=false, disable_headers: bool=false, disable_value_redaction: bool=false) -> null
-    __limiter(_server.this, max, expiration, skip_failed_requests, skip_successful_requests, disable_headers, disable_value_redaction)
+    __limiter(__get_server(), max, expiration, skip_failed_requests, skip_successful_requests, disable_headers, disable_value_redaction)
 }
 
 fun encrypt_cookie(key, except=[]) {
@@ -315,7 +315,7 @@ fun encrypt_cookie(key, except=[]) {
     ## Use `generate_cookie_key` to create a key.
     ##
     ## encrypt_cookie(key: str, except: list[str]=[]) -> null
-    __encrypt_cookie(_server.this, key, except)
+    __encrypt_cookie(__get_server(), key, except)
 }
 
 fun generate_cookie_key(length=32) {
@@ -340,7 +340,7 @@ fun handle_monitor(path, should_show=true) {
     ## display, mostly used if it should be hidden from end users
     ##
     ## handle_monitor(path: str, should_show: bool=false) -> null
-    __handle_monitor(_server.this, path, should_show)
+    __handle_monitor(__get_server(), path, should_show)
 }
 
 fun sanitize_and_minify(content, should_sanitize=true, should_minify=true) {
