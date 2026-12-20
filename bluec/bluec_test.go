@@ -1,15 +1,17 @@
 package bluec_test
 
 import (
-	"bytes"
-	"strings"
-	"testing"
-
 	"blue/bluec"
 	"blue/compiler"
 	"blue/lexer"
 	"blue/object"
 	"blue/parser"
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	"strings"
+	"testing"
 )
 
 func compileSource(t *testing.T, src string) *bluec.Bytecode {
@@ -239,4 +241,43 @@ func bumpVersion(b []byte) []byte {
 	copy(out, b)
 	out[8] = 99
 	return out
+}
+func sectionsOffset(data []byte) int {
+	off := 8 + 2 + 2 + 4 + len(bluec.BlueVersion()) + 4 + len(bluec.Fingerprint())
+	return off + 4
+}
+
+func TestEncodeLayoutAndTruncatedSectionDecode(t *testing.T) {
+	bc := compileSource(t, "println(1)")
+	data, err := bluec.Encode(bc, bluec.EncodeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payloadSize := binary.LittleEndian.Uint64(data[len(data)-16 : len(data)-8])
+	if payloadSize != uint64(len(data)) {
+		t.Fatalf("trailer payload size = %d, want %d", payloadSize, len(data))
+	}
+	decoded, err := bluec.Decode(data, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Instructions) != len(bc.Instructions) {
+		t.Fatalf("decoded instructions length = %d, want %d", len(decoded.Instructions), len(bc.Instructions))
+	}
+
+	secOff := sectionsOffset(data)
+	headerEnd := secOff - 4
+	sections := data[secOff : len(data)-16]
+	badSections := make([]byte, 0, len(sections))
+	badSections = binary.LittleEndian.AppendUint32(badSections, uint32(len(sections)+100))
+	badSections = append(badSections, sections[4:]...)
+	bad := make([]byte, 0, headerEnd+4+len(badSections)+16)
+	bad = append(bad, data[:headerEnd]...)
+	bad = binary.LittleEndian.AppendUint32(bad, crc32.ChecksumIEEE(badSections))
+	bad = append(bad, badSections...)
+	bad = binary.LittleEndian.AppendUint64(bad, uint64(len(bad)+16))
+	bad = append(bad, bluec.ReverseMagic[:]...)
+	if _, err := bluec.Decode(bad, false); !errors.Is(err, bluec.ErrTruncated) {
+		t.Fatalf("Decode(truncated section length) error = %v, want ErrTruncated", err)
+	}
 }

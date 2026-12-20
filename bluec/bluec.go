@@ -129,27 +129,27 @@ func Encode(bc *Bytecode, opts EncodeOptions) ([]byte, error) {
 		}
 	}
 	meta := []byte{} // reserved for future metadata
-
-	var buf bytes.Buffer
-	buf.Write(Magic[:])
-	writeUint16(&buf, FormatVersion)
-	writeUint16(&buf, flags)
-	writeLPString(&buf, BlueVersion())
-	writeLPString(&buf, Fingerprint())
-
-	sections := make([]byte, 0, len(bc.Instructions)+len(constantsBlob)+len(tokensBlob)+len(meta)+4*lpStrLen)
-	sections = appendSection(sections, []byte(bc.Instructions))
-	sections = appendSection(sections, constantsBlob)
-	sections = appendSection(sections, tokensBlob)
-	sections = appendSection(sections, meta)
-
-	writeUint32(&buf, crc32.ChecksumIEEE(sections))
-	buf.Write(sections)
-
-	// Everything written so far (header + crc + sections), plus the trailer.
-	writeUint64(&buf, uint64(buf.Len()+trailerSize))
-	buf.Write(ReverseMagic[:])
-	return buf.Bytes(), nil
+	blueVersion := BlueVersion()
+	fingerprint := Fingerprint()
+	totalSize := len(Magic) + 2 + 2 + lpStrLen + len(blueVersion) + lpStrLen + len(fingerprint) +
+		crc32Size + 4 + len(bc.Instructions) + 4 + len(constantsBlob) + 4 + len(tokensBlob) + 4 + len(meta) + trailerSize
+	out := make([]byte, 0, totalSize)
+	out = append(out, Magic[:]...)
+	out = binary.LittleEndian.AppendUint16(out, FormatVersion)
+	out = binary.LittleEndian.AppendUint16(out, flags)
+	out = appendLPString(out, blueVersion)
+	out = appendLPString(out, fingerprint)
+	crcOffset := len(out)
+	out = append(out, 0, 0, 0, 0)
+	sectionsStart := len(out)
+	out = appendSection(out, bc.Instructions)
+	out = appendSection(out, constantsBlob)
+	out = appendSection(out, tokensBlob)
+	out = appendSection(out, meta)
+	binary.LittleEndian.PutUint32(out[crcOffset:], crc32.ChecksumIEEE(out[sectionsStart:]))
+	out = binary.LittleEndian.AppendUint64(out, uint64(len(out)+trailerSize))
+	out = append(out, ReverseMagic[:]...)
+	return out, nil
 }
 
 // Decode decodes a container previously produced by Encode. It validates magic,
@@ -206,20 +206,20 @@ func Decode(data []byte, checkEnv bool) (*Bytecode, error) {
 		}
 	}
 
-	reader := bytes.NewReader(sections)
-	instructionsBlob, err := readSection(reader)
+	sectionsOff := 0
+	instructionsBlob, err := readSectionSlice(sections, &sectionsOff)
 	if err != nil {
 		return nil, err
 	}
-	constantsBlob, err := readSection(reader)
+	constantsBlob, err := readSectionSlice(sections, &sectionsOff)
 	if err != nil {
 		return nil, err
 	}
-	tokensBlob, err := readSection(reader)
+	tokensBlob, err := readSectionSlice(sections, &sectionsOff)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := readSection(reader); err != nil { // meta, unused in v1
+	if _, err := readSectionSlice(sections, &sectionsOff); err != nil { // meta, unused in v1
 		return nil, err
 	}
 
@@ -246,49 +246,29 @@ func SniffMagic(data []byte) bool {
 	return len(data) >= len(Magic) && bytes.Equal(data[:len(Magic)], Magic[:])
 }
 
-func writeUint16(buf *bytes.Buffer, v uint16) {
-	buf.WriteByte(byte(v))
-	buf.WriteByte(byte(v >> 8))
-}
-
-func writeUint32(buf *bytes.Buffer, v uint32) {
-	writeUint16(buf, uint16(v))
-	writeUint16(buf, uint16(v>>16))
-}
-
-func writeUint64(buf *bytes.Buffer, v uint64) {
-	writeUint32(buf, uint32(v))
-	writeUint32(buf, uint32(v>>32))
-}
-
 func appendSection(dst, section []byte) []byte {
-	var lenBuf [4]byte
-	binary.LittleEndian.PutUint32(lenBuf[:], uint32(len(section)))
-	dst = append(dst, lenBuf[:]...)
+	dst = binary.LittleEndian.AppendUint32(dst, uint32(len(section)))
 	return append(dst, section...)
 }
 
-func readSection(r *bytes.Reader) ([]byte, error) {
-	var lenBuf [4]byte
-	if _, err := r.Read(lenBuf[:]); err != nil {
+func readSectionSlice(data []byte, off *int) ([]byte, error) {
+	if len(data)-*off < 4 {
 		return nil, ErrTruncated
 	}
-	n := binary.LittleEndian.Uint32(lenBuf[:])
-	// Validate the declared length against the remaining input before allocating
-	if uint64(n) > uint64(r.Len()) {
+	n := binary.LittleEndian.Uint32(data[*off : *off+4])
+	*off += 4
+	if uint64(n) > uint64(len(data)-*off) {
 		return nil, ErrTruncated
 	}
-	section := make([]byte, n)
-	read, _ := r.Read(section)
-	if uint32(read) != n {
-		return nil, ErrTruncated
-	}
-	return section, nil
+	start := *off
+	end := start + int(n)
+	*off = end
+	return data[start:end], nil
 }
 
-func writeLPString(buf *bytes.Buffer, s string) {
-	writeUint32(buf, uint32(len(s)))
-	buf.WriteString(s)
+func appendLPString(dst []byte, s string) []byte {
+	dst = binary.LittleEndian.AppendUint32(dst, uint32(len(s)))
+	return append(dst, s...)
 }
 
 // readLPStringAt reads a u32-length-prefixed string starting at off. It
