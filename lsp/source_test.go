@@ -1,6 +1,9 @@
 package lsp
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -358,7 +361,156 @@ func TestInsideStringOrCommentInterpHolesAreCode(t *testing.T) {
 		t.Error("byte strings are never interpolated, their #{...} is text")
 	}
 	// The declaration itself is code.
+
+	// Out-of-order calls still agree with the cached conversion.
+
 	if index.insideStringOrComment(0) {
 		t.Error("the val declaration is code and must not be reported")
+	}
+}
+func TestReadCapped(t *testing.T) {
+	dir := t.TempDir()
+	small := []byte("fun main() { print(1) }\n")
+	smallPath := filepath.Join(dir, "small.b")
+	if err := os.WriteFile(smallPath, small, 0o644); err != nil {
+		t.Fatalf("write small file: %v", err)
+	}
+
+	large := make([]byte, maxReadFileBytes+4096)
+	for i := range large {
+		large[i] = byte(i % 251)
+	}
+	largePath := filepath.Join(dir, "large.b")
+	if err := os.WriteFile(largePath, large, 0o644); err != nil {
+		t.Fatalf("write large file: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		path string
+		want []byte
+	}{
+		{name: "small", path: smallPath, want: small},
+		{name: "large truncated to cap", path: largePath, want: large[:maxReadFileBytes]},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := readCapped(tc.path)
+			if err != nil {
+				t.Fatalf("readCapped(%s): %v", tc.path, err)
+			}
+			if !bytes.Equal(got, tc.want) {
+				t.Fatalf("readCapped(%s) returned %d bytes, want %d", tc.path, len(got), len(tc.want))
+			}
+		})
+	}
+}
+
+func TestReadCappedMissingFile(t *testing.T) {
+	if _, err := readCapped(filepath.Join(t.TempDir(), "missing.b")); err == nil {
+		t.Fatal("readCapped on missing file returned nil error")
+	}
+}
+
+func TestReadCappedReadError(t *testing.T) {
+	if _, err := readCapped(t.TempDir()); err == nil {
+		t.Fatal("readCapped on directory returned nil error")
+	}
+}
+func TestPositionTrackerMatchesPositionOf(t *testing.T) {
+	text := "val a = \"a😀b\"\n\nfun x() {\n\tval y = 'z😀'\n\treturn y\n}\n"
+	src := newDocSource("tracker.b", text)
+	tracker := newPositionTracker(src)
+	for offset := 0; offset <= len(src.runes); offset++ {
+		got := tracker.at(offset)
+		want := src.positionOf(offset)
+		if got != want {
+			t.Fatalf("offset %d: tracker = %+v, want %+v", offset, got, want)
+		}
+	}
+
+	if got := tracker.at(3); got != src.positionOf(3) {
+		t.Fatalf("backwards lookup = %+v, want %+v", got, src.positionOf(3))
+	}
+}
+
+func TestWorkspaceFileListCachedAndInvalidated(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("val x = 1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.b")
+	write("b.b")
+
+	wc := newWorkspaceCache()
+	if got := len(wc.files(dir, 0)); got != 2 {
+		t.Fatalf("initial workspace files = %d, want 2", got)
+	}
+	write("c.b")
+	if got := len(wc.files(dir, 0)); got != 2 {
+		t.Fatalf("cached workspace files changed after new file: %d, want 2", got)
+	}
+	wc.invalidateFiles()
+	if got := len(wc.files(dir, 0)); got != 3 {
+		t.Fatalf("workspace files after invalidation = %d, want 3", got)
+	}
+	write("d.b")
+	wc.drop("")
+	if got := len(wc.files(dir, 0)); got != 4 {
+		t.Fatalf("workspace files after drop = %d, want 4", got)
+	}
+}
+
+func TestModuleCacheInvalidatesOnePath(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.b", "b.b"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("val x = 1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mc := newModuleCache()
+	open := func(string) *docSource { return nil }
+	a := mc.get(dir, "a", open)
+	b := mc.get(dir, "b", open)
+	if a == nil || b == nil {
+		t.Fatal("module cache did not resolve both files")
+	}
+	if len(mc.entries) != 2 {
+		t.Fatalf("module cache entries = %d, want 2", len(mc.entries))
+	}
+	mc.invalidatePath(filepath.Join(dir, "a.b"))
+	if len(mc.entries) != 1 {
+		t.Fatalf("module cache entries after invalidating one path = %d, want 1", len(mc.entries))
+	}
+	if again := mc.get(dir, "a", open); again == nil {
+		t.Fatal("invalidated module did not reload")
+	}
+	if same := mc.get(dir, "b", open); same != b {
+		t.Fatal("unrelated cached module was rebuilt")
+	}
+}
+
+func TestDocstringForPreservesOrder(t *testing.T) {
+	var lines []string
+	for i := range 20 {
+		lines = append(lines, "## line "+strings.Repeat("x", i)+" "+string(rune('a'+i%26)))
+	}
+	text := strings.Join(lines, "\n") + "\nfun f() {}\n"
+	index := buildTestIndex(t, text)
+	decl := declNamed(index, "f")
+	if decl == nil {
+		t.Fatal("no declaration for f")
+	}
+	for i, line := range lines {
+		wantLine := strings.TrimPrefix(line, "## ")
+		if !strings.Contains(decl.doc, wantLine) {
+			t.Fatalf("docstring missing line %d %q: %q", i, wantLine, decl.doc)
+		}
+	}
+	if strings.Index(decl.doc, "line ") > strings.Index(decl.doc, strings.TrimPrefix(lines[19], "## ")) {
+		t.Fatalf("docstring lines are not in source order: %q", decl.doc)
 	}
 }

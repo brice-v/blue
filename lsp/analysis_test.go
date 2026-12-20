@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -199,5 +200,15 @@ func TestAnalyzeRepeatedAndDeduplicated(t *testing.T) {
 		if !marked[want] {
 			t.Errorf("nothing reported on line %d of three identical mistakes", want)
 		}
+	}
+}
+
+func TestAnalyzeTokensMatchesAnalyze(t *testing.T) {
+	src := newDocSource("reuse.b", "val x = = 1\nfun broken(a {\n  print(a)\n}\n")
+	want := analyze(src)
+	idx := buildIndex(src)
+	got := analyzeTokens(src, idx.tokens)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("analyzeTokens with indexed tokens = %+v, want %+v", got, want)
 	}
 }

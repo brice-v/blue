@@ -409,7 +409,8 @@ func (s *session) saveDocument(params didSaveParams) {
 		return
 	}
 	// A save without text still means the file on disk may have changed, so
-	// its cached workspace parse cannot be trusted.
+	// its cached parse cannot be trusted.
+	s.modules.invalidatePath(doc.name)
 	s.ws.drop(doc.name)
 	s.scheduleDiagnostics(uri)
 }
@@ -435,6 +436,7 @@ func (s *session) closeDocument(params closeParams) {
 	}
 	// The file may differ on disk from what the buffer had, so the next
 	// workspace walk must parse it again instead of answering from a cache.
+	s.modules.invalidatePath(name)
 	s.ws.drop(name)
 	s.sendNotification("textDocument/publishDiagnostics", struct {
 		URI         string       `json:"uri"`
@@ -453,8 +455,9 @@ func (s *session) refreshDocument(uri string, text string) {
 	doc.src = newDocSource(doc.name, text)
 	doc.index = buildIndex(doc.src)
 	doc.index.resolveExtents()
-	// Anything answered from another file may be stale now.
-	s.modules.dropInvalid()
+	// The edited file's cached parse and the workspace file list may be stale;
+	// other files' module caches stay valid.
+	s.modules.invalidatePath(doc.name)
 	s.ws.drop(doc.name)
 
 	delay := s.opts.DiagnosticsDelay

@@ -4,6 +4,7 @@ import (
 	"blue/compiler"
 	"blue/lib"
 	"blue/object"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -196,7 +197,7 @@ func (mc *moduleCache) core() *moduleEntry {
 // visible through this cache.
 func (mc *moduleCache) get(baseDir string, importPath string, open func(path string) *docSource) *moduleEntry {
 	path := moduleFilePath(baseDir, importPath)
-	key := "file:" + path
+	key := "file:" + workspaceCacheKey(path)
 
 	mc.mu.Lock()
 	if entry, ok := mc.entries[key]; ok {
@@ -223,16 +224,16 @@ func (mc *moduleCache) get(baseDir string, importPath string, open func(path str
 	return entry
 }
 
-// dropInvalid forgets every cached file backed module. It is called whenever the
-// owning buffer changes because any of those answers may now be stale.
-func (mc *moduleCache) dropInvalid() {
-	mc.mu.Lock()
-	defer mc.mu.Unlock()
-	for key := range mc.entries {
-		if strings.HasPrefix(key, "file:") {
-			delete(mc.entries, key)
-		}
+// invalidatePath forgets the cached parse of one file-backed module. Other
+// cached modules stay warm because their sources did not change.
+func (mc *moduleCache) invalidatePath(path string) {
+	if path == "" {
+		return
 	}
+	key := "file:" + workspaceCacheKey(path)
+	mc.mu.Lock()
+	delete(mc.entries, key)
+	mc.mu.Unlock()
 }
 
 // moduleFilePath mirrors how the compiler turns a dotted import path into a file:
@@ -298,9 +299,7 @@ func readCapped(path string) ([]byte, error) {
 	defer func() {
 		_ = f.Close()
 	}()
-	data := make([]byte, maxReadFileBytes)
-	n, _ := f.Read(data)
-	return data[:n], nil
+	return io.ReadAll(io.LimitReader(f, maxReadFileBytes))
 }
 
 func fileExists(path string) bool {

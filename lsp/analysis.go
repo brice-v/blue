@@ -36,7 +36,11 @@ const maxWorkspaceSymbols = 250
 // analyze runs blue's own lex plus parse over a buffer and turns the parser
 // errors into diagnostics. It is guarded because partially typed input must
 // never take the server down.
-func analyze(src *docSource) (diags []diagnostic) {
+func analyze(src *docSource) []diagnostic {
+	return analyzeTokens(src, nil)
+}
+
+func analyzeTokens(src *docSource, tokens []scanToken) (diags []diagnostic) {
 	defer func() {
 		if rec := recover(); rec != nil {
 			diags = []diagnostic{{
@@ -48,7 +52,9 @@ func analyze(src *docSource) (diags []diagnostic) {
 		}
 	}()
 
-	tokens := tokenize(src.runes)
+	if tokens == nil {
+		tokens = tokenize(src.runes)
+	}
 
 	l := lexer.New(src.text, src.name)
 	p := parser.New(l)
@@ -172,8 +178,12 @@ func spanOfLiteral(tokens []scanToken, base, col int, literal string) ([2]int, b
 func (s *session) publishDiagnostics(uri string) {
 	s.mu.Lock()
 	var src *docSource
+	var tokens []scanToken
 	if doc := s.docs[uri]; doc != nil {
 		src = doc.src
+		if doc.index != nil {
+			tokens = doc.index.tokens
+		}
 	}
 	s.mu.Unlock()
 
@@ -181,7 +191,7 @@ func (s *session) publishDiagnostics(uri string) {
 		return
 	}
 
-	out := analyze(src)
+	out := analyzeTokens(src, tokens)
 	if out == nil {
 		out = []diagnostic{}
 	}
@@ -880,12 +890,42 @@ func importEntryAt(index *fileIndex, off int) (importEntry, bool) {
 // through a didOpen/didChange/didSave/didClose, so a reopened buffer is
 // parsed fresh instead of answered from a stale snapshot.
 type workspaceCache struct {
-	mu      sync.Mutex
-	entries map[string]*moduleEntry
+	mu          sync.Mutex
+	entries     map[string]*moduleEntry
+	cachedFiles []string
+	fileKey     string
+	filesOK     bool
 }
 
 func newWorkspaceCache() *workspaceCache {
 	return &workspaceCache{entries: map[string]*moduleEntry{}}
+}
+
+// files returns the cached list of .b files under root, walking the tree only
+// when the list has been invalidated.
+func (wc *workspaceCache) files(root string, limit int) []string {
+	key := fmt.Sprintf("%s\x00%d", root, limit)
+	wc.mu.Lock()
+	if wc.filesOK && wc.fileKey == key {
+		out := wc.cachedFiles
+		wc.mu.Unlock()
+		return out
+	}
+	wc.mu.Unlock()
+	found := blueFilesIn(root, limit)
+	wc.mu.Lock()
+	wc.cachedFiles = found
+	wc.fileKey = key
+	wc.filesOK = true
+	wc.mu.Unlock()
+	return found
+}
+
+func (wc *workspaceCache) invalidateFiles() {
+	wc.mu.Lock()
+	wc.filesOK = false
+	wc.cachedFiles = nil
+	wc.mu.Unlock()
 }
 
 // entryFor returns the parsed form of a closed file, reading and indexing it
@@ -918,11 +958,12 @@ func (wc *workspaceCache) entryFor(path string) *moduleEntry {
 // drop forgets the parse of one file so the next lookup reads disk again.
 // A path with no cached entry is not an error.
 func (wc *workspaceCache) drop(path string) {
-	if path == "" {
-		return
-	}
 	wc.mu.Lock()
-	delete(wc.entries, workspaceCacheKey(path))
+	if path != "" {
+		delete(wc.entries, workspaceCacheKey(path))
+	}
+	wc.filesOK = false
+	wc.cachedFiles = nil
 	wc.mu.Unlock()
 }
 
@@ -968,7 +1009,7 @@ func (s *session) findGlobalDefinition(name string, skipURI string) []location {
 	if root == "" {
 		return nil
 	}
-	for _, path := range blueFilesIn(root, maxWorkspaceFiles) {
+	for _, path := range s.ws.files(root, maxWorkspaceFiles) {
 		if s.openSourceAt(path) != nil {
 			continue
 		}
@@ -1042,6 +1083,7 @@ func (s *session) references(p referenceParams) any {
 	}
 
 	out := []location{}
+	tracker := newPositionTracker(c.src)
 	for _, tok := range c.index.tokens {
 		if tok.kind != kIdent || tok.text != c.word {
 			continue
@@ -1051,7 +1093,7 @@ func (s *session) references(p referenceParams) any {
 		}
 		out = append(out, location{
 			URI:   p.TextDocument.URI,
-			Range: rangeStruct{Start: c.src.positionOf(tok.start), End: c.src.positionOf(tok.end)},
+			Range: rangeStruct{Start: tracker.at(tok.start), End: tracker.at(tok.end)},
 		})
 	}
 	return out
@@ -1172,6 +1214,7 @@ func (s *session) documentHighlight(p documentHighlightParams) any {
 
 	toks := c.index.tokens
 	out := []documentHighlight{}
+	tracker := newPositionTracker(c.src)
 	for i, tok := range toks {
 		if tok.kind != kIdent || tok.text != c.word {
 			continue
@@ -1183,7 +1226,7 @@ func (s *session) documentHighlight(p documentHighlightParams) any {
 			kind = int(highlightWrite)
 		}
 		out = append(out, documentHighlight{
-			Range: rangeStruct{Start: c.src.positionOf(tok.start), End: c.src.positionOf(tok.end)},
+			Range: rangeStruct{Start: tracker.at(tok.start), End: tracker.at(tok.end)},
 			Kind:  kind,
 		})
 	}
@@ -1263,7 +1306,7 @@ func (s *session) workspaceSymbol(p workspaceSymbolParams) any {
 	}
 
 	if root != "" {
-		for _, path := range blueFilesIn(root, maxWorkspaceFiles) {
+		for _, path := range s.ws.files(root, maxWorkspaceFiles) {
 			if s.openSourceAt(path) != nil {
 				continue
 			}

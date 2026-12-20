@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"blue/token"
+	"slices"
 	"strings"
 )
 
@@ -433,37 +434,20 @@ func mergeMapMembers(existing []*mapMember, adding []*mapMember) []*mapMember {
 	return out
 }
 
-func returnedNames(toks []scanToken, bodyOpen int, limit int) []string {
-	names := []string{}
-	seen := map[string]bool{}
-	depth := 0
-	for i := bodyOpen + 1; i < limit; i++ {
-		t := toks[i]
-		switch {
-		case isPunct(t, "{"):
-			depth++
-			continue
-		case isPunct(t, "}"):
-			depth--
-			continue
-		}
-		if depth != 0 || t.kind != kWord || t.text != "return" {
-			continue
-		}
-		if i+1 >= limit || toks[i+1].kind != kIdent {
-			continue
-		}
-		name := toks[i+1].text
-		if !seen[name] {
-			seen[name] = true
-			names = append(names, name)
-		}
-	}
-	return names
+type assignedCandidate struct {
+	owner      string
+	name       string
+	keyIdx     int
+	valueStart int
 }
 
-func assignedMapMembers(src *docSource, ix *fileIndex, toks []scanToken, bodyOpen int, limit int) map[string][]*mapMember {
-	assigned := map[string][]*mapMember{}
+// scanBuilderBody finds top-level returned builder names and assigned map
+// member candidates in one pass over a function body instead of scanning the
+// whole body once for returns and again for assignments.
+func scanBuilderBody(toks []scanToken, bodyOpen, limit int) ([]string, []assignedCandidate) {
+	names := []string{}
+	seen := map[string]bool{}
+	var candidates []assignedCandidate
 	depth := 0
 	for i := bodyOpen + 1; i < limit; i++ {
 		t := toks[i]
@@ -475,32 +459,33 @@ func assignedMapMembers(src *docSource, ix *fileIndex, toks []scanToken, bodyOpe
 			depth--
 			continue
 		}
-		if depth != 0 || t.kind != kIdent {
+		if depth != 0 {
 			continue
 		}
-
-		if i+3 < limit && isPunct(toks[i+1], ".") && toks[i+2].kind == kIdent && isPunct(toks[i+3], "=") {
-			keyIdx := i + 2
-			valueStart := i + 4
-			if isMapMemberValue(src, toks, valueStart, limit) {
-				member := newMapMember(src, ix, toks, toks[keyIdx].text, keyIdx, valueStart, limit)
-				assigned[t.text] = append(assigned[t.text], member)
-				ix.mapMembers = append(ix.mapMembers, member)
+		if t.kind == kWord && t.text == "return" {
+			if i+1 < limit && toks[i+1].kind == kIdent {
+				name := toks[i+1].text
+				if !seen[name] {
+					seen[name] = true
+					names = append(names, name)
+				}
 			}
 			continue
 		}
-
+		if t.kind != kIdent {
+			continue
+		}
+		if i+3 < limit && isPunct(toks[i+1], ".") && toks[i+2].kind == kIdent && isPunct(toks[i+3], "=") {
+			candidates = append(candidates, assignedCandidate{owner: t.text, name: toks[i+2].text, keyIdx: i + 2, valueStart: i + 4})
+			continue
+		}
 		if i+5 < limit && isPunct(toks[i+1], "[") && isPunct(toks[i+3], "]") && isPunct(toks[i+4], "=") {
-			name, ok := mapKeyName(toks[i+2])
-			valueStart := i + 5
-			if ok && isMapMemberValue(src, toks, valueStart, limit) {
-				member := newMapMember(src, ix, toks, name, i+2, valueStart, limit)
-				assigned[t.text] = append(assigned[t.text], member)
-				ix.mapMembers = append(ix.mapMembers, member)
+			if name, ok := mapKeyName(toks[i+2]); ok {
+				candidates = append(candidates, assignedCandidate{owner: t.text, name: name, keyIdx: i + 2, valueStart: i + 5})
 			}
 		}
 	}
-	return assigned
+	return names, candidates
 }
 
 func indexFunctionResultMembers(src *docSource, ix *fileIndex) {
@@ -535,11 +520,19 @@ func indexFunctionResultMembers(src *docSource, ix *fileIndex) {
 
 func indexBuilderBody(src *docSource, ix *fileIndex, bodyOpen int, limit int, attachStart int, attachEnd int) []*mapMember {
 	toks := ix.tokens
-	names := returnedNames(toks, bodyOpen, limit)
+	names, candidates := scanBuilderBody(toks, bodyOpen, limit)
 	if len(names) == 0 {
 		return nil
 	}
-	assigned := assignedMapMembers(src, ix, toks, bodyOpen, limit)
+	assigned := map[string][]*mapMember{}
+	for _, c := range candidates {
+		if !isMapMemberValue(src, toks, c.valueStart, limit) {
+			continue
+		}
+		member := newMapMember(src, ix, toks, c.name, c.keyIdx, c.valueStart, limit)
+		assigned[c.owner] = append(assigned[c.owner], member)
+		ix.mapMembers = append(ix.mapMembers, member)
+	}
 	var result []*mapMember
 	for _, name := range names {
 		members := assigned[name]
@@ -599,6 +592,7 @@ func ownLine(rs []rune, idx int) bool {
 // source puts notes like `# https://oeis.org/A000796` at the end of a line.
 func docstringFor(rs []rune, tokens []scanToken, declStart int, bodyOpenTok int) string {
 	lines := []string{}
+	before := []string{}
 
 	for i := declStart - 1; i >= 0; i-- {
 		if tokens[i].kind != kComment {
@@ -611,7 +605,10 @@ func docstringFor(rs []rune, tokens []scanToken, declStart int, bodyOpenTok int)
 		if !strings.HasPrefix(text, "#") {
 			break
 		}
-		lines = append([]string{commentBody(text)}, lines...)
+		before = append(before, commentBody(text))
+	}
+	for _, b := range slices.Backward(before) {
+		lines = append(lines, b)
 	}
 
 	// A function literal can also carry its docs on the lines right after the

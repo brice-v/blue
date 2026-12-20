@@ -86,6 +86,42 @@ func (d *docSource) positionOf(runeIdx int) position {
 	return position{Line: line, Character: utf16Len(d.runes[d.lineStarts[line]:runeIdx])}
 }
 
+// positionTracker converts a monotonically increasing sequence of rune offsets
+// into LSP positions in one pass over the buffer, avoiding rescanning a line
+// from its start for every token.
+type positionTracker struct {
+	src  *docSource
+	off  int
+	line int
+	char int
+}
+
+func newPositionTracker(src *docSource) *positionTracker {
+	return &positionTracker{src: src}
+}
+
+func (t *positionTracker) at(offset int) position {
+	if offset < t.off {
+		return t.src.positionOf(offset)
+	}
+	if offset > len(t.src.runes) {
+		offset = len(t.src.runes)
+	}
+	for t.off < offset {
+		r := t.src.runes[t.off]
+		if r == '\n' {
+			t.line++
+			t.char = 0
+		} else if r >= 0x10000 {
+			t.char += 2
+		} else {
+			t.char++
+		}
+		t.off++
+	}
+	return position{Line: t.line, Character: t.char}
+}
+
 // offsetOf converts an LSP position into a rune offset, clamped to the buffer.
 func (d *docSource) offsetOf(p position) int {
 	if p.Line < 0 {

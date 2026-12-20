@@ -91,6 +91,7 @@ func encodeSemanticTokens(src *docSource, ix *fileIndex) []uint32 {
 	out := make([]uint32, 0, len(ix.tokens)*5)
 	prevLine := 0
 	prevChar := 0
+	tracker := newPositionTracker(src)
 
 	for i, tok := range ix.tokens {
 		typ, mods, ok := classifyToken(ix.tokens, i, sites, byName, modules)
@@ -103,7 +104,7 @@ func encodeSemanticTokens(src *docSource, ix *fileIndex) []uint32 {
 			continue
 		}
 
-		pos := src.positionOf(tok.start)
+		pos := tracker.at(tok.start)
 		startChar := int(pos.Character)
 		if int(pos.Line) == prevLine {
 			startChar -= prevChar
