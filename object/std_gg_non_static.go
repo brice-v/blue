@@ -41,12 +41,12 @@ var GgBuiltins = []*Builtin{
 			rl.InitWindow(width, height, title)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`init_window` initalizes the gg graphics window with the given width, height, and title",
 			signature:   "init_window(width: int=800, height: int=600, title: str='gg - example app') -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "init_window() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_close_window",
@@ -57,12 +57,12 @@ var GgBuiltins = []*Builtin{
 			closeGGWindow()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`close_window` closes the gg graphics window",
 			signature:   "close_window() -> null",
 			errors:      "InvalidArgCount",
 			example:     "close_window() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_window_should_close",
@@ -72,12 +72,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.WindowShouldClose())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`window_should_close` returns true if the window is closing with an 'ESC' press or 'X' close button on the window",
 			signature:   "window_should_close() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "window_should_close() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_ready",
@@ -87,12 +87,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowReady())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_ready` returns true if the window is ready",
 			signature:   "is_window_ready() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_ready() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_fullscreen",
@@ -102,12 +102,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowFullscreen())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_fullscreen` returns true if the window is fullscreen",
 			signature:   "is_window_fullscreen() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_fullscreen() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_hidden",
@@ -117,12 +117,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowFullscreen())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_hidden` returns true if the window is hidden",
 			signature:   "is_window_hidden() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_hidden() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_maximized",
@@ -132,12 +132,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowMaximized())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_maximized` returns true if the window is maximized",
 			signature:   "is_window_maximized() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_maximized() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_minimized",
@@ -147,12 +147,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowMinimized())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_minimized` returns true if the window is minimized",
 			signature:   "is_window_minimized() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_minimized() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_focused",
@@ -162,12 +162,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowFocused())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_focused` returns true if the window is focused",
 			signature:   "is_window_focused() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_focused() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_window_resized",
@@ -177,12 +177,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsWindowResized())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_window_resized` returns true if the window is resized",
 			signature:   "is_window_resized() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_window_resized() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_toggle_window_fullscreen",
@@ -193,12 +193,12 @@ var GgBuiltins = []*Builtin{
 			rl.ToggleFullscreen()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`toggle_window_fullscreen` toggles the window to be fullscreen or not",
 			signature:   "toggle_window_fullscreen() -> null",
 			errors:      "InvalidArgCount",
 			example:     "toggle_window_fullscreen() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_maximize_window",
@@ -209,12 +209,12 @@ var GgBuiltins = []*Builtin{
 			rl.MaximizeWindow()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`maximize_window` maximizes the window",
 			signature:   "maximize_window() -> null",
 			errors:      "InvalidArgCount",
 			example:     "maximize_window() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_minimize_window",
@@ -225,12 +225,12 @@ var GgBuiltins = []*Builtin{
 			rl.MinimizeWindow()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`minimize_window` maximizes the window",
 			signature:   "minimize_window() -> null",
 			errors:      "InvalidArgCount",
 			example:     "minimize_window() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_restore_window",
@@ -241,12 +241,12 @@ var GgBuiltins = []*Builtin{
 			rl.RestoreWindow()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`restore_window` restores the window",
 			signature:   "restore_window() -> null",
 			errors:      "InvalidArgCount",
 			example:     "restore_window() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_icon",
@@ -274,12 +274,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_icon` sets the icon or icons for the window",
 			signature:   "set_window_icon(icon: GoObj[rl.Image]|list[GoObj[rl.Image]]) -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_icon(icon) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_title",
@@ -293,12 +293,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetWindowTitle(args[0].(*Stringo).Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_title` sets the windows title to the given string",
 			signature:   "set_window_title() -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_title() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_position",
@@ -317,12 +317,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetWindowPosition(x, y)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_position` sets the window position to x and y",
 			signature:   "set_window_position(x: int, y: int) -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_position(100, 200) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_monitor",
@@ -336,12 +336,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetWindowMonitor(int(args[0].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_monitor` sets the monitor for the current window",
 			signature:   "set_window_monitor(monitor: int) -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_monitor(0) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_min_size",
@@ -360,12 +360,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetWindowMinSize(w, h)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_min_size` sets the minimum window size for resizable windows",
 			signature:   "set_window_min_size(w: int, h: int) -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_min_size(200, 200) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_size",
@@ -384,12 +384,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetWindowSize(w, h)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_size` sets the window size",
 			signature:   "set_window_size(w: int, h: int) -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_size(800, 600) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_opacity",
@@ -403,24 +403,24 @@ var GgBuiltins = []*Builtin{
 			rl.SetWindowOpacity(float32(args[0].(*Float).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_opacity` sets the window opacity (value from 0.0-1.0)",
 			signature:   "set_window_opacity(o: float) -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_opacity(0.6) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_window_focused",
 		Fun: func(args ...Object) Object {
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_window_focused` ",
 			signature:   "set_window_focused() -> null",
 			errors:      "InvalidArgCount,PositionalTypeError",
 			example:     "set_window_focused() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_screen_width",
@@ -430,12 +430,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetScreenWidth()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_screen_width` gets the screen width as an int",
 			signature:   "get_screen_width() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_screen_width() => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_screen_height",
@@ -445,12 +445,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetScreenHeight()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_screen_height` gets the screen height as an int",
 			signature:   "get_screen_height() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_screen_height() => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_count",
@@ -460,12 +460,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetMonitorCount()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_count` gets the number of monitors as an int",
 			signature:   "get_monitor_count() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_monitor_count() => 3",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_current_monitor",
@@ -475,12 +475,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetCurrentMonitor()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_current_monitor` gets the current connected monitor as an int",
 			signature:   "get_current_monitor() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_current_monitor() => 0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_position",
@@ -494,12 +494,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return NewGoObj(rl.GetMonitorPosition(monitor))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_position` gets given monitors position",
 			signature:   "get_monitor_position(monitor: int) -> rl.Vector2",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_position(0) => rl.Vector2[300,100]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_width",
@@ -513,12 +513,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return NewInteger(int64(rl.GetMonitorWidth(monitor)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_width` gets the width of the given monitor as an int",
 			signature:   "get_monitor_width(monitor: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_width(0) => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_height",
@@ -532,12 +532,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return NewInteger(int64(rl.GetMonitorHeight(monitor)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_height` gets the height of the given monitor as an int",
 			signature:   "get_monitor_height(monitor: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_height(0) => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_physical_width",
@@ -551,12 +551,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return NewInteger(int64(rl.GetMonitorPhysicalWidth(monitor)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_physical_width` gets the physical width of the given monitor as an int",
 			signature:   "get_monitor_physical_width(monitor: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_physical_width(0) => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_physical_height",
@@ -570,12 +570,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return NewInteger(int64(rl.GetMonitorHeight(monitor)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_physical_height` gets the physical height of the given monitor as an int",
 			signature:   "get_monitor_physical_height(monitor: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_physical_height(0) => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_refresh_rate",
@@ -589,12 +589,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return NewInteger(int64(rl.GetMonitorRefreshRate(monitor)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_refresh_rate` gets the refresh rate of the given monitor as an int",
 			signature:   "get_monitor_refresh_rate(monitor: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_refresh_rate(0) => 800",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_monitor_name",
@@ -608,12 +608,12 @@ var GgBuiltins = []*Builtin{
 			monitor := int(args[0].(*Integer).Value)
 			return &Stringo{Value: rl.GetMonitorName(monitor)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_monitor_name` gets the refresh rate of the given monitor as an int",
 			signature:   "get_monitor_name(monitor: int) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_monitor_name(0) => 'Hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_clipboard_text",
@@ -623,12 +623,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: rl.GetClipboardText()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_clipboard_text` gets the clipboard text as a string",
 			signature:   "get_clipboard_text() -> str",
 			errors:      "InvalidArgCount",
 			example:     "get_clipboard_text() => 'Hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_clipboard_text",
@@ -642,12 +642,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetClipboardText(args[0].(*Stringo).Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_clipboard_text` sets the clipboard text with the given string",
 			signature:   "set_clipboard_text(data: str) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_clipboard_text('Hello') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_show_cursor",
@@ -658,12 +658,12 @@ var GgBuiltins = []*Builtin{
 			rl.ShowCursor()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`show_cursor` shows the cursor",
 			signature:   "show_cursor() -> null",
 			errors:      "InvalidArgCount",
 			example:     "show_cursor() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_hide_cursor",
@@ -674,12 +674,12 @@ var GgBuiltins = []*Builtin{
 			rl.HideCursor()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`hide_cursor` hides the cursor",
 			signature:   "hide_cursor() -> null",
 			errors:      "InvalidArgCount",
 			example:     "hide_cursor() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_cursor_hidden",
@@ -689,12 +689,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsCursorHidden())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_cursor_hidden` returns true if the cursor is hidden",
 			signature:   "is_cursor_hidden() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_cursor_hidden() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_enable_cursor",
@@ -705,12 +705,12 @@ var GgBuiltins = []*Builtin{
 			rl.EnableCursor()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`enable_cursor` enables the cursor",
 			signature:   "enable_cursor() -> null",
 			errors:      "InvalidArgCount",
 			example:     "enable_cursor() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_disable_cursor",
@@ -721,12 +721,12 @@ var GgBuiltins = []*Builtin{
 			rl.DisableCursor()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`disable_cursor` disables the cursor",
 			signature:   "disable_cursor() -> null",
 			errors:      "InvalidArgCount",
 			example:     "disable_cursor() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_cursor_on_screen",
@@ -736,12 +736,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsCursorOnScreen())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_cursor_on_screen` returns true if the cursor is on screen",
 			signature:   "is_cursor_on_screen() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_cursor_on_screen() => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_begin_drawing",
@@ -752,12 +752,12 @@ var GgBuiltins = []*Builtin{
 			rl.BeginDrawing()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`begin_drawing` sets up the drawing canvas to start drawing",
 			signature:   "begin_drawing() -> null",
 			errors:      "InvalidArgCount",
 			example:     "begin_drawing() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_end_drawing",
@@ -768,12 +768,12 @@ var GgBuiltins = []*Builtin{
 			rl.EndDrawing()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`end_drawing` ends canvas drawing and swaps buffers (double buffering)",
 			signature:   "end_drawing() -> null",
 			errors:      "InvalidArgCount",
 			example:     "end_drawing() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_clear_background",
@@ -791,12 +791,12 @@ var GgBuiltins = []*Builtin{
 			rl.ClearBackground(goObj.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`clear_background` sets the background color to the given color",
 			signature:   "clear_background(color: GoObj[rl.Color]=color.white) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "clear_background() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_text",
@@ -830,12 +830,12 @@ var GgBuiltins = []*Builtin{
 			rl.DrawText(text, posX, posY, fontSize, goObj.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_text` draws text on the canvas with the given text at (x,y) with font_size, and color",
 			signature:   "draw_text(text: str, pos_x: int=0, pos_y: int=0, font_size: int=20, text_color: GO_OBJ[rl.Color]=color.black) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "draw_text('Hello World!') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_texture",
@@ -949,7 +949,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_texture` draws the 2d texture on the canvas at (x,y) with given tint tint",
 			signature: "draw_texture(texture: GO_OBJ[rl.Texture2D], ...) -> null\n" +
 				"// Draw a Texture2D\n" +
@@ -966,7 +966,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawTextureNPatch(Texture2D texture, NPatchInfo nPatchInfo, Rectangle dest, Vector2 origin, float rotation, Color tint);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_texture(texture) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_new_n_patch_info",
@@ -1014,12 +1014,12 @@ var GgBuiltins = []*Builtin{
 				Layout: layout.Value,
 			})
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new_n_patch_info` returns a new rl.NPatchInfo object",
 			signature:   "new_n_patch_info(source: GoObj[rl.Rectangle], left: int, top: int, right: int, bottom: int, layout: rl.NPatchLayout) -> GoObj[rl.NPatchInfo]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "new_n_patch_info() => GoObj[rl.NPatchInfo]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_n_patch_layout_map",
@@ -1036,12 +1036,12 @@ var GgBuiltins = []*Builtin{
 			m.SetStrKey("three_patch_horizontal", NewGoObj(rl.NPatchThreePatchHorizontal))
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`n_patch_layout_map` returns a map with all the pixel formats",
 			signature:   "n_patch_layout_map() -> map[str:GoObj[rl.NPatchLayout]]",
 			errors:      "InvalidArgCount",
 			example:     "n_patch_layout_map() => map[str:GoObj[rl.NPatchLayout]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_pixel",
@@ -1074,7 +1074,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_pixel` draw a pixel",
 			signature: "draw_pixel(pox_x: int, pos_y: int, color: color) -> null\n" +
 				"// Draw a pixel using geometry [Can be slow, use with care]\n" +
@@ -1083,7 +1083,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawPixelV(Vector2 position, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_pixel(0, 0, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_line",
@@ -1143,7 +1143,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_line` draw a line",
 			signature: "draw_line(start_pos_x: int, start_pos_y: int, end_pos_x: int, end_pos_y: int) -> null\n" +
 				"// Draw a line\n" +
@@ -1154,7 +1154,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawLineEx(Vector2 startPos, Vector2 endPos, float thick, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_line() => (see signature for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_line_strip",
@@ -1180,14 +1180,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawLineStrip(points, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_line_strip` draws a line sequence",
 			signature: "draw_line_strip(points: list[rl.Vector2], color: color) -> null\n" +
 				"// Draw lines sequence (using gl lines)\n" +
 				"void DrawLineStrip(const Vector2 *points, int pointCount, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_line_strip() => (see signature for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_line_bezier",
@@ -1261,13 +1261,13 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_line_bezier` draws a line with cubic bezier curves in-out",
 			signature: "draw_line_bezier(start_pos: rl.Vector2, end_pos: rl.Vector2, thick: float, color: color) -> null\n" +
 				"Cubic and Quad also available",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_line_bezier() => (see signature for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_circle",
@@ -1325,7 +1325,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_circle` draws a colored fill circle",
 			signature: "draw_circle(center_x: int, center_y: int, radius: float, color: color) -> null\n" +
 				"// Draw a color-filled circle\n" +
@@ -1336,7 +1336,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawCircleV(Vector2 center, float radius, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_circle() => (see signature for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_circle_sector",
@@ -1374,7 +1374,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_circle_sector` draws a piece of a circle",
 			signature: "draw_circle_sector(center: GoObj[rl.Vector2], radius: float, start_angle: float, end_angle: float, segments: int, color: color, with_lines: bool=false) -> null\n" +
 				"// Draw a piece of a circle\n" +
@@ -1383,7 +1383,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawCircleSectorLines(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_circle_sector() => (see signature for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_circle_lines",
@@ -1407,14 +1407,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawCircleLines(int32(args[0].(*Integer).Value), int32(args[1].(*Integer).Value), float32(args[2].(*Float).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_circle_lines` draws circle outline",
 			signature: "draw_circle_lines(center_x: int, center_y: int, radius: float, color: color) -> null\n" +
 				"// Draw circle outline\n" +
 				"void DrawCircleLines(int centerX, int centerY, float radius, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_circle_lines() => (see signature for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_rectangle",
@@ -1491,7 +1491,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_rectangle` draws a rectangle at the given position with width and height\n" +
 				"// Draw a color-filled rectangle\n" +
 				"void DrawRectangle(int posX, int posY, int width, int height, Color color);\n" +
@@ -1504,7 +1504,7 @@ var GgBuiltins = []*Builtin{
 			signature: "draw_rectangle(posx: int, posy: int, width: int, height: int, color=color.black) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_rectangle() (used as Rectangle().draw(color))=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_rectangle_gradient",
@@ -1568,7 +1568,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_rectangle_gradient` draws a horizontal or vertical gradient filled rectangle or with custom vertex colors\n" +
 				"// Draw a vertical-gradient-filled rectangle\n" +
 				"void DrawRectangleGradientV(int posX, int posY, int width, int height, Color top, Color bottom);\n" +
@@ -1579,7 +1579,7 @@ var GgBuiltins = []*Builtin{
 			signature: "draw_rectangle_gradient(posx: int, posy: int, width: int, height: int, color_left_or_top: color, color_right_or_bottom: color) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_rectangle_gradient() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_rectangle_lines",
@@ -1621,7 +1621,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_rectangle_lines` draws a rectangle outline\n" +
 				"// Draw rectangle outline\n" +
 				"void DrawRectangleLines(int posX, int posY, int width, int height, Color color);\n" +
@@ -1630,7 +1630,7 @@ var GgBuiltins = []*Builtin{
 			signature: "draw_rectangle_lines(posx: int, posy: int, width: int, height: int, color: color) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_rectangle_lines() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_rectangle_rounded",
@@ -1655,14 +1655,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawRectangleRounded(rec.Value, float32(args[1].(*Float).Value), int32(args[2].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_rectangle_rounded` draws a rectangle outline\n" +
 				"// Draw rectangle with rounded edges\n" +
 				"void DrawRectangleRounded(Rectangle rec, float roundness, int segments, Color color);",
 			signature: "draw_rectangle_rounded(rec: Rectangle, roundness: float, segments: int, color: color) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_rectangle_rounded() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_rectangle_rounded_lines",
@@ -1690,14 +1690,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawRectangleRoundedLinesEx(rec.Value, float32(args[1].(*Float).Value), int32(args[2].(*Float).Value), float32(args[3].(*Float).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_rectangle_rounded_lines` draws a rectangle with rounded edge outline\n" +
 				"// Draw rectangle with rounded edges outline\n" +
 				"void DrawRectangleRoundedLinesEx(Rectangle rec, float roundness, int segments, float lineThick, Color color);",
 			signature: "draw_rectangle_rounded_lines(rec: Rectangle, roundness: float, segments: float, line_thick: float, color: color) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_rectangle_rounded_lines() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_triangle",
@@ -1732,7 +1732,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_triangle` draws a triangle with lines if specified\n" +
 				"// Draw a color-filled triangle (vertex in counter-clockwise order!)\n" +
 				"void DrawTriangle(Vector2 v1, Vector2 v2, Vector2 v3, Color color);\n" +
@@ -1741,7 +1741,7 @@ var GgBuiltins = []*Builtin{
 			signature: "draw_triangle(rec: Rectangle, roundness: float, segments: float, line_thick: float, color: color) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_triangle() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_triangle_fan",
@@ -1767,12 +1767,12 @@ var GgBuiltins = []*Builtin{
 			rl.DrawTriangleFan(points, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_triangle_fan` draws a triangle as a fan defined by points",
 			signature:   "draw_triangle_fan(points: list[rl.Vector2], color: color) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "draw_triangle_fan() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_triangle_strip",
@@ -1798,12 +1798,12 @@ var GgBuiltins = []*Builtin{
 			rl.DrawTriangleStrip(points, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_triangle_strip` draws a triangle as a strip defined by points",
 			signature:   "draw_triangle_strip(points: list[rl.Vector2], color: color) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "draw_triangle_strip() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_poly",
@@ -1850,7 +1850,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_poly` draws a polygon" +
 				"// Draw a regular polygon (Vector version)\n" +
 				"void DrawPoly(Vector2 center, int sides, float radius, float rotation, Color color);\n" +
@@ -1861,7 +1861,7 @@ var GgBuiltins = []*Builtin{
 			signature: "draw_poly() (see explanation for some signatures) -> null",
 			errors:    "InvalidArgCount,PositionalType",
 			example:   "draw_poly() (see explanation for some signatures)=> null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_line_3d",
@@ -1884,14 +1884,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawLine3D(startPos.Value, endPos.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_line_3d` draws a line in 3d world space",
 			signature: "draw_line_3d(start_pos: vector3, end_pos: vector3, color: color)\n" +
 				"// Draw a line in 3D world space\n" +
 				"void DrawLine3D(Vector3 startPos, Vector3 endPos, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_line_3d()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_point_3d",
@@ -1910,14 +1910,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawPoint3D(pos.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_point_3d` draws a point in 3d world space",
 			signature: "draw_point_3d(pos: vector3, color: color)\n" +
 				"// Draw a point in 3D space, actually a small line\n" +
 				"void DrawPoint3D(Vector3 position, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_point_3d()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_circle_3d",
@@ -1948,14 +1948,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawCircle3D(center.Value, float32(radius.Value), rotationAxis.Value, float32(rotationAngle.Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_circle_3d` draws a circle in 3d world space",
 			signature: "draw_circle_3d(center: vector3, radius: float, rotation_axis: vector3, rotation_angle: float, color: color)\n" +
 				"// Draw a circle in 3D world space\n" +
 				"void DrawCircle3D(Vector3 center, float radius, Vector3 rotationAxis, float rotationAngle, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_circle_3d()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_cube_wires",
@@ -2002,7 +2002,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_cube_wires` draws cube with wires",
 			signature: "draw_cube_wires(pos: vector3, width: float, height: float, length: float, color: color)\n" +
 				"// Draw cube wires\n" +
@@ -2011,7 +2011,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawCubeWiresV(Vector3 position, Vector3 size, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_cube_wires()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_cube",
@@ -2058,7 +2058,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_cube` draws cube",
 			signature: "draw_cube(pos: vector3, width: float, height: float, length: float, color: color)\n" +
 				"// Draw cube\n" +
@@ -2067,7 +2067,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawCubeV(Vector3 position, Vector3 size, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_cube()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_sphere_wires",
@@ -2098,14 +2098,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawSphereWires(centerPos.Value, float32(radius.Value), int32(rings.Value), int32(slices.Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_sphere_wires` draws sphere with wires",
 			signature: "draw_sphere_wires(center_pos: vector3, radius: float, rings: int, slices: int32, color: color)\n" +
 				"// Draw sphere wires\n" +
 				"void DrawSphereWires(Vector3 centerPos, float radius, int rings, int slices, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_sphere_wires()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_sphere",
@@ -2152,7 +2152,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_sphere` draws sphere",
 			signature: "draw_sphere(center_pos: vector3, radius: float, color: color)\n" +
 				"// Draw sphere\n" +
@@ -2161,7 +2161,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawSphereEx(Vector3 centerPos, float radius, int rings, int slices, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_sphere()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_cylinder_wires",
@@ -2217,7 +2217,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_cylinder_wires` draws cylinder with wires",
 			signature: "draw_cylinder_wires(pos: vector3, radius_top: float, radius_bot: float, height: float, slices_sides: int, color: color)\n" +
 				"// Draw a cylinder/cone wires\n" +
@@ -2226,7 +2226,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawCylinderWiresEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_cylinder_wires()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_cylinder",
@@ -2282,7 +2282,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_cylinder` draws cylinder",
 			signature: "draw_cylinder(pos: vector3, radius_top: float, radius_bot: float, height: float, slices_sides: int, color: color)\n" +
 				"// Draw a cylinder/cone\n" +
@@ -2291,7 +2291,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawCylinderEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_cylinder()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_capsule_wires",
@@ -2326,14 +2326,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawCapsuleWires(startPos.Value, endPos.Value, float32(radius.Value), int32(slices.Value), int32(rings.Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_capsule_wires` draws capsule with wires",
 			signature: "draw_capsule_wires(start_pos: vector3, end_pos: vector3, radius: float, slices: int, rings: int, color: color)\n" +
 				"// Draw capsule wireframe with the center of its sphere caps at startPos and endPos\n" +
 				"void DrawCapsuleWires(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_capsule_wires()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_capsule",
@@ -2368,14 +2368,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawCapsule(startPos.Value, endPos.Value, float32(radius.Value), int32(slices.Value), int32(rings.Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_capsule` draws capsule",
 			signature: "draw_capsule(start_pos: vector3, end_pos: vector3, radius: float, slices: int, rings: int, color: color)\n" +
 				"// Draw a capsule with the center of its sphere caps at startPos and endPos\n" +
 				"void DrawCapsule(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_capsule()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_plane",
@@ -2398,14 +2398,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawPlane(position.Value, size.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_plane` draws a plane XZ",
 			signature: "draw_plane(center_pos: vector3, size: vector2, color: color)\n" +
 				"// Draw a plane XZ\n" +
 				"void DrawPlane(Vector3 centerPos, Vector2 size, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_plane()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_ray",
@@ -2424,14 +2424,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawRay(ray.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_ray` draws a ray line",
 			signature: "draw_ray(ray: ray, color: color)\n" +
 				"// Draw a ray line\n" +
 				"void DrawRay(Ray ray, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_ray()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_grid",
@@ -2448,14 +2448,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawGrid(int32(args[0].(*Integer).Value), float32(args[1].(*Float).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_grid` draws a grid centered at 0,0,0",
 			signature: "draw_grid(slices: int, spacing: float)\n" +
 				"// Draw a grid (centered at (0, 0, 0))\n" +
 				"void DrawGrid(int slices, float spacing);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_grid()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_target_fps",
@@ -2470,12 +2470,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetTargetFPS(fps)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_target_fps` sets the target fps to the given integer",
 			signature:   "set_target_fps(fps: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_target_fps(60) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_fps",
@@ -2485,12 +2485,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetFPS()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_fps` returns current fps as an integer",
 			signature:   "get_fps() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_fps() => 60",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_frame_time",
@@ -2500,12 +2500,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return &Float{Value: float64(rl.GetFrameTime())}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_frame_time` returns the time in seconds (float) for the last frame drawn (delta time)",
 			signature:   "get_frame_time() -> float",
 			errors:      "InvalidArgCount",
 			example:     "get_frame_time() => 16.67",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_time",
@@ -2515,12 +2515,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return &Float{Value: rl.GetTime()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_time` returns the time elapsed (float) since init_window was called",
 			signature:   "get_time() -> float",
 			errors:      "InvalidArgCount",
 			example:     "get_time() => 100.1",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_exit_key",
@@ -2535,12 +2535,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetExitKey(key)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_exit_key` sets the exit key to the given key (integer)",
 			signature:   "set_exit_key(key: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_exit_key(key.Q) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_key_up",
@@ -2554,12 +2554,12 @@ var GgBuiltins = []*Builtin{
 			key := int32(args[0].(*Integer).Value)
 			return nativeToBooleanObject(rl.IsKeyUp(key))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_key_up` returns true if the given key is up",
 			signature:   "is_key_up(key: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_key_up(key.Q) => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_key_down",
@@ -2573,12 +2573,12 @@ var GgBuiltins = []*Builtin{
 			key := int32(args[0].(*Integer).Value)
 			return nativeToBooleanObject(rl.IsKeyDown(key))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_key_down` returns true if the given key is down",
 			signature:   "is_key_down(key: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_key_down(key.Q) => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_key_pressed",
@@ -2592,12 +2592,12 @@ var GgBuiltins = []*Builtin{
 			key := int32(args[0].(*Integer).Value)
 			return nativeToBooleanObject(rl.IsKeyPressed(key))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_key_pressed` returns true if the given key is pressed",
 			signature:   "is_key_pressed(key: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_key_pressed(key.Q) => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_key_released",
@@ -2611,12 +2611,12 @@ var GgBuiltins = []*Builtin{
 			key := int32(args[0].(*Integer).Value)
 			return nativeToBooleanObject(rl.IsKeyReleased(key))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_key_released` returns true if the given key is released",
 			signature:   "is_key_released(key: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_key_released(key.Q) => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_mouse_button_pressed",
@@ -2629,12 +2629,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsMouseButtonPressed(rl.MouseButton(args[0].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_mouse_button_pressed` returns true if mouse button has been pressed once",
 			signature:   "is_mouse_button_pressed(button: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_mouse_button_pressed(0) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_mouse_button_down",
@@ -2647,12 +2647,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsMouseButtonDown(rl.MouseButton(args[0].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_mouse_button_down` returns true if mouse button is being pressed",
 			signature:   "is_mouse_button_down(button: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_mouse_button_down(0) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_mouse_button_released",
@@ -2665,12 +2665,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsMouseButtonReleased(rl.MouseButton(args[0].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_mouse_button_released` returns true if mouse button has been released once",
 			signature:   "is_mouse_button_released(button: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_mouse_button_released(0) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_mouse_button_up",
@@ -2683,12 +2683,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsMouseButtonUp(rl.MouseButton(args[0].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_mouse_button_up` returns true is mouse button is not being pressed",
 			signature:   "is_mouse_button_up(button: int) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_mouse_button_up(0) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mouse_x",
@@ -2698,12 +2698,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetMouseX()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mouse_x` returns mouse x position as int",
 			signature:   "get_mouse_x() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_mouse_x() => 200",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mouse_y",
@@ -2713,12 +2713,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(rl.GetMouseY()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mouse_y` returns mouse y position as int",
 			signature:   "get_mouse_y() -> int",
 			errors:      "InvalidArgCount",
 			example:     "get_mouse_y() => 200",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mouse_position",
@@ -2728,12 +2728,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GetMousePosition())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mouse_position` returns mouse position as GoObj[rl.Vector2] (x,y)",
 			signature:   "get_mouse_position() -> GoObj[rl.Vector2]",
 			errors:      "InvalidArgCount",
 			example:     "get_mouse_position() => GoObj[rl.Vector2]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mouse_delta",
@@ -2743,12 +2743,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GetMouseDelta())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mouse_delta` returns mouse delta between frames as GoObj[rl.Vector2]",
 			signature:   "get_mouse_delta() -> GoObj[rl.Vector2]",
 			errors:      "InvalidArgCount",
 			example:     "get_mouse_delta() => GoObj[rl.Vector2]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_mouse_position",
@@ -2773,12 +2773,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetMousePosition(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_mouse_position` sets the x,y mouse position. A GoObj[rl.Vector2] can be used but float precision is not kept",
 			signature:   "set_mouse_position(position_or_x: GoObj[rl.Vector2]|int, y: int=null) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_mouse_position(100, 100) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_mouse_offset",
@@ -2803,12 +2803,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetMouseOffset(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_mouse_offset` sets the x,y mouse offset. A GoObj[rl.Vector2] can be used but float precision is not kept",
 			signature:   "set_mouse_offset(offset_pos_or_offset_x: GoObj[rl.Vector2]|int, offset_y: int=null) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_mouse_offset(100, 100) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_mouse_scale",
@@ -2833,12 +2833,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetMouseScale(float32(args[0].(*Float).Value), float32(args[1].(*Float).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_mouse_scale` sets the x,y mouse scaling. A GoObj[rl.Vector2] can be used",
 			signature:   "set_mouse_scale(scale_or_scale_x: GoObj[rl.Vector2]|float, scale_y: float=null) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_mouse_scale(1.0, 1.0) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mouse_wheel_move",
@@ -2848,12 +2848,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return &Float{Value: float64(rl.GetMouseWheelMove())}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mouse_wheel_move` returns the mouse wheel movement for x or y, whichever is larger, as a float",
 			signature:   "get_mouse_wheel_move() -> float",
 			errors:      "InvalidArgCount",
 			example:     "get_mouse_wheel_move() => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mouse_wheel_move_v",
@@ -2863,12 +2863,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GetMouseWheelMoveV())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mouse_wheel_move_v` returns the mouse wheel movement for x and y as GoObj[rl.Vector2]",
 			signature:   "get_mouse_wheel_move_v() -> GoObj[rl.Vector2]",
 			errors:      "InvalidArgCount",
 			example:     "get_mouse_wheel_move_v() => GoObj[rl.Vector2]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_mouse_cursor",
@@ -2882,12 +2882,12 @@ var GgBuiltins = []*Builtin{
 			rl.SetMouseCursor(int32(args[0].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_mouse_cursor` sets the mouse cursor",
 			signature:   "set_mouse_cursor(cursor: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_mouse_cursor(1) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_texture",
@@ -2915,12 +2915,12 @@ var GgBuiltins = []*Builtin{
 			img := rl.LoadTexture(fname)
 			return NewGoObj(img)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_texture` loads a 2d texture image resource and returns an object referencing it",
 			signature:   "load_texture(path: str) -> GoObj[rl.Texture2D]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "load_texture('test') => GoObj[rl.Texture2D]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_image",
@@ -2951,7 +2951,7 @@ var GgBuiltins = []*Builtin{
 				return newInvalidArgCountError("load_image", argLen, 0, "or 1 or 2")
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_image` loads an image from a filepath",
 			signature: "load_image(path: str) -> GoObj[*rl.Image]\n" +
 				"// Load image from file into CPU memory (RAM)\n" +
@@ -2966,7 +2966,7 @@ var GgBuiltins = []*Builtin{
 				"Image LoadImageFromScreen(void);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "load_image('image.png') => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_image_ready",
@@ -2981,12 +2981,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsImageValid(img.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_image_ready` returns true if image is ready",
 			signature:   "is_image_ready(img: GoObj[*rl.Image]) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_image_ready(GoObj[*rl.Image]) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_export",
@@ -3006,12 +3006,12 @@ var GgBuiltins = []*Builtin{
 			rl.ExportImage(*img.Value, args[1].(*Stringo).Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_export` exports the image as a .png to the given filepath",
 			signature:   "image_export(img: GoObj[*rl.Image], fpath: str) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_export(GoObj[*rl.Image], 'test.png') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_cellular",
@@ -3034,12 +3034,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageCellular(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), int(args[2].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_cellular` return image generated with cellular algorithm. Bigger tileSize means bigger cells",
 			signature:   "image_gen_cellular(width: int, height: int, tile_size: int) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_cellular(10, 10, 10) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_checked",
@@ -3074,12 +3074,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageChecked(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), int(args[2].(*Integer).Value), int(args[3].(*Integer).Value), color1.Value, color2.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_checked` return image generated with checks",
 			signature:   "image_gen_checked(width: int, height: int, checks_x: int, checks_y: int, color1: GoObj[rl.Color], color2: GoObj[rl.Color]) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_checked(10, 10, 10, 10, gg.color.red, gg.color.blue) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_color",
@@ -3102,12 +3102,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageColor(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), color.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_ccolor` return image generated with color",
 			signature:   "image_gen_ccolor(width: int, height: int, color: GoObj[rl.Color]) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_ccolor(10, 10, gg.color.red) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_gradient_h",
@@ -3134,12 +3134,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageGradientLinear(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), 90, color1.Value, color2.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_gradient_h` return image generated with horizontal gradient",
 			signature:   "image_gen_gradient_h(width: int, height: int, left_color: GoObj[rl.Color], right_color: GoObj[rl.Color]) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_gradient_h(10, 10, gg.color.red, gg.color.blue) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_gradient_v",
@@ -3166,12 +3166,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageGradientLinear(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), 0, color1.Value, color2.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_gradient_v` return image generated with vertical gradient",
 			signature:   "image_gen_gradient_v(width: int, height: int, top_color: GoObj[rl.Color], bottom_color: GoObj[rl.Color]) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_gradient_v(10, 10, gg.color.red, gg.color.blue) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_gradient_radial",
@@ -3202,12 +3202,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageGradientRadial(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), float32(args[2].(*Float).Value), color1.Value, color2.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_gradient_radial` return image generated with radial gradient",
 			signature:   "image_gen_gradient_radial(width: int, height: int, left_color: GoObj[rl.Color], right_color: GoObj[rl.Color]) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_gradient_radial(10, 10, gg.color.red, gg.color.blue) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_perlin_noise",
@@ -3238,12 +3238,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImagePerlinNoise(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), int(args[2].(*Integer).Value), int(args[3].(*Integer).Value), float32(args[4].(*Float).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_perlin_noise` return image generated with perlin noise",
 			signature:   "image_gen_perlin_noise(width: int, height: int, offset_x: int, offset_y: int, scale: float) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_perlin_noise(10, 10, 10, 10, 1.0) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_white_noise",
@@ -3266,12 +3266,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageWhiteNoise(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), float32(args[2].(*Float).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_white_noise` return image generated with white noise",
 			signature:   "image_gen_white_noise(width: int, height: int, factor: float) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_white_noise(10, 10, 1.0) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_gen_text",
@@ -3294,12 +3294,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenImageText(int(args[0].(*Integer).Value), int(args[1].(*Integer).Value), args[2].(*Stringo).Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_gen_text` return image generated with grayscale image from text data",
 			signature:   "image_gen_text(width: int, height: int, text: str) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_gen_text(10, 10, 'Hello World') => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_copy",
@@ -3314,12 +3314,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.ImageCopy(img.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_copy` return image copy",
 			signature:   "image_copy(img: GoObj[rl.GoObj]) -> GoObj[*rl.Image]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_copy(GoObj[rl.GoObj]) => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_text",
@@ -3365,7 +3365,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.ImageTextEx(font.Value, args[1].(*Stringo).Value, float32(args[2].(*Float).Value), float32(args[3].(*Float).Value), color.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_text` return image from text",
 			signature: "image_text() -> GoObj[*rl.Image] (seebelow)\n" +
 				"// Create an image from text (default font)\n" +
@@ -3374,7 +3374,7 @@ var GgBuiltins = []*Builtin{
 				"Image ImageTextEx(Font font, const char *text, float fontSize, float spacing, Color tint);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "image_text() => GoObj[*rl.Image]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_pixel_format_map",
@@ -3429,12 +3429,12 @@ var GgBuiltins = []*Builtin{
 			m.SetStrKey("compressed_astc_8x8_rgba", NewGoObj(rl.CompressedAstc8x8Rgba))
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`pixel_format_map` returns a map with all the pixel formats",
 			signature:   "pixel_format_map() -> map[str:GoObj[rl.PixelFormat]]",
 			errors:      "InvalidArgCount",
 			example:     "pixel_format_map() => map[str:GoObj[rl.PixelFormat]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_format",
@@ -3454,12 +3454,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageFormat(img.Value, pf.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_format` coverts image data to desired format",
 			signature:   "image_format(img: GoObj[rl.Image], pixel_format: GoObj[rl.PixelFormat]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_format(GoObj[rl.Image], GoObj[rl.PixelFormat]) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_to_pot",
@@ -3479,12 +3479,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageToPOT(img.Value, fill.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_to_pot` coverts image to POT (power-of-two)",
 			signature:   "image_to_pot(img: GoObj[*rl.Image], fill: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_to_pot(img, fill) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_crop",
@@ -3504,12 +3504,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageCrop(img.Value, crop.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_crop` crops an image to a defined rectangle",
 			signature:   "image_crop(img: GoObj[*rl.Image], crop: GoObj[rl.Rectangle]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_crop(img, crop) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_alpha_crop",
@@ -3528,12 +3528,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageAlphaCrop(img.Value, float32(args[1].(*Float).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_alpha_crop` crops image depending on alpha value",
 			signature:   "image_alpha_crop(img: GoObj[*rl.Image], threshold: float) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_alpha_crop(img, threshold) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_alpha_clear",
@@ -3556,12 +3556,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageAlphaClear(img.Value, col.Value, float32(args[2].(*Float).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_alpha_clear` clears alpha channel to desired color",
 			signature:   "image_alpha_clear(img: GoObj[*rl.Image], col: GoObj[rl.Color], threshold: float) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_alpha_clear(img, col, threshold) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_alpha_mask",
@@ -3581,12 +3581,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageAlphaMask(img.Value, mask.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_alpha_mask` applies alpha mask to image",
 			signature:   "image_alpha_mask(img: GoObj[*rl.Image], mask: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_alpha_mask(img, mask) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_alpha_premultiply",
@@ -3602,12 +3602,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageAlphaPremultiply(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_alpha_premultiply` premultiplies alpha channel",
 			signature:   "image_alpha_premultiply(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_alpha_premultiply(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_blur_gaussian",
@@ -3626,12 +3626,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageBlurGaussian(img.Value, int32(args[1].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_blur_gaussian` applies Gaussian blur using a box blur approximation",
 			signature:   "image_blur_gaussian(img: GoObj[*rl.Image], blur_size: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_blur_gaussian(img, blur_size) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_resize",
@@ -3653,12 +3653,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageResize(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_resize` resizes image (bicubic scaling algorithm)",
 			signature:   "image_resize(img: GoObj[*rl.Image], new_width: int, new_height: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_resize(img, new_width, new_height) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_resize_nn",
@@ -3680,12 +3680,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageResizeNN(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_resize_nn` resizes image (nearest-neighbor scaling algorithm)",
 			signature:   "image_resize_nn(img: GoObj[*rl.Image], new_width: int, new_height: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_resize_nn(img, new_width, new_height) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_resize_canvas",
@@ -3717,12 +3717,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageResizeCanvas(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), int32(args[3].(*Integer).Value), int32(args[4].(*Integer).Value), fill.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_resize_canvas` resizes canvas and fill with color",
 			signature:   "image_resize_canvas(img: GoObj[*rl.Image], new_width: int, new_height: int, offset_x: int, offset_y: int, fill: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_resize_canvas(img, new_width, new_height, offset_x, offset_y, fill) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_mipmaps",
@@ -3738,12 +3738,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageMipmaps(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_mipmaps` computes all mipmap levels for a provided image",
 			signature:   "image_mipmaps(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_mipmaps(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_dither",
@@ -3771,12 +3771,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDither(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), int32(args[3].(*Integer).Value), int32(args[4].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_dither` dithers image data to 16bpp or lower (floyd-steinberg dithering)",
 			signature:   "image_dither(img: GoObj[*rl.Image], r_bpp: int, g_bpp: int, b_bpp: int, a_bpp: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_dither(img, r_bpp, g_bpp, b_bpp, a_bpp) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_flip_vertical",
@@ -3792,12 +3792,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageFlipVertical(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_flip_vertical` flips image vertically",
 			signature:   "image_flip_vertical(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_flip_vertical(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_flip_horizontal",
@@ -3813,12 +3813,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageFlipHorizontal(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_flip_horizontal` flips image horizontally",
 			signature:   "image_flip_horizontal(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_flip_horizontal(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_rotate_cw",
@@ -3834,12 +3834,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageRotateCW(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_rotate_cw` rotates image clockwise 90deg",
 			signature:   "image_rotate_cw(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_rotate_cw(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_rotate_ccw",
@@ -3855,12 +3855,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageRotateCCW(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_rotate_ccw` rotates image counter-clockwise 90deg",
 			signature:   "image_rotate_ccw(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_rotate_ccw(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_color_tint",
@@ -3880,12 +3880,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageColorTint(img.Value, col.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_color_tint` modifies image color: tint",
 			signature:   "image_color_tint(img: GoObj[*rl.Image], col: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_color_tint(img, col) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_color_invert",
@@ -3901,12 +3901,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageColorInvert(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_color_invert` modifies image color: invert",
 			signature:   "image_color_invert(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_color_invert(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_color_grayscale",
@@ -3922,12 +3922,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageColorGrayscale(img.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_color_grayscale` modifies image color: grayscale",
 			signature:   "image_color_grayscale(img: GoObj[*rl.Image]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_color_grayscale(img) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_color_contrast",
@@ -3946,12 +3946,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageColorContrast(img.Value, float32(args[1].(*Float).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_color_contrast` modifies image color: contrast (-100 to 100)",
 			signature:   "image_color_contrast(img: GoObj[*rl.Image], contrast: float) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_color_contrast(img, contrast) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_color_brightness",
@@ -3970,12 +3970,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageColorBrightness(img.Value, int32(args[1].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_color_brightness` modifies image color: brightness (-255 to 255)",
 			signature:   "image_color_brightness(img: GoObj[*rl.Image], brightness: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_color_brightness(img, brightness) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_color_replace",
@@ -3999,12 +3999,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageColorReplace(img.Value, col.Value, replace.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_color_replace` modifies image color: replace color",
 			signature:   "image_color_replace(img: GoObj[*rl.Image], col: GoObj[rl.Color], replace: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_color_replace(img, col, replace) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_image_colors",
@@ -4024,12 +4024,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return &List{Elements: colorList}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_image_colors` returns pixel data from image as a Color slice",
 			signature:   "load_image_colors(img: GoObj[*rl.Image]) -> list[GoObj[rl.Color]]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "load_image_colors(img) => [color.red,color.blue]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_image_color",
@@ -4052,12 +4052,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GetImageColor(*img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_image_color` returns image pixel color at (x, y) position",
 			signature:   "get_image_color(img: GoObj[*rl.Image], x: int, y: int) -> GoObj[rl.Color]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_image_color(img, 0, 0) => color.red",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_clear_background",
@@ -4077,12 +4077,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageClearBackground(img.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_clear_background` clears image background with given color",
 			signature:   "image_clear_background(img: GoObj[*rl.Image], color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_clear_background(img, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_pixel",
@@ -4110,12 +4110,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawPixel(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_pixel` draw a pixel within an image",
 			signature:   "image_draw_pixel(img: GoObj[*rl.Image], pos_x: int, pos_y: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_pixel(img, 10, 10, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_pixel_v",
@@ -4139,12 +4139,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawPixelV(img.Value, position.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_pixel_v` draw a pixel within an image (Vector version)",
 			signature:   "image_draw_pixel_v(img: GoObj[*rl.Image], position: GoObj[rl.Vector2], color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_pixel_v(img, Vector2(10, 10), color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_line",
@@ -4180,12 +4180,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawLine(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), int32(args[3].(*Integer).Value), int32(args[4].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_line` draw a line within an image",
 			signature:   "image_draw_line(img: GoObj[*rl.Image], start_x: int, start_y: int, end_x: int, end_y: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_line(img, 0, 0, 100, 100, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_line_v",
@@ -4213,12 +4213,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawLineV(img.Value, start.Value, end.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_line_v` draw a line within an image (Vector version)",
 			signature:   "image_draw_line_v(img: GoObj[*rl.Image], start: GoObj[rl.Vector2], end: GoObj[rl.Vector2], color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_line_v(img, Vector2(0,0), Vector2(100,100), color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_circle",
@@ -4250,12 +4250,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawCircle(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), int32(args[3].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_circle` draw a filled circle within an image",
 			signature:   "image_draw_circle(img: GoObj[*rl.Image], center_x: int, center_y: int, radius: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_circle(img, 50, 50, 25, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_circle_v",
@@ -4283,12 +4283,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawCircleV(img.Value, center.Value, int32(args[2].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_circle_v` draw a filled circle within an image (Vector version)",
 			signature:   "image_draw_circle_v(img: GoObj[*rl.Image], center: GoObj[rl.Vector2], radius: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_circle_v(img, Vector2(50,50), 25, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_circle_lines",
@@ -4320,12 +4320,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawCircleLines(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), int32(args[3].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_circle_lines` draw circle outline within an image",
 			signature:   "image_draw_circle_lines(img: GoObj[*rl.Image], center_x: int, center_y: int, radius: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_circle_lines(img, 50, 50, 25, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_circle_lines_v",
@@ -4353,12 +4353,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawCircleLinesV(img.Value, center.Value, int32(args[2].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_circle_lines_v` draw circle outline within an image (Vector version)",
 			signature:   "image_draw_circle_lines_v(img: GoObj[*rl.Image], center: GoObj[rl.Vector2], radius: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_circle_lines_v(img, Vector2(50,50), 25, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_rectangle",
@@ -4394,12 +4394,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawRectangle(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), int32(args[3].(*Integer).Value), int32(args[4].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_rectangle` draw a rectangle within an image",
 			signature:   "image_draw_rectangle(img: GoObj[*rl.Image], x: int, y: int, width: int, height: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_rectangle(img, 10, 10, 100, 50, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_rectangle_v",
@@ -4427,12 +4427,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawRectangleV(img.Value, position.Value, size.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_rectangle_v` draw a rectangle within an image (Vector version)",
 			signature:   "image_draw_rectangle_v(img: GoObj[*rl.Image], position: GoObj[rl.Vector2], size: GoObj[rl.Vector2], color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_rectangle_v(img, Vector2(10,10), Vector2(100,50), color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_rectangle_rec",
@@ -4456,12 +4456,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawRectangleRec(img.Value, rec.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_rectangle_rec` draw a rectangle within an image using a Rectangle struct",
 			signature:   "image_draw_rectangle_rec(img: GoObj[*rl.Image], rec: GoObj[rl.Rectangle], color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_rectangle_rec(img, Rectangle(10,10,100,50), color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_rectangle_lines",
@@ -4489,12 +4489,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawRectangleLines(img.Value, rec.Value, int(args[2].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_rectangle_lines` draw rectangle outline within an image",
 			signature:   "image_draw_rectangle_lines(img: GoObj[*rl.Image], rec: GoObj[rl.Rectangle], thick: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_rectangle_lines(img, Rectangle(10,10,100,50), 2, color.red) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_image",
@@ -4526,12 +4526,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDraw(dst.Value, src.Value, srcRec.Value, dstRec.Value, tint.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_image` draw a source image within a destination image",
 			signature:   "image_draw_image(dst: GoObj[*rl.Image], src: GoObj[*rl.Image], src_rec: GoObj[rl.Rectangle], dst_rec: GoObj[rl.Rectangle], tint: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_image(dst, src, Rectangle(0,0,50,50), Rectangle(0,0,50,50), color.white) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_text",
@@ -4567,12 +4567,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawText(img.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value), args[3].(*Stringo).Value, int32(args[4].(*Integer).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_text` draw text within an image using default font",
 			signature:   "image_draw_text(img: GoObj[*rl.Image], pos_x: int, pos_y: int, text: string, font_size: int, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_text(img, 10, 10, \"Hello\", 20, color.black) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_image_draw_text_ex",
@@ -4612,12 +4612,12 @@ var GgBuiltins = []*Builtin{
 			rl.ImageDrawTextEx(img.Value, position.Value, font.Value, args[3].(*Stringo).Value, float32(args[4].(*Float).Value), float32(args[5].(*Float).Value), color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`image_draw_text_ex` draw text within an image using custom font and spacing",
 			signature:   "image_draw_text_ex(img: GoObj[*rl.Image], position: GoObj[rl.Vector2], font: GoObj[rl.Font], text: string, font_size: float, spacing: float, color: GoObj[rl.Color]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "image_draw_text_ex(img, Vector2(10,10), font, \"Hello\", 20.0, 1.0, color.black) => null",
-		}.String(),
+		},
 	},
 
 	{
@@ -4645,12 +4645,12 @@ var GgBuiltins = []*Builtin{
 			rect := rl.NewRectangle(x, y, width, height)
 			return NewGoObj(rect)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rectangle` returns a rectangle with position (x,y) and w,h",
 			signature:   "rectangle(x: float=0.0, y: float=0.0, width: float=0.0, height: float=0.0) -> GoObj[rl.Rectangle]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "rectangle() => GoObj[rl.Rectangle]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_rectangle_check_collision",
@@ -4674,12 +4674,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.CheckCollisionRecs(rec1.Value, rec2.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rectangle_check_collision` returns true if the 2 rectangles collide",
 			signature:   "rectangle_check_collision(rec1: GoObj[rl.Rectangle], rec2: GoObj[rl.Rectangle]) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "rectangle_check_collision(rec1, rec2) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_check_collision",
@@ -4805,7 +4805,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`check_collision` returns true if the objects collide",
 			signature: "check_collision() -> bool\n" +
 				"// Check collision between two rectangles\n" +
@@ -4832,7 +4832,7 @@ var GgBuiltins = []*Builtin{
 				"bool CheckCollisionBoxSphere(BoundingBox box, Vector3 center, float radius);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "check_collision() => (see signature for examples)=>true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_collision",
@@ -4910,7 +4910,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_collision` returns the collision rectangle or ray collision",
 			signature: "get_collision() -> rl.Rectangle|rl.RayCollision\n" +
 				"// Get collision rectangle for two rectangles collision\n" +
@@ -4927,7 +4927,7 @@ var GgBuiltins = []*Builtin{
 				"RayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "get_collision() => (see signature for examples)=>rl.Rectangle|rl.RayCollision",
-		}.String(),
+		},
 	},
 	{
 		Name: "_vector2",
@@ -4946,12 +4946,12 @@ var GgBuiltins = []*Builtin{
 			vec2 := rl.NewVector2(x, y)
 			return NewGoObj(vec2)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`vector2` returns a vector2 with x,y",
 			signature:   "vector2(x: float=0.0, y: float=0.0) -> GoObj[rl.Vector2]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "vector2() => GoObj[rl.Vector2]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_vector3",
@@ -4974,12 +4974,12 @@ var GgBuiltins = []*Builtin{
 			vec3 := rl.NewVector3(x, y, z)
 			return NewGoObj(vec3)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`vector3` returns a vector3 with x,y,z",
 			signature:   "vector3(x: float=0.0, y: float=0.0, z: float=0.0) -> GoObj[rl.Vector3]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "vector3() => GoObj[rl.Vector3]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_vector4",
@@ -5006,12 +5006,12 @@ var GgBuiltins = []*Builtin{
 			vec4 := rl.NewVector4(x, y, z, w)
 			return NewGoObj(vec4)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`vector4` returns a vector4 with x,y,z,w",
 			signature:   "vector4(x: float=0.0, y: float=0.0, z: float=0.0, w: float=0.0) -> GoObj[rl.Vector4]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "vector4() => GoObj[rl.Vector4]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ray",
@@ -5029,12 +5029,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.NewRay(pos.Value, dir.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ray` returns a ray with position and direction",
 			signature:   "ray(pos: vector3, dir: vector3) -> GoObj[rl.Ray]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "ray() => GoObj[rl.Ray]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_camera2d",
@@ -5067,12 +5067,12 @@ var GgBuiltins = []*Builtin{
 			cam2d := rl.NewCamera2D(offset.Value, target.Value, rotation, zoom)
 			return NewGoObj(cam2d)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`camera2d` returns a 2D camera with offset, target, rotation, and zoom",
 			signature:   "camera2d(offset: GoObj[rl.Vector2], target: GoObj[rl.Vector2], rotation: float=0.0, zoom: float=1.0) -> GoObj[rl.Camera2D]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "camera2d() => GoObj[rl.Camera2D]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_begin_mode2d",
@@ -5090,12 +5090,12 @@ var GgBuiltins = []*Builtin{
 			rl.BeginMode2D(cam.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`begin_mode2d` initializes 2d with a custom 2d camera",
 			signature:   "begin_mode2d(cam: GoObj[rl.Camera2D]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "begin_mode2d(cam) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_end_mode2d",
@@ -5106,12 +5106,12 @@ var GgBuiltins = []*Builtin{
 			rl.EndMode2D()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`end_mode2d` ends 2d camera mode",
 			signature:   "end_mode2d() -> null",
 			errors:      "InvalidArgCount",
 			example:     "end_mode2d() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_camera3d",
@@ -5151,12 +5151,12 @@ var GgBuiltins = []*Builtin{
 			cam3d := rl.NewCamera3D(position.Value, target.Value, up.Value, fovy, projection)
 			return NewGoObj(cam3d)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`camera3d` returns a 3D camera with position, target, up, fovy, and projection",
 			signature:   "camera3d(position: GoObj[rl.Vector3], target: GoObj[rl.Vector3], up: GoObj[rl.Vector3], fovy: float=0.0, projection: int[CameraProjection.Perspective|Orthographic]=CameraProjection.Perspective) -> GoObj[rl.Camera3D]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "camera3d(Vector(z=0.0), Vector(z=0.0), Vector(z=0.0)) => GoObj[rl.Camera3D]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_begin_mode3d",
@@ -5174,12 +5174,12 @@ var GgBuiltins = []*Builtin{
 			rl.BeginMode3D(cam.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`begin_mode3d` begins 3d camera mode with the custom camera",
 			signature:   "begin_mode3d(cam: GoObj[rl.Camera3D]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "begin_mode3d() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_end_mode3d",
@@ -5190,12 +5190,12 @@ var GgBuiltins = []*Builtin{
 			rl.EndMode3D()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`end_mode3d` ends 3d camera mode",
 			signature:   "end_mode3d() -> null",
 			errors:      "InvalidArgCount",
 			example:     "end_mode3d() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_matrix",
@@ -5322,12 +5322,12 @@ var GgBuiltins = []*Builtin{
 					float32(m3.Value), float32(m7.Value), float32(m11.Value), float32(m15.Value)))
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`matrix` returns a new matrix",
 			signature:   "matrix(m0: float=0.0, m4: float=0.0, m8: float=0.0, m12: float=0.0, m1: float=0.0, m5: float=0.0, m9: float=0.0, m13: float=0.0, m2: float=0.0, m6: float=0.0, m10: float=0.0, m14: float=0.0, m3: float=0.0, m7: float=0.0, m11: float=0.0, m15: float=0.0) -> rl.Matrix",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "matrix() => rl.Matrix",
-		}.String(),
+		},
 	},
 	{
 		Name: "_init_audio_device",
@@ -5338,12 +5338,12 @@ var GgBuiltins = []*Builtin{
 			rl.InitAudioDevice()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`init_audio_device` initalizes the audio device and context",
 			signature:   "init_audio_device() -> null",
 			errors:      "InvalidArgCount",
 			example:     "init_audio_device() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_close_audio_device",
@@ -5354,12 +5354,12 @@ var GgBuiltins = []*Builtin{
 			rl.CloseAudioDevice()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`close_audio_device` closes the audio device and context",
 			signature:   "close_audio_device() -> null",
 			errors:      "InvalidArgCount",
 			example:     "close_audio_device() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_music",
@@ -5386,12 +5386,12 @@ var GgBuiltins = []*Builtin{
 			music := rl.LoadMusicStream(fname)
 			return NewGoObj(music)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_music` loads the music stream from the given path and returns the music object resource reference",
 			signature:   "load_music(path: str) -> GoObj[rl.Music]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "load_music() => GoObj[rl.Music]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_update_music",
@@ -5409,12 +5409,12 @@ var GgBuiltins = []*Builtin{
 			rl.UpdateMusicStream(music.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`update_music` updates the buffer for music streaming from the given music object",
 			signature:   "update_music(music: GoObj[rl.Music]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "update_music(music) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_play_music",
@@ -5432,12 +5432,12 @@ var GgBuiltins = []*Builtin{
 			rl.PlayMusicStream(music.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`play_music` starts playing the music from the given music object",
 			signature:   "play_music(music: GoObj[rl.Music]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "play_music(music) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_stop_music",
@@ -5455,12 +5455,12 @@ var GgBuiltins = []*Builtin{
 			rl.StopMusicStream(music.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`stop_music` stops playing the music from the given music object",
 			signature:   "stop_music(music: GoObj[rl.Music]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "stop_music(music) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_resume_music",
@@ -5478,12 +5478,12 @@ var GgBuiltins = []*Builtin{
 			rl.ResumeMusicStream(music.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`resume_music` resumes playing the paused music from the given music object",
 			signature:   "resume_music(music: GoObj[rl.Music]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "resume_music(music) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_pause_music",
@@ -5501,12 +5501,12 @@ var GgBuiltins = []*Builtin{
 			rl.PauseMusicStream(music.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`pause_music` pauses the music from the given music object",
 			signature:   "pause_music(music: GoObj[rl.Music]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "pause_music(music) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_sound",
@@ -5534,12 +5534,12 @@ var GgBuiltins = []*Builtin{
 			sound := rl.LoadSound(fname)
 			return NewGoObj(sound)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_sound` loads the sound stream from the given path and returns the sound object resource reference",
 			signature:   "load_sound(path: str) -> GoObj[rl.Sound]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "load_sound() => GoObj[rl.Sound]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_play_sound",
@@ -5557,12 +5557,12 @@ var GgBuiltins = []*Builtin{
 			rl.PlaySound(sound.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`play_sound` starts playing the sound from the given sound object",
 			signature:   "play_sound(sound: GoObj[rl.Sound]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "play_sound(sound) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_stop_sound",
@@ -5580,12 +5580,12 @@ var GgBuiltins = []*Builtin{
 			rl.StopSound(sound.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`stop_sound` stops playing the sound from the given sound object",
 			signature:   "stop_sound(sound: GoObj[rl.Sound]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "stop_sound(sound) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_resume_sound",
@@ -5603,12 +5603,12 @@ var GgBuiltins = []*Builtin{
 			rl.ResumeSound(sound.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`resume_sound` resumes playing the paused sound from the given sound object",
 			signature:   "resume_sound(sound: GoObj[rl.Sound]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "resume_sound(sound) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_pause_sound",
@@ -5626,12 +5626,12 @@ var GgBuiltins = []*Builtin{
 			rl.PauseSound(sound.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`pause_sound` pauses the sound from the given sound object",
 			signature:   "pause_sound(sound: GoObj[rl.Sound]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "pause_sound(sound) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_model",
@@ -5649,7 +5649,7 @@ var GgBuiltins = []*Builtin{
 			rl.LoadModelFromMesh(mesh.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_model` loads a model",
 			signature: "load_model(filename_or_mesh: str|rl.Mesh) -> rl.Model\n" +
 				"// Load model from files (meshes and materials)\n" +
@@ -5658,7 +5658,7 @@ var GgBuiltins = []*Builtin{
 				"Model LoadModelFromMesh(Mesh mesh);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "load_model()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_model_ready",
@@ -5672,14 +5672,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsModelValid(model.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_model_ready` returns true if the model is ready",
 			signature: "is_model_ready(model: rl.Model) -> bool\n" +
 				"// Check if a model is valid (loaded in GPU, VAO/VBOs)\n" +
 				"bool IsModelValid(Model model);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "is_model_ready()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_bounding_box",
@@ -5698,7 +5698,7 @@ var GgBuiltins = []*Builtin{
 				return NewGoObj(rl.GetModelBoundingBox(model.Value))
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_bounding_box` returns the model/mesh's bounding box",
 			signature: "get_bounding_box(model: rl.Model|rl.Mesh) -> rl.BoundingBox\n" +
 				"// Compute model bounding box limits (considers all meshes)\n" +
@@ -5707,7 +5707,7 @@ var GgBuiltins = []*Builtin{
 				"BoundingBox GetMeshBoundingBox(Mesh mesh);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "get_bounding_box()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_model",
@@ -5764,7 +5764,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_model` draws the model",
 			signature: "draw_model(model: rl.Model) -> null\n" +
 				"// Draw a model (with texture if set)\n" +
@@ -5777,7 +5777,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawModelWiresEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_model()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_bounding_box",
@@ -5796,14 +5796,14 @@ var GgBuiltins = []*Builtin{
 			rl.DrawBoundingBox(boundingBox.Value, color.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_bounding_box` draws a bounding box",
 			signature: "draw_bounding_box(bounding_box: rl.BoundingBox, color: color) -> null\n" +
 				"// Draw bounding box (wires)\n" +
 				"void DrawBoundingBox(BoundingBox box, Color color);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_bounding_box()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_billboard",
@@ -5884,7 +5884,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_billboard` draws a bounding box",
 			signature: "draw_billboard(camera: rl.Camera, texture: rl.Texture2D, position: rl.Vector3, scale: float, tint: color) -> null\n" +
 				"// Draw a billboard texture\n" +
@@ -5895,7 +5895,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawBillboardPro(Camera camera, Texture2D texture, Rectangle source, Vector3 position, Vector3 up, Vector2 size, Vector2 origin, float rotation, Color tint);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_billboard()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_upload_mesh",
@@ -5915,14 +5915,14 @@ var GgBuiltins = []*Builtin{
 			rl.UploadMesh(&mesh.Value, args[1].(*Boolean).Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`upload_mesh` uploads mesh vertex data",
 			signature: "upload_mesh(mesh: rl.Mesh, dynamic: bool) -> null\n" +
 				"// Upload mesh vertex data in GPU and provide VAO/VBO ids\n" +
 				"void UploadMesh(Mesh *mesh, bool dynamic);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "upload_mesh()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_draw_mesh",
@@ -5967,7 +5967,7 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`draw_mesh` draws the mesh or multiple mesh instances with material and different transforms",
 			signature: "draw_mesh(mesh: rl.Mesh, material: rl.Material, transform: rl.Matrix) -> null\n" +
 				"// Draw a 3d mesh with material and transform\n" +
@@ -5976,7 +5976,7 @@ var GgBuiltins = []*Builtin{
 				"void DrawMeshInstanced(Mesh mesh, Material material, const Matrix *transforms, int instances);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "draw_mesh()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_export_mesh",
@@ -5996,14 +5996,14 @@ var GgBuiltins = []*Builtin{
 			rl.ExportMesh(mesh.Value, args[1].(*Stringo).Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`export_mesh` exports the mesh as an obj file",
 			signature: "export_mesh(mesh: rl.Mesh, filename: str) -> null\n" +
 				"// Export mesh data to file, returns true on success\n" +
 				"bool ExportMesh(Mesh mesh, const char *fileName);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "export_mesh()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_poly",
@@ -6022,14 +6022,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshPoly(int(args[0].(*Integer).Value), float32(args[1].(*Float).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_poly` generates poly mesh",
 			signature: "gen_mesh_poly(sides: int, radius: float) -> rl.Mesh\n" +
 				"// Generate polygonal mesh\n" +
 				"Mesh GenMeshPoly(int sides, float radius);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_poly()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_plane",
@@ -6056,14 +6056,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshPlane(float32(args[0].(*Float).Value), float32(args[1].(*Float).Value), int(args[2].(*Integer).Value), int(args[3].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_plane` generates plane mesh",
 			signature: "gen_mesh_plane(width: float, height: float, res_x: int, res_z: int) -> rl.Mesh\n" +
 				"// Generate plane mesh (with subdivisions)\n" +
 				"Mesh GenMeshPlane(float width, float length, int resX, int resZ);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_plane()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_cube",
@@ -6086,14 +6086,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshCube(float32(args[0].(*Float).Value), float32(args[1].(*Float).Value), float32(args[2].(*Float).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_cube` generates cube mesh",
 			signature: "gen_mesh_cube(width: float, height: float, length: float) -> rl.Mesh\n" +
 				"// Generate cuboid mesh\n" +
 				"Mesh GenMeshCube(float width, float height, float length);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_cube()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_sphere",
@@ -6116,14 +6116,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshSphere(float32(args[0].(*Float).Value), int(args[1].(*Integer).Value), int(args[2].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_sphere` generates sphere mesh",
 			signature: "gen_mesh_sphere(radius: float, rings: int, slices: int) -> rl.Mesh\n" +
 				"// Generate sphere mesh (standard sphere)\n" +
 				"Mesh GenMeshSphere(float radius, int rings, int slices);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_sphere()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_hemi_sphere",
@@ -6146,14 +6146,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshHemiSphere(float32(args[0].(*Float).Value), int(args[1].(*Integer).Value), int(args[2].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_hemi_sphere` generates half-sphere mesh (no bottom)",
 			signature: "gen_mesh_hemi_sphere(radius: float, rings: int, slices: int) -> rl.Mesh\n" +
 				"// Generate half-sphere mesh (no bottom cap)\n" +
 				"Mesh GenMeshHemiSphere(float radius, int rings, int slices);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_hemi_sphere()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_cylinder",
@@ -6176,14 +6176,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshCylinder(float32(args[0].(*Float).Value), float32(args[1].(*Integer).Value), int(args[2].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_cylinder` generates cylinder mesh",
 			signature: "gen_mesh_cylinder(radius: float, height: float, slices: int) -> rl.Mesh\n" +
 				"// Generate cylinder mesh\n" +
 				"Mesh GenMeshCylinder(float radius, float height, int slices);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_cylinder()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_cone",
@@ -6206,14 +6206,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshCone(float32(args[0].(*Float).Value), float32(args[1].(*Integer).Value), int(args[2].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_cone` generates cone/pyramid mesh",
 			signature: "gen_mesh_cone(radius: float, height: float, slices: int) -> rl.Mesh\n" +
 				"// Generate cone/pyramid mesh\n" +
 				"Mesh GenMeshCone(float radius, float height, int slices);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_cone()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_torus",
@@ -6240,14 +6240,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshTorus(float32(args[0].(*Float).Value), float32(args[1].(*Float).Value), int(args[2].(*Integer).Value), int(args[3].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_torus` generates torus mesh",
 			signature: "gen_mesh_torus(radius: float, size: float, rad_seg: int, sides: int) -> rl.Mesh\n" +
 				"// Generate torus mesh\n" +
 				"Mesh GenMeshTorus(float radius, float size, int radSeg, int sides);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_torus()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_knot",
@@ -6274,14 +6274,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshKnot(float32(args[0].(*Float).Value), float32(args[1].(*Float).Value), int(args[2].(*Integer).Value), int(args[3].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_knot` generates trefoil knot mesh",
 			signature: "gen_mesh_knot(radius: float, size: float, rad_seg: int, sides: int) -> rl.Mesh\n" +
 				"// Generate trefoil knot mesh\n" +
 				"Mesh GenMeshKnot(float radius, float size, int radSeg, int sides);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_knot()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_heightmap",
@@ -6300,14 +6300,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshHeightmap(heightMap.Value, size.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_heightmap` generates heightmap mesh from image data",
 			signature: "gen_mesh_heightmap(heightmap: rl.Image, size: rl.Vector3) -> rl.Mesh\n" +
 				"// Generate heightmap mesh from image data\n" +
 				"Mesh GenMeshHeightmap(Image heightmap, Vector3 size);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_heightmap()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gen_mesh_cubicmap",
@@ -6326,14 +6326,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.GenMeshCubicmap(cubicMap.Value, size.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gen_mesh_cubicmap` generates cube based map mesh from image data",
 			signature: "gen_mesh_cubicmap(cubicmap: rl.Image, size: rl.Vector3) -> rl.Mesh\n" +
 				"// Generate cubes-based map mesh from image data\n" +
 				"Mesh GenMeshCubicmap(Image cubicmap, Vector3 cubeSize);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "gen_mesh_cubicmap()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_materials",
@@ -6353,14 +6353,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return &List{Elements: materialsList}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_materials` loads materials from model file (.MTL)",
 			signature: "load_materials(filename: str) -> list[rl.Material]\n" +
 				"// Load materials from model file\n" +
 				"Material *LoadMaterials(const char *fileName, int *materialCount);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "load_materials()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_material_default",
@@ -6371,14 +6371,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return NewGoObj(rl.LoadMaterialDefault())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_material_default` loads default material (supports: DIFFUSE, SPECULAR, NORMAL maps)",
 			signature: "load_material_default() -> rl.Material\n" +
 				"// Load default material (Supports: DIFFUSE, SPECULAR, NORMAL maps)\n" +
 				"Material LoadMaterialDefault(void);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "load_material_default()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_material_ready",
@@ -6393,12 +6393,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsMaterialValid(material.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_material_ready` returns true if material is ready",
 			signature:   "is_material_ready(material: rl.Material) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_material_ready()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_material_texture",
@@ -6422,14 +6422,14 @@ var GgBuiltins = []*Builtin{
 			rl.SetMaterialTexture(&material.Value, int32(args[1].(*Integer).Value), texture.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_material_texture` sets texture for a material map type",
 			signature: "set_material_texture(material: rl.Material, map_type: int, texture: rl.Texture2D) -> null\n" +
 				"// Set texture for a material map type (MATERIAL_MAP_DIFFUSE, MATERIAL_MAP_SPECULAR...)\n" +
 				"void SetMaterialTexture(Material *material, int mapType, Texture2D texture);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "set_material_texture()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_model_mesh_material",
@@ -6453,14 +6453,14 @@ var GgBuiltins = []*Builtin{
 			rl.SetModelMeshMaterial(&model.Value, int32(args[1].(*Integer).Value), int32(args[2].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_model_mesh_material` sets material for mesh",
 			signature: "set_model_mesh_material(model: rl.Model, mesh_id: int, material_id: int) -> null\n" +
 				"// Set material for a mesh\n" +
 				"void SetModelMeshMaterial(Model *model, int meshId, int materialId);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "set_model_mesh_material()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_model_animations",
@@ -6480,14 +6480,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return &List{Elements: modelAnimationsList}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_model_animations` loads model animations from file",
 			signature: "load_model_animations(filename: str) -> list[rl.ModelAnimation]\n" +
 				"// Load model animations from file\n" +
 				"ModelAnimation *LoadModelAnimations(const char *fileName, int *animCount);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "load_model_animations()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_update_model_animation",
@@ -6511,14 +6511,14 @@ var GgBuiltins = []*Builtin{
 			rl.UpdateModelAnimation(model.Value, modelAnimation.Value, float32(args[2].(*Integer).Value))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`update_model_animations` updates model animation pose",
 			signature: "update_model_animations(model: rl.Model, model_animation: rl.ModelAnimation, frame: int) -> null\n" +
 				"// Update model animation pose (CPU)\n" +
 				"void UpdateModelAnimation(Model model, ModelAnimation anim, int frame);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "update_model_animations()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_is_model_animation_valid",
@@ -6537,14 +6537,14 @@ var GgBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(rl.IsModelAnimationValid(model.Value, modelAnimation.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_model_animation_valid` returns true if model animation skeleon matches",
 			signature: "is_model_animation_valid(model: rl.Model, model_animation: rl.ModelAnimation) -> bool\n" +
 				"// Check model animation skeleton match\n" +
 				"bool IsModelAnimationValid(Model model, ModelAnimation anim);",
 			errors:  "InvalidArgCount,PositionalType",
 			example: "is_model_animation_valid()",
-		}.String(),
+		},
 	},
 	{
 		Name: "_unload",
@@ -6566,12 +6566,12 @@ var GgBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`unload` unloads the given objects from the gg object",
 			signature:   "unload(args...: rl.any|list[rl.any]) -> null",
 			errors:      "CustomError",
 			example:     "unload() => null",
-		}.String(),
+		},
 	},
 }
 

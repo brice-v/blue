@@ -263,7 +263,7 @@ func (b *completionBuilder) addBuiltinGroup(group string) {
 		}
 		b.markSeen(blt.Name)
 		item := completionItem{Label: blt.Name, Kind: kindFunction}
-		if help := strings.TrimSpace(blt.HelpStr); help != "" {
+		if help := strings.TrimSpace(blt.HelpText()); help != "" {
 			item.Documentation = &markupContent{Kind: hoverMarkdown, Value: "```blue\n" + help + "\n```"}
 		}
 		b.add(item)
@@ -334,8 +334,8 @@ func (b *completionBuilder) addModuleMembers(entry *moduleEntry) {
 		if d.doc != "" {
 			item.Documentation = &markupContent{Kind: hoverMarkdown, Value: d.doc}
 		} else if target := aliasedBuiltin(entry.src.runes, entry.ix, d.name); target != "" {
-			if builtin, ok := builtinHelp(target); ok && strings.TrimSpace(builtin.HelpStr) != "" {
-				help := strings.TrimSpace(builtin.HelpStr)
+			if builtin, ok := builtinHelp(target); ok && strings.TrimSpace(builtin.HelpText()) != "" {
+				help := strings.TrimSpace(builtin.HelpText())
 				item.Detail = firstLine(help)
 				item.Documentation = &markupContent{Kind: hoverMarkdown, Value: "```blue\n" + help + "\n```"}
 			}
@@ -351,7 +351,7 @@ func (b *completionBuilder) addModuleMembers(entry *moduleEntry) {
 			}
 			b.markSeen(blt.Name)
 			item := completionItem{Label: blt.Name, Kind: kindFunction}
-			if help := strings.TrimSpace(blt.HelpStr); help != "" {
+			if help := strings.TrimSpace(blt.HelpText()); help != "" {
 				item.Documentation = &markupContent{Kind: hoverMarkdown, Value: "```blue\n" + help + "\n```"}
 			}
 			b.add(item)

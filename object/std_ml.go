@@ -204,12 +204,12 @@ var MlBuiltins = []*Builtin{
 			tt.SetRequiresGrad(requiresGrad)
 			return &Tensor{T: tt}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`tensor` builds a tensor from nested lists, inferring the shape from the nesting and the dtype from the values (float32 for floats, int64 for integers, bool for booleans)",
 			signature:   "tensor(data: list, datatype: str=null, dev: str='cpu', requires_grad: bool=false) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "tensor([[1.0, 2.0], [3.0, 4.0]]) => tensor([[1., 2.],[3., 4.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_reshape",
@@ -236,12 +236,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`reshape` returns a view of the tensor with a new shape; the element count must match",
 			signature:   "reshape(a: tensor, shape: list[int]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "reshape(tensor([[1.0, 2.0], [3.0, 4.0]]), [4]) => tensor([1., 2., 3., 4.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_transpose",
@@ -268,12 +268,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`transpose` returns a view with two dimensions swapped (metadata only)",
 			signature:   "transpose(a: tensor, dim0: int=0, dim1: int=1) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "transpose(tensor([[1.0, 2.0], [3.0, 4.0]]), 0, 1) => tensor([[1., 3.],[2., 4.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_equal",
@@ -299,12 +299,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return TRUE
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`equal` returns true when two tensors have the same shape, dtype, and elements; this is the value check to use in tests, since `==` is the elementwise comparison operator",
 			signature:   "equal(a: tensor, b: tensor) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "equal(tensor([[1.0, 2.0]]), tensor([[1.0, 2.0]])) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_allclose",
@@ -344,64 +344,64 @@ var MlBuiltins = []*Builtin{
 			}
 			return TRUE
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`allclose` returns true when two tensors have the same shape and every element satisfies |a - b| <= atol + rtol*|b|; use it for computed results such as softmax, exp, and sqrt",
 			signature:   "allclose(a: tensor, b: tensor, rtol: float=1e-5, atol: float=1e-8) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "allclose(tensor([[1.0]]), tensor([[1.000001]])) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_softmax",
 		Fun:  argBuiltin("softmax", ml.Softmax),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`softmax` returns a numerically stable softmax along `dim`",
 			signature:   "softmax(a: tensor, dim: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "softmax(tensor([[1.0, 2.0, 3.0]]), 1) => tensor([[0.0900, 0.2447, 0.6652]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_flatten",
 		Fun:  tensorUnaryBuiltin("flatten", ml.Flatten),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`flatten` returns a 1d view of the tensor",
 			signature:   "flatten(a: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "flatten(tensor([[1.0, 2.0]])) => tensor([1., 2.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_unsqueeze",
 		Fun:  argBuiltin("unsqueeze", ml.Unsqueeze),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`unsqueeze` inserts a size-1 dimension at `dim`",
 			signature:   "unsqueeze(a: tensor, dim: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "unsqueeze(tensor([1.0, 2.0]), 0) => tensor([[1., 2.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_permute",
 		Fun: listBuiltin("permute", func(a *ml.Tensor, dims []int) (*ml.Tensor, error) {
 			return ml.Permute(a, dims...)
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`permute` reorders the dimensions",
 			signature:   "permute(a: tensor, dims: list[int]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "permute(tensor([[1.0, 2.0]]), [1, 0]) => Tensor{shape: [2 1]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_broadcast_to",
 		Fun:  listBuiltin("broadcast_to", ml.BroadcastTo),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`broadcast_to` expands size-1 dims to the given shape",
 			signature:   "broadcast_to(a: tensor, shape: list[int]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "broadcast_to(tensor([[1.0, 2.0]]), [3, 2]) => tensor([[1., 2.],[1., 2.],[1., 2.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_squeeze",
@@ -426,42 +426,42 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`squeeze` removes size-1 dimensions; `dim` null removes every size-1 dim",
 			signature:   "squeeze(a: tensor, dim: int|list[int]|null=null) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "squeeze(tensor([[[1.0, 2.0]]])) => tensor([1., 2.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_zeros",
 		Fun:  creationBuiltin("zeros", ml.Zeros),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`zeros` returns a tensor of zeros with the given shape",
 			signature:   "zeros(shape: list[int], datatype: str='float32', dev: str='cpu', requires_grad: bool=false) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "zeros([2, 2]) => tensor([[0., 0.],[0., 0.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ones",
 		Fun:  creationBuiltin("ones", ml.Ones),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ones` returns a tensor of ones with the given shape",
 			signature:   "ones(shape: list[int], datatype: str='float32', dev: str='cpu', requires_grad: bool=false) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ones([2, 2]) => tensor([[1., 1.],[1., 1.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_randn",
 		Fun:  creationBuiltin("randn", ml.Randn),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`randn` returns a tensor of standard normal samples",
 			signature:   "randn(shape: list[int], datatype: str='float32', dev: str='cpu', requires_grad: bool=false) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "randn([2, 2]) => tensor([[-0.1270,  0.0791],[-0.7736, -0.9399]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_full",
@@ -504,12 +504,12 @@ var MlBuiltins = []*Builtin{
 			tt.SetRequiresGrad(args[4].(*Boolean).Value)
 			return &Tensor{T: tt}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`full` returns a tensor filled with a value",
 			signature:   "full(shape: list[int], fill_value: float, datatype: str='float32', dev: str='cpu', requires_grad: bool=false) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "full([2, 2], 5.0) => tensor([[5., 5.],[5., 5.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_arange",
@@ -549,12 +549,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: tt}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`arange` returns evenly spaced values in [start, end)",
 			signature:   "arange(start: float, end: float, step: float=1.0, datatype: str='float32', dev: str='cpu') -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "arange(0.0, 5.0, 1.0) => tensor([0., 1., 2., 3., 4.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_eye",
@@ -586,12 +586,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: tt}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`eye` returns an n by n identity matrix",
 			signature:   "eye(n: int, datatype: str='float32', dev: str='cpu') -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "eye(2) => tensor([[1., 0.],[0., 1.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_manual_seed",
@@ -606,12 +606,12 @@ var MlBuiltins = []*Builtin{
 			ml.ManualSeed(n.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`manual_seed` seeds the shared random generator",
 			signature:   "manual_seed(seed: int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "manual_seed(0) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_slice",
@@ -636,12 +636,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`slice` returns a view of `dim` from `start` to `end` with `step`, matching a[start:end:step]",
 			signature:   "slice(a: tensor, dim: int, start: int, end: int, step: int=1) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "slice(tensor([[1.0, 2.0], [3.0, 4.0]]), 0, 0, 1, 1) => tensor([[1., 2.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_clamp",
@@ -666,12 +666,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`clamp` limits each element to [min, max]",
 			signature:   "clamp(a: tensor, min: float, max: float) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "clamp(tensor([[-5.0, 0.5, 5.0]]), 0.0, 1.0) => tensor([[0.0000, 0.5000, 1.0000]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_where",
@@ -694,12 +694,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`where` selects a where condition is true and b otherwise",
 			signature:   "where(condition: tensor, a: tensor, b: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "where(tensor([[1.0, 0.0]]), a, b) => Tensor{shape: [1 2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cat",
@@ -729,12 +729,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cat` joins a list of tensors along a dimension (same as torch.cat)",
 			signature:   "cat(tensors: list[tensor], dim: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cat([a, b], 0) => Tensor{shape: [4 3]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gather",
@@ -758,12 +758,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gather` selects entries along a dimension using an index tensor (torch.gather)",
 			signature:   "gather(a: tensor, dim: int, index: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "gather(a, 1, idx) => Tensor{shape: [2 3]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_onehot",
@@ -784,12 +784,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`onehot` turns a 1d label tensor into a [n, classes] matrix",
 			signature:   "onehot(labels: tensor, classes: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "onehot(tensor([0.0, 2.0]), 3) => tensor([[1., 0., 0.],[0., 0., 1.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_requires_grad",
@@ -806,12 +806,12 @@ var MlBuiltins = []*Builtin{
 			args[0].(*Tensor).T.SetRequiresGrad(args[1].(*Boolean).Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_requires_grad` turns gradient tracking on or off for a tensor",
 			signature:   "set_requires_grad(a: tensor, flag: bool) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_requires_grad(t, true) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_requires_grad",
@@ -824,12 +824,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(args[0].(*Tensor).T.RequiresGrad())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`requires_grad` reports whether a tensor is tracked",
 			signature:   "requires_grad(a: tensor) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "requires_grad(t) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_backward",
@@ -845,12 +845,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`backward` runs reverse-mode autograd from a scalar tensor",
 			signature:   "backward(a: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "backward(loss) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_grad",
@@ -867,12 +867,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: g}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`grad` returns the accumulated gradient or null",
 			signature:   "grad(a: tensor) -> tensor|null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "grad(t) => Tensor{shape: [1 1]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_zero_grad",
@@ -886,12 +886,12 @@ var MlBuiltins = []*Builtin{
 			args[0].(*Tensor).T.ZeroGrad()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`zero_grad` clears a tensor's gradient",
 			signature:   "zero_grad(a: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "zero_grad(t) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_grad_enabled",
@@ -904,12 +904,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(ml.SetGradEnabled(args[0].(*Boolean).Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_grad_enabled` turns graph building on or off and returns the previous value",
 			signature:   "set_grad_enabled(flag: bool) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_grad_enabled(false) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cross_entropy",
@@ -929,12 +929,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cross_entropy` returns the mean cross-entropy loss between logits [batch, classes] and class indices [batch]",
 			signature:   "cross_entropy(logits: tensor, target: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cross_entropy(tensor([[2.0, 1.0, 0.1]]), tensor([0.0])) => tensor([0.4170])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cross_entropy_grad",
@@ -954,12 +954,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cross_entropy_grad` returns the gradient of the mean cross-entropy loss with respect to the logits, for use as a compiled-backward seed",
 			signature:   "cross_entropy_grad(logits: tensor, target: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cross_entropy_grad(tensor([[2.0, 1.0, 0.1]]), tensor([0.0])) => tensor([[-0.3410,  0.2424,  0.0986]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_mse_loss",
@@ -979,52 +979,52 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mse_loss` returns the mean squared error between two tensors of equal shape",
 			signature:   "mse_loss(predictions: tensor, targets: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mse_loss(tensor([[1.0, 2.0]]), tensor([[0.0, 0.0]])) => tensor(2.5000)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_add_",
 		Fun:  inPlaceBuiltin("add_", ml.AddInPlace),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`add_` adds b into a in place",
 			signature:   "add_(a: tensor, b: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "add_(a, b) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_sub_",
 		Fun:  inPlaceBuiltin("sub_", ml.SubInPlace),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sub_` subtracts b from a in place",
 			signature:   "sub_(a: tensor, b: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "sub_(a, b) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_mul_",
 		Fun:  inPlaceBuiltin("mul_", ml.MulInPlace),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mul_` multiplies a by b in place",
 			signature:   "mul_(a: tensor, b: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mul_(a, b) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_div_",
 		Fun:  inPlaceBuiltin("div_", ml.DivInPlace),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`div_` divides a by b in place",
 			signature:   "div_(a: tensor, b: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "div_(a, b) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_save",
@@ -1043,12 +1043,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`save` writes a tensor to a file",
 			signature:   "save(a: tensor, path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "save(a, \"a.bin\") => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load",
@@ -1072,12 +1072,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load` reads a tensor written by `save` onto a device",
 			signature:   "load(path: str, dev: str='cpu') -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "load(\"a.bin\") => Tensor{shape: [2 2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_sgd",
@@ -1107,12 +1107,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[*ml.Optimizer]{Value: opt}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`optim_sgd` builds an SGD optimizer over tensors or module parameters",
 			signature:   "optim_sgd(params: list, lr: float, momentum: float, weight_decay: float) -> GoObj[*ml.Optimizer]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "optim_sgd(params, 0.01, 0.0, 0.0) => GoObj[*ml.Optimizer]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_adam",
@@ -1150,12 +1150,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[*ml.Optimizer]{Value: opt}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`optim_adam` builds an Adam (AdamW when weight_decay is nonzero) optimizer over tensors or module parameters",
 			signature:   "optim_adam(params: list, lr: float, beta1: float, beta2: float, eps: float, weight_decay: float) -> GoObj[*ml.Optimizer]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "optim_adam(params, 0.001, 0.9, 0.999, 1e-8, 0.0) => GoObj[*ml.Optimizer]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_step",
@@ -1172,12 +1172,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`optim_step` applies one optimizer update from the last backward",
 			signature:   "optim_step(optimizer: GoObj[*ml.Optimizer]) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "optim_step(opt) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_zero_grad",
@@ -1192,12 +1192,12 @@ var MlBuiltins = []*Builtin{
 			opt.Value.ZeroGrad()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`optim_zero_grad` clears the optimizer's parameter gradients",
 			signature:   "optim_zero_grad(optimizer: GoObj[*ml.Optimizer]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "optim_zero_grad(opt) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_linear",
@@ -1226,12 +1226,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[ml.Module]{Value: m}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`linear` builds a borncgo Linear layer on a device",
 			signature:   "linear(in_features: int, out_features: int, dev: str='cpu') -> GoObj[*ml.Module]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "linear(784, 128, 'gpu') => GoObj[*ml.Module]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_relu",
@@ -1244,12 +1244,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[ml.Module]{Value: ml.NNReLU()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`relu` builds a borncgo ReLU module",
 			signature:   "relu(dev: str='cpu') -> GoObj[*ml.Module]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "relu('cpu') => GoObj[*ml.Module]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_sigmoid",
@@ -1262,12 +1262,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[ml.Module]{Value: ml.NNSigmoid()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sigmoid` builds a borncgo Sigmoid module",
 			signature:   "sigmoid(dev: str='cpu') -> GoObj[*ml.Module]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "sigmoid('cpu') => GoObj[*ml.Module]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_forward",
@@ -1284,12 +1284,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: ml.NNForward(m.Value, args[1].(*Tensor).T)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`forward` runs a borncgo module on a tensor",
 			signature:   "forward(module: GoObj[*ml.Module], x: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "forward(linear, x) => Tensor{shape: [1 128]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_parameters",
@@ -1306,12 +1306,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &List{Elements: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`parameters` collects trainable leaves from a model: a map or list is walked recursively, tensors with requires_grad are kept, and nn module parameters are returned as handles",
 			signature:   "parameters(model: map|list|tensor|GoObj[*ml.Module]) -> list[tensor|GoObj[*ml.Param]]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "parameters({'w': ml.randn([2, 2], requires_grad=true)}) => list[tensor]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gpu_is_available",
@@ -1321,12 +1321,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(ml.GPUAvailable())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_available` reports whether a GPU backend is available",
 			signature:   "is_available() -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_available() => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gpu_info",
@@ -1352,12 +1352,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`info` reports the GPU adapter in use (name, vendor, backend); `available` is false when no GPU backend is built in",
 			signature:   "info() -> map",
 			errors:      "InvalidArgCount",
 			example:     "info() => {available: true, name: 'WebGPU (NVIDIA ...)', device: 'WebGPU'}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_to",
@@ -1381,12 +1381,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`nn_to` moves a module's parameters to a device",
 			signature:   "nn_to(module: GoObj[*ml.Module], dev: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "nn_to(linear, 'gpu') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cast",
@@ -1410,12 +1410,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cast` converts a tensor to another dtype",
 			signature:   "cast(a: tensor, datatype: str) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cast(tensor([1.0]), 'int32') => tensor([1], dtype=int32)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_linear_act",
@@ -1439,12 +1439,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`linear_act` runs a Linear layer fused with the following activation (one dispatch)",
 			signature:   "linear_act(module: GoObj[*ml.Module], x: tensor, relu: bool) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "linear_act(linear, x, true) => Tensor{shape: [1 128]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_trace_begin",
@@ -1461,12 +1461,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[*ml.Tracer]{Value: tr}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trace_begin` starts a traced capture of a model's forward pass",
 			signature:   "trace_begin(example: tensor) -> GoObj[*ml.Tracer]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "trace_begin(x) => GoObj[*ml.Tracer]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_trace_input",
@@ -1480,12 +1480,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: tr.Value.InputTensor()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trace_input` returns the symbolic input for a traced capture",
 			signature:   "trace_input(tracer: GoObj[*ml.Tracer]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "trace_input(tracer) => Tensor",
-		}.String(),
+		},
 	},
 	{
 		Name: "_trace_end",
@@ -1506,12 +1506,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[*ml.Graph]{Value: g}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trace_end` closes a traced capture at the model output; returns null when the forward could not be traced",
 			signature:   "trace_end(tracer: GoObj[*ml.Tracer], out: tensor) -> GoObj[*ml.Graph]|null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "trace_end(tracer, out) => GoObj[*ml.Graph]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_graph_optimize",
@@ -1526,12 +1526,12 @@ var MlBuiltins = []*Builtin{
 			g.Value.Optimize()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`graph_optimize` runs the fusion and pruning passes over a captured graph",
 			signature:   "graph_optimize(graph: GoObj[*ml.Graph]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "graph_optimize(graph) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compiled_new",
@@ -1541,12 +1541,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[*ml.Compiled]{Value: ml.NewCompiled()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compiled_new` creates a plan cache for a compiled model",
 			signature:   "compiled_new() -> GoObj[*ml.Compiled]",
 			errors:      "InvalidArgCount",
 			example:     "compiled_new() => GoObj[*ml.Compiled]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compiled_has_plan",
@@ -1563,12 +1563,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return nativeToBooleanObject(c.Value.Plan(args[1].(*Tensor).T) != nil)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compiled_has_plan` reports whether a plan exists for a tensor's shape (a guard hit)",
 			signature:   "compiled_has_plan(compiled: GoObj[*ml.Compiled], x: tensor) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "compiled_has_plan(compiled, x) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compiled_install",
@@ -1590,12 +1590,12 @@ var MlBuiltins = []*Builtin{
 			c.Value.Install(args[1].(*Tensor).T, g.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compiled_install` installs a captured graph for an input shape",
 			signature:   "compiled_install(compiled: GoObj[*ml.Compiled], x: tensor, graph: GoObj[*ml.Graph]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "compiled_install(compiled, x, graph) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compiled_run",
@@ -1616,12 +1616,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compiled_run` replays the cached plan for a tensor",
 			signature:   "compiled_run(compiled: GoObj[*ml.Compiled], x: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "compiled_run(compiled, x) => Tensor",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compiled_stats",
@@ -1635,12 +1635,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: c.Value.Stats()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compiled_stats` reports plan count and recompilations",
 			signature:   "compiled_stats(compiled: GoObj[*ml.Compiled]) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "compiled_stats(compiled) => 'plans=1 compiles=1 backwards=1'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compiled_backward",
@@ -1670,12 +1670,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compiled_backward` runs the compiled backward for a tensor, filling parameter gradients; an optional seed is the loss gradient w.r.t. the output",
 			signature:   "compiled_backward(compiled: GoObj[*ml.Compiled], x: tensor, seed: tensor=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "compiled_backward(compiled, x) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_embedding",
@@ -1695,22 +1695,22 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`embedding` looks up rows of a [vocab, dim] weight tensor by an index tensor, matching torch.nn.functional.embedding",
 			signature:   "embedding(weight: tensor, indices: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "embedding(ml.randn([10, 4]), ml.tensor([1, 3])) => tensor([[-1.5529, -0.2960, -0.4968, -0.0542],[-1.0182, -0.4545, -0.9114,  0.3582]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_rand",
 		Fun:  creationBuiltin("rand", ml.Rand),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rand` returns uniform samples in [0, 1) from the shared engine RNG",
 			signature:   "rand(shape: list[int], datatype: str='float32', dev: str='cpu', requires_grad: bool=false) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rand([2, 2]) => tensor([[0.4542, 0.1512],[0.1909, 0.4775]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_randperm",
@@ -1736,12 +1736,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`randperm` returns a random permutation of 0..n-1, reproducible after manual_seed",
 			signature:   "randperm(n: int, dev: str='cpu') -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "randperm(4) => tensor([1., 0., 2., 3.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_shuffle",
@@ -1762,12 +1762,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`shuffle` returns a copy of a with dim permuted by a random permutation",
 			signature:   "shuffle(a: tensor, dim: int=0) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "shuffle(ml.randn([4, 2]), 0) => tensor([[-0.5389,  1.2110],[-1.7540, -0.4915],[-0.5651, -0.7135],[-1.9172,  1.1184]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_select",
@@ -1792,12 +1792,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`select` returns the entries at index along dim with that dim removed, covering x[i] and x[:, j]",
 			signature:   "select(a: tensor, dim: int, index: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "select(ml.randn([3, 4]), 0, 1) => tensor([-0.6686,  1.3572,  0.7689,  0.4692])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_index_select",
@@ -1821,12 +1821,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`index_select` gathers rows or slices along dim using a 1d index tensor, matching torch.index_select",
 			signature:   "index_select(a: tensor, dim: int, index: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "index_select(ml.randn([3, 4]), 0, ml.tensor([2, 0])) => tensor([[ 0.7867,  1.2077, -1.0298, -1.2218],[ 0.6897, -1.0155,  0.5650, -1.1632]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_masked_fill",
@@ -1850,12 +1850,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`masked_fill` replaces elements where mask is true with value, matching torch.Tensor.masked_fill",
 			signature:   "masked_fill(a: tensor, mask: tensor, value: float) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "masked_fill(ml.tensor([1.0, 2.0]), ml.tensor([0.0, 1.0]), 0.0) => Tensor{shape: [2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_set_lr",
@@ -1874,12 +1874,12 @@ var MlBuiltins = []*Builtin{
 			opt.Value.SetLR(lr)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`optim_set_lr` sets the optimizer learning rate, for a schedule driven from blue",
 			signature:   "optim_set_lr(optimizer: GoObj[*ml.Optimizer], lr: float) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "optim_set_lr(opt, 0.001) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_clip_grad_norm",
@@ -1901,12 +1901,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Float{Value: float64(norm)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`clip_grad_norm` scales the last backward's gradients in place so their global L2 norm is at most max_norm, and returns the norm before clipping",
 			signature:   "clip_grad_norm(params: list, max_norm: float) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "clip_grad_norm(params, 1.0) => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_lr_schedule",
@@ -1940,24 +1940,24 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Float{Value: float64(lr)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`lr_schedule` computes a learning rate for a step; kinds are constant, step (a=step_size, b=gamma), cosine (a=total_steps, b=min_lr), and warmup (a=warmup_steps)",
 			signature:   "lr_schedule(kind: str, base_lr: float, step: int, a: float, b: float) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "lr_schedule('cosine', 0.1, 5, 100.0, 0.0) => 0.0997",
-		}.String(),
+		},
 	},
 	{
 		Name: "_clone",
 		Fun: tensorUnaryBuiltin("clone", func(a *ml.Tensor) (*ml.Tensor, error) {
 			return a.Clone(), nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`clone` returns a deep copy that stays in the autograd graph, like torch.Tensor.clone; use detach for a copy cut out of the graph",
 			signature:   "clone(a: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "clone(ml.tensor([1.0, 2.0])) => tensor([1., 2.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_state_dict",
@@ -1971,12 +1971,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return state
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`state_dict` returns a map of dotted names to the tensors in a model, walking maps, lists, tensors, and module parameters",
 			signature:   "state_dict(model: map|list|tensor|module) -> map[str]tensor",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "state_dict({'w': ml.randn([2, 2], requires_grad=true)}) => {'w': tensor}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_save_state",
@@ -2009,12 +2009,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`save_state` writes a model's named tensors to one file",
 			signature:   "save_state(model: map|list|tensor|module, path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "save_state(model, 'model.state') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_load_state",
@@ -2049,12 +2049,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_state` loads named tensors from a file into a model in place, matching names; missing names are skipped and shape mismatches error",
 			signature:   "load_state(model: map|list|tensor|module, path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "load_state(model, 'model.state') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_flip",
@@ -2079,12 +2079,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`flip` reverses elements along each dim, matching torch.flip; it is differentiable",
 			signature:   "flip(a: tensor, dims: list[int]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "flip(ml.tensor([1.0, 2.0, 3.0]), [0]) => tensor([3., 2., 1.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_masked_select",
@@ -2104,12 +2104,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`masked_select` returns the elements where mask is nonzero as a 1d tensor; inference-only because the output length depends on data",
 			signature:   "masked_select(a: tensor, mask: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "masked_select(ml.tensor([1.0, 2.0]), ml.tensor([0.0, 1.0])) => tensor([2.])",
-		}.String(),
+		},
 	},
 	// Generic dispatchers. The named ml.* functions in lib/std/ml.b are thin
 	// wrappers over these, so one builtin covers a whole family instead of one
@@ -2163,12 +2163,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`binary` dispatches an elementwise or matrix binary op by name",
 			signature:   "binary(op: str, a: tensor, b: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "binary('add', ml.tensor([1.0]), ml.tensor([2.0])) => Tensor{shape: [1]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compare",
@@ -2217,12 +2217,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compare` dispatches an elementwise comparison by name, returning a bool tensor",
 			signature:   "compare(op: str, a: tensor, b: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "compare('gt', ml.tensor([2.0]), 0.0) => Tensor{shape: [1]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_unary",
@@ -2267,12 +2267,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`unary` dispatches an elementwise unary op by name",
 			signature:   "unary(op: str, a: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "unary('relu', ml.tensor([-1.0, 2.0])) => Tensor{shape: [2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_reduce",
@@ -2302,12 +2302,12 @@ var MlBuiltins = []*Builtin{
 				return newError("`reduce` error: unknown op %q", op.Value)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`reduce` dispatches a reduction by name over a dim or list of dims, with keepdim",
 			signature:   "reduce(op: str, a: tensor, dim: int|list[int]|null, keepdim: bool) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "reduce('sum', ml.tensor([1.0, 2.0]), null, false) => Tensor{shape: [1]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_argreduce",
@@ -2342,12 +2342,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`argreduce` dispatches an index reduction by name",
 			signature:   "argreduce(op: str, a: tensor, dim: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "argreduce('argmax', ml.tensor([1.0, 3.0]), 0) => Tensor{shape: [1]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_conv2d",
@@ -2381,12 +2381,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[ml.Module]{Value: m}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`conv2d` builds a 2D convolution module with a square kernel",
 			signature:   "conv2d(in_channels: int, out_channels: int, kernel_size: int, stride: int, padding: int, bias: bool, dev: str) -> module",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "conv2d(1, 8, 3, 1, 1, true, 'cpu') => module",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nn_maxpool2d",
@@ -2416,12 +2416,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &GoObj[ml.Module]{Value: m}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`maxpool2d` builds a 2D max pooling module",
 			signature:   "maxpool2d(kernel_size: int, stride: int, dev: str) -> module",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "maxpool2d(2, 2, 'cpu') => module",
-		}.String(),
+		},
 	},
 	{
 		Name: "_max_dim",
@@ -2446,12 +2446,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &List{Elements: []Object{&Tensor{T: v}, &Tensor{T: i}}}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`max_dim` returns [values, indices] for the maximum along dim, like torch.max(x, dim)",
 			signature:   "max_dim(a: tensor, dim: int, keepdim: bool) -> list[tensor, tensor]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "max_dim(ml.tensor([1.0, 3.0]), 0, false) => [tensor, tensor]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_min_dim",
@@ -2476,12 +2476,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &List{Elements: []Object{&Tensor{T: v}, &Tensor{T: i}}}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`min_dim` returns [values, indices] for the minimum along dim, like torch.min(x, dim)",
 			signature:   "min_dim(a: tensor, dim: int, keepdim: bool) -> list[tensor, tensor]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "min_dim(ml.tensor([1.0, 3.0]), 0, false) => [tensor, tensor]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_variance",
@@ -2510,12 +2510,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`variance` is the variance over dim; unbiased divides by n-1 like torch.var(unbiased=True)",
 			signature:   "variance(a: tensor, dim: int|list[int]|null, keepdim: bool, unbiased: bool) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "variance(ml.tensor([1.0, 2.0, 3.0]), null, false, true) => tensor(1.)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_std",
@@ -2544,12 +2544,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`std` is the square root of variance; unbiased divides by n-1",
 			signature:   "std(a: tensor, dim: int|list[int]|null, keepdim: bool, unbiased: bool) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "std(ml.tensor([1.0, 2.0, 3.0]), null, false, true) => tensor(1.)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_tile",
@@ -2574,12 +2574,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`tile` repeats a along each dim, like torch.tile; it is differentiable",
 			signature:   "tile(a: tensor, reps: list[int]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "tile(ml.tensor([[1.0, 2.0]]), [2, 1]) => tensor([[1., 2.],[1., 2.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cumsum",
@@ -2600,12 +2600,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cumsum` is the cumulative sum along dim, like torch.cumsum; it is differentiable",
 			signature:   "cumsum(a: tensor, dim: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cumsum(ml.tensor([1.0, 2.0, 3.0]), 0) => tensor([1., 3., 6.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_sort",
@@ -2630,12 +2630,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &List{Elements: []Object{&Tensor{T: v}, &Tensor{T: i}}}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sort` returns [values, indices] sorted along dim; host-computed, so inference-only",
 			signature:   "sort(a: tensor, dim: int, descending: bool) -> list[tensor, tensor]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "sort(ml.tensor([3.0, 1.0, 2.0]), 0, false) => [tensor, tensor]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_topk",
@@ -2664,12 +2664,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &List{Elements: []Object{&Tensor{T: v}, &Tensor{T: i}}}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`topk` returns [values, indices] of the k largest or smallest along dim; host-computed, so inference-only",
 			signature:   "topk(a: tensor, k: int, dim: int, largest: bool) -> list[tensor, tensor]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "topk(ml.tensor([1.0, 3.0, 2.0]), 2, 0, true) => [tensor, tensor]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_nonzero",
@@ -2686,12 +2686,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`nonzero` returns the indices of the nonzero elements as [n, rank]; host-computed, so inference-only",
 			signature:   "nonzero(a: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "nonzero(ml.tensor([0.0, 2.0, 0.0, 3.0])) => tensor([[1],[3]], dtype=int32)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_scatter_add",
@@ -2718,12 +2718,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`scatter_add` returns dest with src added at the positions selected by index along dim",
 			signature:   "scatter_add(dest: tensor, dim: int, index: tensor, src: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "scatter_add(ml.zeros([3, 2]), 0, ml.tensor([[0,1]], datatype=ml.dtype.int32), ml.ones([1, 2])) => tensor",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cross_entropy_opts",
@@ -2764,12 +2764,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cross_entropy` with reduction, ignore_index, and class weights, like torch.nn.functional.cross_entropy",
 			signature:   "cross_entropy(logits: tensor, target: tensor, reduction: str, ignore_index: int|null, weight: tensor|null) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cross_entropy(logits, target, 'mean', null, null) => tensor",
-		}.String(),
+		},
 	},
 	{
 		Name: "_optim_state_dict",
@@ -2787,12 +2787,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return out
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`optim_state_dict` returns the optimizer's internal buffers as a name to tensor map; the tensors share storage, so saving and loading them checkpoints the optimizer",
 			signature:   "optim_state_dict(optimizer: GoObj[*ml.Optimizer]) -> map[str]tensor",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "optim_state_dict(opt) => {'m.0': tensor, ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_retain_grad",
@@ -2806,12 +2806,12 @@ var MlBuiltins = []*Builtin{
 			args[0].(*Tensor).T.RetainGrad()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`retain_grad` keeps a non-leaf tensor's gradient after backward, like torch.Tensor.retain_grad",
 			signature:   "retain_grad(a: tensor) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "retain_grad(ml.mul(x, x)) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_autograd_grad",
@@ -2848,12 +2848,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &List{Elements: elems}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`autograd_grad` returns d(output)/d(input) for each input without storing them, like torch.autograd.grad",
 			signature:   "autograd_grad(output: tensor, inputs: list[tensor]) -> list[tensor|null]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "autograd_grad(ml.sum(y), [x]) => [tensor]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_contiguous",
@@ -2866,12 +2866,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: args[0].(*Tensor).T.Contiguous()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`contiguous` returns a tensor with row-major contiguous storage, materializing a view if needed",
 			signature:   "contiguous(a: tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "contiguous(ml.transpose(x, 0, 1)) => tensor",
-		}.String(),
+		},
 	},
 	{
 		Name: "_view",
@@ -2896,12 +2896,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`view` returns a storage-sharing view with the given shape; inference-only, so it works under no_grad",
 			signature:   "view(a: tensor, shape: list[int]) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "view(ml.zeros([4]), [2, 2]) => tensor([[0., 0.],[0., 0.]])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_from_matrix",
@@ -2938,12 +2938,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`from_matrix` converts a num matrix or a nested list into an ml float32 tensor, so num results feed straight into ml models",
 			signature:   "from_matrix(m: matrix|list|tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "from_matrix(num.eye(2)) => Tensor{shape: [2 2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_from_list",
@@ -2969,12 +2969,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`from_list` converts a list of numbers into a 1d ml tensor, so num statistics and sampling feed straight into ml",
 			signature:   "from_list(values: list) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "from_list([1.0, 2.0, 3.0]) => tensor([1., 2., 3.])",
-		}.String(),
+		},
 	},
 	{
 		Name: "_from_matrix_f64",
@@ -3009,12 +3009,12 @@ var MlBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`from_matrix_f64` converts a num matrix into an ml float64 tensor, so a round trip through num is exact",
 			signature:   "from_matrix_f64(m: matrix|list) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "from_matrix_f64(num.eye(2)) => Tensor{shape: [2 2]}",
-		}.String(),
+		},
 	},
 }
 

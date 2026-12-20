@@ -47,12 +47,12 @@ var DbBuiltins = []*Builtin{
 			}
 			return NewGoObj(db)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`db_open` opens a connection to the builtin sqlite/duckdb db and returns the DB obj" + duckdbHelpNote,
 			signature:   "db_open(db_name: str=':memory:', db_type: str='sqlite') -> GoObj[*sql.DB]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "db_open() => GoObj[*sql.DB]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_db_ping",
@@ -73,12 +73,12 @@ var DbBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`db_ping` pings the connection to the DB to verify connectivity. if no error, null is returned",
 			signature:   "db_ping(db: GoObj[*sql.DB]) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "db_ping(db) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_db_close",
@@ -99,12 +99,12 @@ var DbBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`db_close` closes the connection to the DB",
 			signature:   "db_close(db: GoObj[*sql.DB]) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "db_close(db) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_db_exec",
@@ -155,12 +155,12 @@ var DbBuiltins = []*Builtin{
 			m.SetStrKey("rows_affected", NewInteger(rowsAffected))
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`db_exec` is used to execute queries against the DB that affect rows (ie. INSERT statments)",
 			signature:   "db_exec(db: GoObj[*sql.DB], exec_query: str, exec_query_args: list[any]) -> {last_insert_id: _, rows_affected: _}",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "db_exec(db, 'CREATE TABLE ABC;', []) => {last_insert_id: 1, rows_affected: 1}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_db_query",
@@ -260,12 +260,12 @@ var DbBuiltins = []*Builtin{
 			}
 			return returnList
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`db_query` is used to query the DB (ie. SELECT)",
 			signature:   "db_query(db: GoObj[*sql.DB], query: str, query_args: list[any], named_cols: bool) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "db_query(db, 'SELECT * FROM ABC;', [], false) => list[any]",
-		}.String(),
+		},
 	},
 }
 

@@ -26,7 +26,7 @@ func cryptoBuiltinFn(t *testing.T, name string) BuiltinFunction {
 func TestCryptoRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range CryptoBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("crypto builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

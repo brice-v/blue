@@ -217,12 +217,7 @@ func lexAndParse(inputOrFpath string, isFpath bool, allErrors bool) (*ast.Progra
 func newCompiler(isFpath bool, fpath string) *compiler.Compiler {
 	constants := object.NewObjectConstants()
 	symbolTable := compiler.NewSymbolTable()
-	for i, v := range object.AllBuiltins[0].Builtins {
-		symbolTable.DefineBuiltin(i, v.Name, 0, v.Help())
-	}
-	for i, v := range object.BuiltinobjsList {
-		symbolTable.DefineBuiltin(i, v.Name, object.BuiltinobjsModuleIndex, v.Builtin.Help())
-	}
+	compiler.DefineAllBuiltinSymbols(symbolTable)
 	c := compiler.NewWithStateAndCore(symbolTable, constants)
 	if isFpath {
 		c.CompilerBasePath = filepath.Dir(fpath)
@@ -369,7 +364,7 @@ func getBuiltinHelpIfExists(name string) string {
 			found = true
 			fmt.Fprintf(&out, "MODULE: %s\n", name)
 			for _, b := range builtins.Builtins {
-				fmt.Fprintf(&out, "%s\n", b.HelpStr)
+				fmt.Fprintf(&out, "%s\n", b.HelpText())
 			}
 		}
 	}
@@ -378,7 +373,7 @@ func getBuiltinHelpIfExists(name string) string {
 		for _, builtins := range object.AllBuiltins {
 			for _, b := range builtins.Builtins {
 				if b.Name == name || b.Name[1:] == name {
-					fmt.Fprintf(&out, "%s", b.HelpStr)
+					fmt.Fprintf(&out, "%s", b.HelpText())
 				}
 			}
 		}
@@ -451,7 +446,7 @@ func stdModuleMemberDoc(modName string, member string) string {
 			continue
 		}
 		if b.Name == member || strings.TrimLeft(b.Name, "_") == member {
-			return b.HelpStr + "\n"
+			return b.HelpText() + "\n"
 		}
 	}
 	return ""

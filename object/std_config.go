@@ -47,12 +47,12 @@ var ConfigBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: c.ToJSON()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`load_file` returns the object version of the parsed config file (yaml, ini, toml, properties, json)",
 			signature:   "load_file(fpath: str) -> str(json)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "load_file(fpath) => {}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_dump_config",
@@ -102,11 +102,11 @@ var ConfigBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dump_config` takes the config map and writes it to a file in the given format",
 			signature:   "dump_config(c: str(json), fpath: str, format: str('JSON'|'TOML'|'YAML'|'INI'|'PROPERTIES')='JSON') -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dump_config(c, 'test.json') => null",
-		}.String(),
+		},
 	},
 }

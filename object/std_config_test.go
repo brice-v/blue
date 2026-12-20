@@ -26,7 +26,7 @@ func configBuiltinFn(t *testing.T, name string) BuiltinFunction {
 func TestConfigRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range ConfigBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("config builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

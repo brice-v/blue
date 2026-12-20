@@ -24,7 +24,7 @@ func timeBuiltinFn(t *testing.T, name string) BuiltinFunction {
 func TestTimeRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range TimeBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("time builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

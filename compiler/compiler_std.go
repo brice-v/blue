@@ -66,10 +66,10 @@ func StdModuleSource(name string) (string, bool) {
 // GetCompiledFunctionHelpString returns the help string the symbol table stored for a single top level function by its full name such as `math.rand`, or an empty string when the compile produced none for it. Aliases to builtins such as `val acos = _acos;` have no help of their own and so yield an empty string too.
 func (c *Compiler) GetCompiledFunctionHelpString(name string) string {
 	sym, ok := c.symbolTable.Resolve(name)
-	if !ok || sym.HelpStr == "" {
+	if !ok {
 		return ""
 	}
-	return sym.HelpStr
+	return sym.GetHelp()
 }
 
 func (c *Compiler) GetStdModuleDocString(name string) string {
@@ -102,7 +102,7 @@ func (c *Compiler) CompileStdModule(name string, nodeIdentsToImport []*ast.Ident
 		fb.Builtins = b
 	}
 	for i, stdBuiltin := range fb.Builtins {
-		c.symbolTable.DefineBuiltin(i, stdBuiltin.Name, fb.Index, stdBuiltin.Help())
+		c.symbolTable.DefineBuiltin(i, stdBuiltin.Name, fb.Index, "")
 	}
 	defer func(builtinsToRemove []*object.Builtin) {
 		for _, stdBuiltin := range builtinsToRemove {

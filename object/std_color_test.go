@@ -24,7 +24,7 @@ func colorBuiltinFn(t *testing.T, name string) BuiltinFunction {
 func TestColorRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range ColorBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("color builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

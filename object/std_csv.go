@@ -148,12 +148,12 @@ var CsvBuiltins = []*Builtin{
 			}
 			return allRows
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`parse` parses the string or bytes as a CSV and returns the data as a list of objects",
 			signature:   "parse(data: str|bytes, delimiter: str=',', named_fields: bool=false, comment: str|null=null, lazy_quotes: bool=false, trim_leading_space: bool=false) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "parse(data) => list[any]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_dump",
@@ -244,11 +244,11 @@ var CsvBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: sb.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dump` dumps the data to a CSV",
 			signature:   "dump(data: list[any], comma: str=',', use_crlf: bool=false) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dump(data) => null",
-		}.String(),
+		},
 	},
 }

@@ -29,12 +29,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cpu_usage_percent` returns a list of cpu usages as floats per core",
 			signature:   "cpu_usage_percent() -> list[float]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "cpu_usage_percent() => [1.0,0.4,0.2,0.6]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cpu_info",
@@ -52,12 +52,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cpu_info` returns a list of json strings of cpu info per prcoessor",
 			signature:   "cpu_info() -> list[str]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "cpu_info() => [json_with_keys('cpu','vendorId','family','model','stepping','physicalId','coreId','cores','modelName','mhz','cacheSize','flags','microcode')]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cpu_time_info",
@@ -75,12 +75,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cpu_time_info` returns a list of json strings of cpu time stat info per prcoessor",
 			signature:   "cpu_time_info() -> list[str]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "cpu_time_info() => [json_with_keys('cpu','user','system','idle','nice','iowait','irq','softirq','steal','guest','guestNice')]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_cpu_count",
@@ -94,12 +94,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(count))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cpu_count` returns the number of cores as an INTEGER",
 			signature:   "cpu_count() -> int",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "cpu_count() => 4",
-		}.String(),
+		},
 	},
 	{
 		Name: "_mem_virt_info",
@@ -113,12 +113,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: v.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mem_virt_info` returns a json string of virtual memory info",
 			signature:   "mem_virt_info() -> str",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "mem_virt_info() => json_with_keys('total','available','used','usedPercent','free','active','inactive','wired','laundry','buffers','cached','writeBack','dirty','writeBackTmp','shared','slab','sreclaimable','sunreclaim','pageTables','swapCached','commitLimit','committedAS','highTotal','highFree','lowTotal','lowFree','swapTotal','swapFree','mapped','vmallocTotal','vmallocUsed','vmallocChunk','hugePagesTotal','hugePagesFree','hugePagesRsvd','hugePagesSurp','hugePageSize')",
-		}.String(),
+		},
 	},
 	{
 		Name: "_mem_swap_info",
@@ -132,12 +132,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: v.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mem_swap_info` returns a json string of swap memory info",
 			signature:   "mem_swap_info() -> str",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "mem_swap_info() => json_with_keys('total','used','free','usedPercent','sin','sout','pgIn','pgOut','pgFault','pgMajFault')",
-		}.String(),
+		},
 	},
 	{
 		Name: "_host_info",
@@ -151,12 +151,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: i.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`host_info` returns a json string of host info",
 			signature:   "host_info() -> str",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "host_info() => json_with_keys('hostname','uptime','bootTime','procs','os','platform','platformFamily','platformVersion','kernelVersion','kernelArch','virtualizationSystem','virtualizationRole','hostId')",
-		}.String(),
+		},
 	},
 	{
 		Name: "_host_temps_info",
@@ -176,12 +176,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`host_temps_info` returns a list of json strings of host sensor temperature info",
 			signature:   "host_temps_info() -> list[str]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "host_temps_info() => [json_with_keys('sensorKey','temperature','sensorHigh','sensorCritical')]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_net_connections",
@@ -203,12 +203,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`net_connections` returns a list of json strings of host network connection stats for the given option",
 			signature:   "net_connections(option: str('all'|'tcp'|'tcp4'|'tcp6'|'udp'|'udp4'|'udp6'|'inet'|'inet4'|'inet6')='all') -> list[str]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "net_connections() => [json_with_keys('fd','family','type','localaddr','remoteaddr','status','uids','pid')]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_net_io_info",
@@ -226,12 +226,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`net_io_info` returns a list of json strings of network io stat info",
 			signature:   "net_io_info() -> list[str]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "net_io_info() => [json_with_keys('name','bytesSent','bytesRecv','packetsSent','packetsRecv','errin','errout','dropin','dropout','fifoin','fifoout')]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_disk_partitions",
@@ -249,12 +249,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return l
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`disk_partitions` returns a list of json strings of disk partition info",
 			signature:   "disk_partitions() -> list[str]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "disk_partitions() => [json_with_keys('device','mountpoint','fstype','opts')]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_disk_io_info",
@@ -272,12 +272,12 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`disk_io_info` returns a map of drive to json string of disk io info",
 			signature:   "disk_io_info() -> map[str:str]",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "disk_io_info() => {'drive': json_with_keys('readCount','mergedReadCount','writeCount','mergedWriteCount','readBytes','writeBytes','readTime','writeTime','iopsInProgress','ioTime','weightedIO','name','serialNumber','label')...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_disk_usage",
@@ -295,11 +295,11 @@ var PsutilBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: usage.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`disk_usage` returns a json string of disk usage for the given path",
 			signature:   "disk_usage(path: str) -> str",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "disk_usage(root_path) => json_with_keys('path','fstype','total','free','used','usedPercent','inodesTotal','inodesUsed','inodesFree','inodesUsedPercent')",
-		}.String(),
+		},
 	},
 }

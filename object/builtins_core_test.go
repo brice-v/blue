@@ -126,7 +126,7 @@ func TestSendHelpShared(t *testing.T) {
 	if b == nil {
 		t.Fatal("_send builtin not found")
 	}
-	if b.HelpStr != SendHelpString() {
+	if b.HelpText() != SendHelpString() {
 		t.Error("_send help does not match the shared send help")
 	}
 }
@@ -154,7 +154,7 @@ func TestRecvHelpShared(t *testing.T) {
 	if b == nil {
 		t.Fatal("_recv builtin not found")
 	}
-	if b.HelpStr != RecvHelpString() {
+	if b.HelpText() != RecvHelpString() {
 		t.Error("_recv help does not match the shared recv help")
 	}
 }
@@ -192,6 +192,35 @@ func TestRecvBuiltinRequiresProcess(t *testing.T) {
 	}
 }
 
+func TestBuiltinHelpTextIsLazyAndCopyable(t *testing.T) {
+	b := GetBuiltinByName(BuiltinBaseType, "len")
+	if b == nil {
+		t.Fatal("len builtin not found")
+	}
+	if b.HelpStr != "" {
+		t.Fatalf("len builtin should keep structured help data, got HelpStr %q", b.HelpStr)
+	}
+	if !b.HasHelp() {
+		t.Fatal("len builtin should report structured help data")
+	}
+	text := b.HelpText()
+	if !strings.Contains(text, "`len` returns") || !strings.Contains(text, "Signature:") {
+		t.Fatalf("len HelpText() = %q, want formatted help", text)
+	}
+	copied := &Builtin{Name: b.Name}
+	copied.CopyHelpFrom(b)
+	if got := copied.HelpText(); got != text {
+		t.Fatalf("copied builtin HelpText() = %q, want %q", got, text)
+	}
+	if got := copied.Help(); !strings.Contains(got, "type = 'BUILTIN'") {
+		t.Fatalf("copied builtin Help() = %q, want builtin type line", got)
+	}
+	raw := &Builtin{Name: "raw", HelpStr: "raw help"}
+	if got := raw.HelpText(); got != "raw help" {
+		t.Fatalf("raw HelpStr HelpText() = %q, want %q", got, "raw help")
+	}
+}
+
 func TestBuiltinRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range Builtins {
@@ -202,7 +231,7 @@ func TestBuiltinRegistry(t *testing.T) {
 			t.Errorf("duplicate builtin name %q", b.Name)
 		}
 		seen[b.Name] = true
-		if b.HelpStr == "" {
+		if b.HelpText() == "" {
 			t.Errorf("builtin %q has empty HelpStr", b.Name)
 		}
 	}

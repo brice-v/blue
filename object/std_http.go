@@ -376,12 +376,12 @@ func NewSSEConnection(stream *sse.Stream) *Map {
 			}
 			return sseLastEventID(stream)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`last_event_id` returns the Last-Event-ID sent by a reconnecting sse client, or an empty string",
 			signature:   "last_event_id() -> str",
 			errors:      "InvalidArgCount",
 			example:     "sse.last_event_id() => '42'",
-		}.String(),
+		},
 	})
 	return m
 }
@@ -487,12 +487,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return bs
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`url_parse` returns the url as it was parsed with different components in a blue struct",
 			signature:   "url_parse(arg: str) -> struct",
 			errors:      "InvalidArgCount,PositionalType,Custom",
 			example:     "url_parse('https://go.dev') => @{scheme: 'https', opaque: '', username: '', password: null, host: 'go.dev', path: '', fragment: '', raw_query: '', raw_path: '', raw_fragment: '', force_query: false, omit_host: false}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_url_encode",
@@ -510,12 +510,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: u.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`url_encode` returns the STRING encoded as a valid URL",
 			signature:   "url_encode(arg: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "url_encode('hello world') => 'hello%20world'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_url_escape",
@@ -529,12 +529,12 @@ var HttpBuiltins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return &Stringo{Value: url.QueryEscape(s)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`url_escape` returns the STRING encoded as a valid value to be passed through a URL",
 			signature:   "url_escape(arg: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "url_escape('hello world') => 'hello+world'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_url_unescape",
@@ -552,12 +552,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: urlUnescaped}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`url_unescape` returns the STRING encoded as a valid value to be passed through a URL",
 			signature:   "url_unescape(arg: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "url_unescape('hello+world') => 'hello world'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_download",
@@ -613,12 +613,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`download` copys the file at the URL to the given file path. if the fpath is empty, then the URL is used to determine the name",
 			signature:   "download(url: str, fpath: str='') -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "download('http://example.com/test.txt') => null => writes test.txt to current directory",
-		}.String(),
+		},
 	},
 	{
 		Name: "_http_action",
@@ -643,12 +643,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return action
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`http_action` marks a map as an HTTP response action",
 			signature:   "http_action(action: map) -> map",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "http_action({'t': 'http/next'}) => {'t': 'http/next'}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_new_server",
@@ -687,12 +687,12 @@ var HttpBuiltins = []*Builtin{
 			app.State().Set(fiberNetworkStateKey, network)
 			return NewGoObj(app)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new_server` returns a new server object",
 			signature:   "new_server(network: str('tcp','tcp4','tcp6')='tcp4', read_timeout: int=15, write_timeout: int=30, idle_timeout: int=60, body_limit: int=8) -> GoObj[*fiber.App]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "new_server() => server obj",
-		}.String(),
+		},
 	},
 	{
 		Name: "_serve",
@@ -745,12 +745,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`serve` starts the http server listener at the given address/port with the embedded lib web files included if set to true",
 			signature:   "serve(server: GoObj[*fiber.App], addr_port: str='localhost:3001', use_embedded_lib_web: bool=true) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "serve() => null => starts server",
-		}.String(),
+		},
 	},
 	{
 		Name: "_shutdown_server",
@@ -761,12 +761,12 @@ var HttpBuiltins = []*Builtin{
 			shutdownServers()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`shutdown_server` shuts down the given http server cleanly. it does not need to happen in the same process",
 			signature:   "shutdown_server() -> null",
 			errors:      "InvalidArgCount",
 			example:     "shutdown_server() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_static",
@@ -812,12 +812,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`static` serves the given directory as static files for the http server",
 			signature:   "static(server: GoObj[*fiber.App], prefix: str='/', dir_path: str='.', browse: bool=false) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "static() => null => current directory served at addr:port/",
-		}.String(),
+		},
 	},
 	{
 		Name: "_helmet",
@@ -839,12 +839,12 @@ var HttpBuiltins = []*Builtin{
 			app.Use(helmet.New(cfg))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`helmet` adds security related http headers to every response from the given server. options is a map using the snake_case names of the fiber helmet config",
 			signature:   "helmet(server: GoObj[*fiber.App], options: map[str]any={}) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "helmet(s, {x_frame_options: 'DENY', hsts_max_age: 31536000}) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_compress",
@@ -866,12 +866,12 @@ var HttpBuiltins = []*Builtin{
 			app.Use(compress.New(compress.Config{Level: compress.Level(level)}))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`compress` compresses http responses. level is -1 (disabled), 0 (default), 1 (best speed), or 2 (best compression)",
 			signature:   "compress(server: GoObj[*fiber.App], level: int=0) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "compress(s, 1) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_limiter",
@@ -915,12 +915,12 @@ var HttpBuiltins = []*Builtin{
 			}))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`limiter` limits requests per client. max is the request count allowed during expiration seconds",
 			signature:   "limiter(server: GoObj[*fiber.App], max: int=5, expiration: int=60, skip_failed_requests: bool=false, skip_successful_requests: bool=false, disable_headers: bool=false, disable_value_redaction: bool=false) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "limiter(s, 100, 60) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_encrypt_cookie",
@@ -949,12 +949,12 @@ var HttpBuiltins = []*Builtin{
 			}))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`encrypt_cookie` encrypts response cookies and decrypts request cookies using an AES key. except is a list of cookie names that should not be encrypted",
 			signature:   "encrypt_cookie(server: GoObj[*fiber.App], key: str, except: list[str]=[]) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "encrypt_cookie(s, generate_cookie_key()) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_generate_cookie_key",
@@ -973,12 +973,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: encryptcookie.GenerateKey(length)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`generate_cookie_key` returns a random base64 encoded key for `encrypt_cookie`. length must be 16, 24, or 32",
 			signature:   "generate_cookie_key(length: int=32) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "generate_cookie_key() => 'base64 key'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_sse_send",
@@ -992,12 +992,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return sendSSE(stream, "sse_send", 2, args[1], args[2], args[3], args[4])
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sse_send` sends a server-sent event on the given sse connection. event, id, and retry are optional",
 			signature:   "sse_send(s: GoObj[*sse.Stream]|map, value: str|bytes, event: str|null=null, id: str|null=null, retry: int|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "sse_send(s, 'hello', event='message', id='1', retry=3000) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_sse_last_event_id",
@@ -1011,12 +1011,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return sseLastEventID(stream)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sse_last_event_id` returns the Last-Event-ID sent by a reconnecting sse client, or an empty string",
 			signature:   "sse_last_event_id(s: GoObj[*sse.Stream]|map) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "sse_last_event_id(s) => '42'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ws_send",
@@ -1033,12 +1033,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return sendWSMessage("ws_send", c.Value, args[1])
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ws_send` sends the given value on the websocket connection, if the value is a string the websocket message type is TextMessage, otherwise if bytes BinaryMessage",
 			signature:   "ws_send(c: GoObj[*websocket.Conn], value: str|bytes) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ws_send(c, '1') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ws_recv",
@@ -1072,12 +1072,12 @@ var HttpBuiltins = []*Builtin{
 				return newError("`ws_recv` error: websocket closed.")
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ws_recv` receives a websocket message on the given websocket connection",
 			signature:   "ws_recv(c: GoObj[*websocket.Conn]) -> str|bytes",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ws_recv(c) => str|bytes",
-		}.String(),
+		},
 	},
 	{
 		Name: "_new_ws",
@@ -1095,12 +1095,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return CreateBasicMapObjectForGoObj("ws/client", NewGoObj(conn))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new_ws` returns a new websocket client object",
 			signature:   "new_ws(url: str) -> {t: 'ws/client', v: GoObj[*ws.Conn]}",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "new_ws('http://localhost:3001/ws') => ws client obj",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ws_client_send",
@@ -1117,12 +1117,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return sendWSMessage("ws_client_send", c.Value, args[1])
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ws_client_send` sends the given value on the websocket client connection, if the value is a string the websocket message type is TextMessage, otherwise if bytes BinaryMessage",
 			signature:   "ws_client_send(c: GoObj[*ws.Conn], value: str|bytes) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ws_client_send(c, '1') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ws_client_recv",
@@ -1156,12 +1156,12 @@ var HttpBuiltins = []*Builtin{
 				return newError("`ws_client_recv` error: websocket closed.")
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ws_client_recv` receives a value on the websocket client connection",
 			signature:   "ws_client_recv(c: GoObj[*ws.Conn]) -> str|bytes",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ws_client_recv(c) => str|bytes",
-		}.String(),
+		},
 	},
 	{
 		Name: "_handle_monitor",
@@ -1191,12 +1191,12 @@ var HttpBuiltins = []*Builtin{
 			}))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`handle_monitor` creates a monitor handler on the given http server at the given path a boolean that determines when it should show",
 			signature:   "handle_monitor(s: GoObj[*fiber.App], path: str, should_show: bool) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "handle_monitor(s, '/monitor', true) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_md_to_html",
@@ -1211,12 +1211,12 @@ var HttpBuiltins = []*Builtin{
 			output := blackfriday.Run(bs)
 			return &Stringo{Value: string(output)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`md_to_html` converts a given markdown string to valid html",
 			signature:   "md_to_html(s: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "md_to_html('# Hello World') => '<h1>Hello World</h1>'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_html_to_md",
@@ -1259,12 +1259,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: markdown}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`html_to_md` converts html string to markdown. If domain is populate, links will use absolute link with domain name.",
 			signature:   "html_to_md(s: str, domain='') -> str",
 			errors:      "InvalidArgCount,PositionalType,Custom",
 			example:     "html_to_md('<h1>Hello World</h1>') => '# Hello World'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_sanitize_and_minify",
@@ -1305,12 +1305,12 @@ var HttpBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: string(htmlContent)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sanitize_and_minify` santizes and/or minifies the given content",
 			signature:   "sanitize_and_minify(content: str, should_sanitize: bool=true, should_minify: bool=true) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "sanitize_and_minify('<script></script>') => ''",
-		}.String(),
+		},
 	},
 	{
 		Name: "_inspect",
@@ -1352,12 +1352,12 @@ var HttpBuiltins = []*Builtin{
 				return newError("`inspect` error: expects type of 'ws'|'ws/client'")
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`inspect` will return a map of info for the given ws connection",
 			signature:   "inspect(c: GoObj[*websocket.Conn]|GoObj[*ws.Conn]) -> map[str]str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "inspect(c) => {remote_addr: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_open_browser",
@@ -1385,51 +1385,51 @@ var HttpBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`open_browser` will open the user's default browser with the given URL",
 			signature:   "open_browser(url: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "open_browser('http://localhost:3000/') => null -> open's browser (side effect)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_handle",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`handle` puts a handler on the server for a given pattern and method, `handle_use` also can use this function if no method is provided",
 			signature:   "handle(server: GoObj[*fiber.App], pattern: str, fn: fun, method: str='GET') -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "handle(s, '/', fn) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_handle_use",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`handle` puts a handler on the server for a given pattern and method, `handle_use` also can use this function if no method is provided",
 			signature:   "handle(server: GoObj[*fiber.App], pattern: str, fn: fun, method: str='GET') -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "handle(s, '/', fn) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_handle_ws",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`handle_ws` puts a websocket handler on the server for a given pattern and method",
 			signature:   "handle_ws(server: GoObj[*fiber.App], pattern: str, fn: fun) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "handle_ws(s, '/ws', fn) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_handle_sse",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`handle_sse` puts a server-sent events handler on the server for a given pattern",
 			signature:   "handle_sse(server: GoObj[*fiber.App], pattern: str, fn: fun) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "handle_sse(s, '/events', fn) => null",
-		}.String(),
+		},
 	},
 }

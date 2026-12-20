@@ -1127,7 +1127,7 @@ func TestProcessSendUsesSharedHelp(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *object.Builtin, got %T", v.pop())
 	}
-	if send.HelpStr != object.SendHelpString() {
+	if send.HelpText() != object.SendHelpString() {
 		t.Errorf("process send help does not match shared send help")
 	}
 }
@@ -1142,7 +1142,7 @@ func TestProcessRecvUsesSharedHelp(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *object.Builtin, got %T", v.pop())
 	}
-	if recv.HelpStr != object.RecvHelpString() {
+	if recv.HelpText() != object.RecvHelpString() {
 		t.Errorf("process recv help does not match shared recv help")
 	}
 }

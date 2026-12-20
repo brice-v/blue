@@ -446,7 +446,7 @@ func (s *session) hover(p textDocumentHoverParams) any {
 	// Builtins such as `println` or `type_of`.
 	if b, found := builtinHelp(word); found && c.index.definitionFor(word, c.offset) == nil {
 		return &hoverResult{
-			Contents: markupContent{Kind: hoverMarkdown, Value: "```blue\n" + strings.TrimSpace(b.HelpStr) + "\n```"},
+			Contents: markupContent{Kind: hoverMarkdown, Value: "```blue\n" + strings.TrimSpace(b.HelpText()) + "\n```"},
 			Range:    wordRange,
 		}
 	}
@@ -538,9 +538,9 @@ func (s *session) dotCallHover(c editContext, word string) any {
 			Range:    wordRange,
 		}
 	}
-	if b, found := looseBuiltinHelp(word); found && strings.TrimSpace(b.HelpStr) != "" {
+	if b, found := looseBuiltinHelp(word); found && strings.TrimSpace(b.HelpText()) != "" {
 		return &hoverResult{
-			Contents: markupContent{Kind: hoverMarkdown, Value: "```blue\n" + strings.TrimSpace(b.HelpStr) + "\n```"},
+			Contents: markupContent{Kind: hoverMarkdown, Value: "```blue\n" + strings.TrimSpace(b.HelpText()) + "\n```"},
 			Range:    wordRange,
 		}
 	}
@@ -610,16 +610,16 @@ func mapMemberMarkdown(member *mapMember) string {
 				}
 			}
 			if target := aliasedBuiltin(member.src.runes, member.ix, member.ref); target != "" {
-				if b, ok := builtinHelp(target); ok && strings.TrimSpace(b.HelpStr) != "" {
-					return "```blue\n" + strings.TrimSpace(b.HelpStr) + "\n```"
+				if b, ok := builtinHelp(target); ok && strings.TrimSpace(b.HelpText()) != "" {
+					return "```blue\n" + strings.TrimSpace(b.HelpText()) + "\n```"
 				}
 			}
 		}
-		if b, found := builtinHelp(member.ref); found && strings.TrimSpace(b.HelpStr) != "" {
-			return "```blue\n" + strings.TrimSpace(b.HelpStr) + "\n```"
+		if b, found := builtinHelp(member.ref); found && strings.TrimSpace(b.HelpText()) != "" {
+			return "```blue\n" + strings.TrimSpace(b.HelpText()) + "\n```"
 		}
-		if b, found := looseBuiltinHelp(member.ref); found && strings.TrimSpace(b.HelpStr) != "" {
-			return "```blue\n" + strings.TrimSpace(b.HelpStr) + "\n```"
+		if b, found := looseBuiltinHelp(member.ref); found && strings.TrimSpace(b.HelpText()) != "" {
+			return "```blue\n" + strings.TrimSpace(b.HelpText()) + "\n```"
 		}
 	}
 	var b strings.Builder
@@ -752,14 +752,14 @@ func moduleMemberMarkdown(entry *moduleEntry, moduleName string, member string) 
 		// A wrapper such as `color.style` also shows the builtin behind it,
 		// which is where the real signature and examples live.
 		for _, builtin := range wrappedBuiltins(index, decl) {
-			writeHelpBlock(&b, builtin.HelpStr)
+			writeHelpBlock(&b, builtin.HelpText())
 		}
 		wrote = true
 	}
 
 	if target := aliasedBuiltin(entry.src.runes, index, member); target != "" {
 		if builtin, ok := builtinHelp(target); ok {
-			writeHelpBlock(&b, builtin.HelpStr)
+			writeHelpBlock(&b, builtin.HelpText())
 			wrote = true
 		}
 	}

@@ -40,7 +40,7 @@ func goObjValue[T any](t *testing.T, res Object) T {
 func TestNetRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range NetBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("net builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

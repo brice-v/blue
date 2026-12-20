@@ -1056,12 +1056,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumMatrix]{Value: m}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dense` builds a matrix from a nested list, an ml tensor, or another matrix",
 			signature:   "dense(data: list|tensor|matrix) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dense([[1.0, 2.0], [3.0, 4.0]]) => matrix",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_zeros",
@@ -1079,12 +1079,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumMatrix]{Value: mat.NewDense(int(r.Value), int(c.Value), nil)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`zeros` returns a rows by cols matrix of zeros",
 			signature:   "zeros(rows: int, cols: int) -> matrix",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "zeros(2, 3) => matrix",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_eye",
@@ -1103,12 +1103,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumMatrix]{Value: m}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`eye` returns an n by n identity matrix",
 			signature:   "eye(n: int) -> matrix",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "eye(3) => matrix",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_diag",
@@ -1126,12 +1126,12 @@ var NumBuiltins = []*Builtin{
 			out.Copy(d)
 			return &GoObj[*NumMatrix]{Value: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`diag` returns a square matrix with the given vector on its diagonal",
 			signature:   "diag(v: list|tensor) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "diag([1.0, 2.0, 3.0]) => matrix",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_rows",
@@ -1146,12 +1146,12 @@ var NumBuiltins = []*Builtin{
 			r, _ := m.Dims()
 			return NewInteger(int64(r))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rows` returns the number of rows in a matrix",
 			signature:   "rows(m: matrix|tensor|list) -> int",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rows([[1.0, 2.0]]) => 1",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_cols",
@@ -1166,12 +1166,12 @@ var NumBuiltins = []*Builtin{
 			_, c := m.Dims()
 			return NewInteger(int64(c))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cols` returns the number of columns in a matrix",
 			signature:   "cols(m: matrix|tensor|list) -> int",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cols([[1.0, 2.0]]) => 2",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_at",
@@ -1197,12 +1197,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: m.At(int(i.Value), int(j.Value))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`at` returns the element at row i, column j",
 			signature:   "at(m: matrix|tensor|list, i: int, j: int) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "at([[1.0, 2.0]], 0, 1) => 2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_to_list",
@@ -1216,12 +1216,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return float64ObjectMatrix(m)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_list` returns a matrix as a nested list of lists",
 			signature:   "to_list(m: matrix|tensor|list) -> list",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "to_list([[1.0, 2.0]]) => [[1.0, 2.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_str",
@@ -1235,52 +1235,52 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Stringo{Value: fmt.Sprintf("%v", mat.Formatted(m))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`str` returns a readable string form of a matrix",
 			signature:   "str(m: matrix|tensor|list) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "str(eye(2)) => string form",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_add",
 		Fun:  numBinaryMatrixBuiltin("add", func(a, b *mat.Dense) (*mat.Dense, error) { return denseAdd(a, b, 1) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`add` returns the elementwise sum of two matrices, which must have the same shape",
 			signature:   "add(a: matrix|tensor|list, b: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "add([[1.0]], [[2.0]]) => [[3.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_sub",
 		Fun:  numBinaryMatrixBuiltin("sub", func(a, b *mat.Dense) (*mat.Dense, error) { return denseAdd(a, b, -1) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sub` returns the elementwise difference of two matrices",
 			signature:   "sub(a: matrix|tensor|list, b: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "sub([[3.0]], [[2.0]]) => [[1.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_mul",
 		Fun:  numBinaryMatrixBuiltin("mul", denseElemMul),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mul` returns the elementwise product of two matrices, which must have the same shape",
 			signature:   "mul(a: matrix|tensor|list, b: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mul([[2.0]], [[3.0]]) => [[6.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_matmul",
 		Fun:  numBinaryMatrixBuiltin("matmul", denseMatMul),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`matmul` returns the matrix product a @ b",
 			signature:   "matmul(a: matrix|tensor|list, b: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "matmul(eye(2), [[1.0], [2.0]]) => [[1.0], [2.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_scale",
@@ -1298,32 +1298,32 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumMatrix]{Value: denseScale(m, f)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`scale` multiplies every element by a scalar",
 			signature:   "scale(m: matrix|tensor|list, factor: float) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "scale([[1.0, 2.0]], 2.0) => [[2.0, 4.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_transpose",
 		Fun:  numMatrixBuiltin("transpose", denseTranspose),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`transpose` returns the transpose of a matrix",
 			signature:   "transpose(m: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "transpose([[1.0, 2.0]]) => [[1.0], [2.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_det",
 		Fun:  numScalarBuiltin("det", denseDet),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`det` returns the determinant of a square matrix",
 			signature:   "det(m: matrix|tensor|list) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "det([[1.0, 2.0], [3.0, 4.0]]) => -2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_trace",
@@ -1345,22 +1345,22 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: sum}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trace` returns the sum of the diagonal of a square matrix",
 			signature:   "trace(m: matrix|tensor|list) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "trace(eye(3)) => 3.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_inverse",
 		Fun:  numMatrixBuiltin("inverse", denseInverse),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`inverse` returns the inverse of a square matrix",
 			signature:   "inverse(m: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "inverse(eye(3)) => identity",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_solve",
@@ -1382,12 +1382,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumMatrix]{Value: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`solve` returns x such that a @ x = b, for a square a",
 			signature:   "solve(a: matrix|tensor|list, b: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "solve([[2.0, 0.0], [0.0, 4.0]], [[2.0], [8.0]]) => [[1.0], [2.0]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_rank",
@@ -1405,12 +1405,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(r))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rank` returns the rank of a matrix",
 			signature:   "rank(m: matrix|tensor|list) -> int",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rank(eye(3)) => 3",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_norm",
@@ -1432,12 +1432,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: denseNorm(m, which)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`norm` returns a matrix norm: 'fro' (Frobenius), '1' (max absolute column sum), or 'inf' (max absolute row sum)",
 			signature:   "norm(m: matrix|tensor|list, kind: str='fro') -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "norm(eye(3), 'fro') => 1.7320508",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_eig",
@@ -1451,12 +1451,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return denseEigObject(m)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`eig` returns {values: matrix, vectors: matrix} for a square matrix; values are complex, stored as a two column [re, im] matrix",
 			signature:   "eig(m: matrix|tensor|list) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "eig([[2.0, 0.0], [0.0, 3.0]]) => {values: ..., vectors: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_svd",
@@ -1470,22 +1470,22 @@ var NumBuiltins = []*Builtin{
 			}
 			return denseSVDObject(m)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`svd` returns {u: matrix, values: list, v: matrix}, the singular value decomposition",
 			signature:   "svd(m: matrix|tensor|list) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "svd([[1.0, 0.0], [0.0, 2.0]]) => {u: ..., values: [2.0, 1.0], v: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_cholesky",
 		Fun:  numMatrixBuiltin("cholesky", denseCholesky),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cholesky` returns the lower triangular Cholesky factor of a symmetric positive definite matrix",
 			signature:   "cholesky(m: matrix|tensor|list) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cholesky([[1.0, 0.0], [0.0, 1.0]]) => identity",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_qr",
@@ -1499,12 +1499,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return denseQRObject(m)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`qr` returns {q: matrix, r: matrix}, the QR decomposition",
 			signature:   "qr(m: matrix|tensor|list) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "qr([[1.0, 2.0], [3.0, 4.0]]) => {q: ..., r: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_lu",
@@ -1518,12 +1518,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return denseLUObject(m)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`lu` returns {l: matrix, u: matrix}, the LU decomposition",
 			signature:   "lu(m: matrix|tensor|list) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "lu([[2.0, 1.0], [1.0, 3.0]]) => {l: ..., u: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_from_tensor",
@@ -1541,12 +1541,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumMatrix]{Value: m}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`from_tensor` converts an ml tensor to a matrix; rank 1 becomes a 1 by n row, rank > 2 flattens trailing dims into columns",
 			signature:   "from_tensor(t: tensor) -> matrix",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "from_tensor(ml.zeros([2, 3])) => matrix",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_to_tensor",
@@ -1564,12 +1564,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_tensor` converts a matrix to an ml float32 tensor on the cpu",
 			signature:   "to_tensor(m: matrix|list) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "to_tensor(eye(2)) => Tensor{shape: [2 2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_to_tensor_f64",
@@ -1588,12 +1588,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_tensor_f64` converts a matrix to an ml float64 tensor, so a round trip through num is exact",
 			signature:   "to_tensor_f64(m: matrix|list) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "to_tensor_f64(eye(2)) => Tensor{shape: [2 2]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_normal",
@@ -1630,12 +1630,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`normal` returns a normal distribution; the seed makes sampling reproducible",
 			signature:   "normal(mu: float=0.0, sigma: float=1.0, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "normal(0.0, 1.0).cdf(1.96) => 0.975",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_uniform",
@@ -1672,12 +1672,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`uniform` returns a uniform distribution over [min, max)",
 			signature:   "uniform(min: float=0.0, max: float=1.0, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "uniform(0.0, 1.0).mean() => 0.5",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_exponential",
@@ -1703,12 +1703,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`exponential` returns an exponential distribution with the given rate",
 			signature:   "exponential(rate: float, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "exponential(2.0).mean() => 0.5",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_gamma_dist",
@@ -1738,12 +1738,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gamma` returns a gamma distribution with shape alpha and rate beta",
 			signature:   "gamma(alpha: float, beta: float, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "gamma(2.0, 1.0).mean() => 2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_beta_dist",
@@ -1773,12 +1773,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`beta` returns a beta distribution with shape parameters alpha and beta",
 			signature:   "beta(alpha: float, beta: float, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "beta(2.0, 2.0).mean() => 0.5",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_poisson",
@@ -1804,12 +1804,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`poisson` returns a Poisson distribution with the given rate",
 			signature:   "poisson(lambda: float, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "poisson(3.0).mean() => 3.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_binomial",
@@ -1843,62 +1843,62 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`binomial` returns a binomial distribution over n trials with success probability p",
 			signature:   "binomial(n: int, p: float=0.5, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "binomial(10, 0.5).mean() => 5.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_prob",
 		Fun:  numDistScalarBuiltin("dist_prob", func(d *NumDist, x float64) float64 { return d.Prob(x) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_prob` is the probability density or mass at x",
 			signature:   "dist_prob(d: distribution, x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dist_prob(normal(0.0, 1.0), 0.0) => 0.3989",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_cdf",
 		Fun:  numDistScalarBuiltin("dist_cdf", func(d *NumDist, x float64) float64 { return d.CDF(x) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_cdf` is the cumulative probability up to x",
 			signature:   "dist_cdf(d: distribution, x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dist_cdf(normal(0.0, 1.0), 1.96) => 0.975",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_quantile",
 		Fun:  numDistScalarBuiltin("dist_quantile", func(d *NumDist, p float64) float64 { return d.Quantile(p) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_quantile` is the inverse CDF",
 			signature:   "dist_quantile(d: distribution, p: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dist_quantile(normal(0.0, 1.0), 0.975) => 1.96",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_mean",
 		Fun:  numDistMomentBuiltin("dist_mean", func(d *NumDist) float64 { return d.Mean() }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_mean` is the distribution mean",
 			signature:   "dist_mean(d: distribution) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dist_mean(normal(2.0, 1.0)) => 2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_variance",
 		Fun:  numDistMomentBuiltin("dist_variance", func(d *NumDist) float64 { return d.Variance() }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_variance` is the distribution variance",
 			signature:   "dist_variance(d: distribution) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dist_variance(normal(0.0, 2.0)) => 4.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_rand",
@@ -1912,12 +1912,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: d.Rand()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_rand` draws one sample from a distribution",
 			signature:   "dist_rand(d: distribution) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dist_rand(normal(0.0, 1.0)) => a sample",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dist_sample",
@@ -1942,74 +1942,74 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dist_sample` draws n samples as a float64 1d tensor, ready for ml",
 			signature:   "dist_sample(d: distribution, n: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dist_sample(normal(0.0, 1.0), 100) => Tensor{shape: [100]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_rand_normal",
 		Fun: numSampleBuiltin("rand_normal", func(d *NumDist, n int) []float64 { return d.Sample(n) },
 			func(src rand.Source) (*NumDist, error) { return makeNormal(0, 1, src) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rand_normal` draws n standard normal samples as a float64 tensor; the seed makes it reproducible",
 			signature:   "rand_normal(n: int, seed: int|null=null) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rand_normal(10, 1) => Tensor{shape: [10]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_rand_uniform",
 		Fun: numSampleBuiltin("rand_uniform", func(d *NumDist, n int) []float64 { return d.Sample(n) },
 			func(src rand.Source) (*NumDist, error) { return makeUniform(0, 1, src) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rand_uniform` draws n uniform samples in [0, 1) as a float64 tensor; the seed makes it reproducible",
 			signature:   "rand_uniform(n: int, seed: int|null=null) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rand_uniform(10, 1) => Tensor{shape: [10]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_mean",
 		Fun:  numStatBuiltin("mean", func(x []float64) float64 { return stat.Mean(x, nil) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mean` is the arithmetic mean; it accepts a list or an ml tensor",
 			signature:   "mean(x: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mean([1.0, 2.0, 3.0]) => 2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_variance",
 		Fun:  numStatBuiltin("variance", func(x []float64) float64 { return stat.Variance(x, nil) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`variance` is the unbiased sample variance, dividing by n-1",
 			signature:   "variance(x: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "variance([1.0, 2.0, 3.0]) => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_std_dev",
 		Fun:  numStatBuiltin("std_dev", func(x []float64) float64 { return stat.StdDev(x, nil) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`std_dev` is the square root of the unbiased sample variance",
 			signature:   "std_dev(x: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "std_dev([1.0, 2.0, 3.0]) => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_median",
 		Fun:  numStatBuiltin("median", func(x []float64) float64 { return stat.Quantile(0.5, stat.Empirical, x, nil) }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`median` is the 0.5 empirical quantile",
 			signature:   "median(x: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "median([1.0, 2.0, 3.0]) => 2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_quantile",
@@ -2033,12 +2033,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: stat.Quantile(p, stat.Empirical, xs, nil)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`quantile` is the empirical quantile at probability p",
 			signature:   "quantile(x: list|tensor, p: float) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "quantile([1.0, 2.0, 3.0], 0.5) => 2.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_correlation",
@@ -2048,12 +2048,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return stat.Correlation(x, y, nil), nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`correlation` is the Pearson correlation coefficient of two samples",
 			signature:   "correlation(x: list|tensor, y: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "correlation([1.0, 2.0], [2.0, 4.0]) => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_covariance",
@@ -2063,12 +2063,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return stat.Covariance(x, y, nil), nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`covariance` is the unbiased sample covariance of two samples",
 			signature:   "covariance(x: list|tensor, y: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "covariance([1.0, 2.0], [2.0, 4.0]) => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_entropy",
@@ -2090,12 +2090,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: stat.Entropy(xs)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`entropy` is the Shannon entropy of a probability distribution",
 			signature:   "entropy(p: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "entropy([0.5, 0.5]) => 0.693",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_histogram",
@@ -2124,12 +2124,12 @@ var NumBuiltins = []*Builtin{
 				"edges", float64ObjectList(edges),
 			)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`histogram` bins values into equal-width buckets and returns {counts: list, edges: list}",
 			signature:   "histogram(x: list|tensor, bins: int=10) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "histogram([1.0, 2.0, 3.0], 2) => {counts: [...], edges: [...]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_t_test",
@@ -2158,12 +2158,12 @@ var NumBuiltins = []*Builtin{
 				"p", &Float{Value: p},
 			)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`t_test` is a one sample t-test of the mean against mu, returning {statistic, p}",
 			signature:   "t_test(x: list|tensor, mu: float=0.0) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "t_test([1.0, 2.0, 3.0], 0.0) => {statistic: ..., p: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_chi_square_test",
@@ -2188,12 +2188,12 @@ var NumBuiltins = []*Builtin{
 				"p", &Float{Value: p},
 			)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`chi_square_test` is a goodness of fit test of observed counts against expected counts, returning {statistic, p}",
 			signature:   "chi_square_test(observed: list|tensor, expected: list|tensor) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "chi_square_test([10.0, 20.0], [15.0, 15.0]) => {statistic: ..., p: ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_erfinv",
@@ -2207,12 +2207,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: math.Erfinv(x)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`erfinv` is the inverse error function",
 			signature:   "erfinv(x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "erfinv(0.0) => 0.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_gamma_fn",
@@ -2226,12 +2226,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: math.Gamma(x)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gamma_fn` is the gamma function, named so it does not clash with the gamma distribution constructor",
 			signature:   "gamma_fn(x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "gamma_fn(5.0) => 24.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_lgamma",
@@ -2246,12 +2246,12 @@ var NumBuiltins = []*Builtin{
 			lg, _ := math.Lgamma(x)
 			return &Float{Value: lg}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`lgamma` is the natural log of the absolute value of the gamma function",
 			signature:   "lgamma(x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "lgamma(5.0) => 3.178",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_digamma",
@@ -2265,12 +2265,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: mathext.Digamma(x)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`digamma` is the logarithmic derivative of the gamma function, which Go's math package does not provide",
 			signature:   "digamma(x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "digamma(1.0) => -0.5772",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_beta_inc",
@@ -2292,12 +2292,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: mathext.RegIncBeta(a, b, x)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`beta_inc` is the regularized incomplete beta function, which Go's math package does not provide",
 			signature:   "beta_inc(a: float, b: float, x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "beta_inc(1.0, 1.0, 0.5) => 0.5",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_gamma_inc",
@@ -2315,12 +2315,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: mathext.GammaIncReg(a, x)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gamma_inc` is the regularized lower incomplete gamma function, which Go's math package does not provide",
 			signature:   "gamma_inc(a: float, x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "gamma_inc(1.0, 1.0) => 0.6321",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_student_t",
@@ -2361,12 +2361,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`student_t` returns a Student's t distribution with nu degrees of freedom; sigma is a scale, so the standard deviation is sigma*sqrt(nu/(nu-2))",
 			signature:   "student_t(nu: float, mu: float=0.0, sigma: float=1.0, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "student_t(10.0).cdf(0.0) => 0.5",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_chi_squared_dist",
@@ -2392,12 +2392,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return d, nil
 		}),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`chi_squared_dist` returns a chi-squared distribution with k degrees of freedom; the name is suffixed so it does not clash with chi_square_test",
 			signature:   "chi_squared_dist(k: float, seed: int|null=null) -> distribution",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "chi_squared_dist(2.0).mean() => 2.0",
-		}.String(),
+		},
 	},
 	// The following two have no Fun here on purpose: they call back into blue,
 	// so the vm resolves them through GetStdBuiltinWithVm. A nil Fun is exactly
@@ -2405,42 +2405,42 @@ var NumBuiltins = []*Builtin{
 	{
 		Name: "_num_quad",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`quad` integrates a function over [min, max] with Gauss-Legendre quadrature",
 			signature:   "quad(f: fun, min: float, max: float, n: int=100) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "quad(fun(x) { return x * x; }, 0.0, 1.0, 100) => 0.3333",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_minimize",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`minimize` minimizes a function from a starting point, returning {x, value, iterations}",
 			signature:   "minimize(f: fun, x0: list, method: str='nelder-mead', max_iter: int=0) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "minimize(fun(x) { return (x[0] - 2.0) ** 2; }, [0.0]) => {x: [2.0], ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_trapezoidal",
 		Fun:  numIntegrateBuiltin("trapezoidal", integrateTrapezoidal),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trapezoidal` integrates sampled values with the trapezoidal rule",
 			signature:   "trapezoidal(x: list|tensor, y: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "trapezoidal([0.0, 1.0, 2.0], [0.0, 1.0, 4.0]) => 4.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_simpsons",
 		Fun:  numIntegrateBuiltin("simpsons", integrateSimpsons),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`simpsons` integrates sampled values with Simpson's rule",
 			signature:   "simpsons(x: list|tensor, y: list|tensor) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "simpsons([0.0, 1.0, 2.0], [0.0, 1.0, 4.0]) => 2.6666667",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_romberg",
@@ -2462,12 +2462,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: v}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`romberg` integrates evenly spaced samples with Romberg's method, which needs the step size",
 			signature:   "romberg(y: list|tensor, dx: float) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "romberg([0.0, 1.0, 4.0], 1.0) => 2.6666667",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_fft",
@@ -2488,12 +2488,12 @@ var NumBuiltins = []*Builtin{
 				"imag", float64ObjectList(im),
 			)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`fft` is the discrete Fourier transform, returned as {real: list, imag: list} because blue has no complex type",
 			signature:   "fft(x: list|tensor) -> map",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "fft([1.0, 0.0, 0.0, 0.0]) => {real: [...], imag: [...]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_ifft",
@@ -2519,12 +2519,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ifft` inverts `fft`, taking the real and imaginary parts and returning the reconstructed sequence",
 			signature:   "ifft(real: list|tensor, imag: list|tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ifft(r, i) => Tensor{shape: [n]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_dct",
@@ -2546,12 +2546,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dct` is the discrete cosine transform",
 			signature:   "dct(x: list|tensor) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dct([1.0, 2.0, 3.0]) => Tensor{shape: [3]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_fft_freqs",
@@ -2573,12 +2573,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Tensor{T: t}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`fft_freqs` returns the sample frequencies for a length n transform, which pair with `fft` output",
 			signature:   "fft_freqs(n: int) -> tensor",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "fft_freqs(8) => Tensor{shape: [5]}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_interp_linear",
@@ -2591,12 +2591,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*numInterpHandle]{Value: f}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`interp_linear` fits a piecewise linear interpolant; call `predict` on the result",
 			signature:   "interp_linear(x: list|tensor, y: list|tensor) -> interpolant",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "interp_linear([0.0, 1.0], [0.0, 2.0]).predict(0.5) => 1.0",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_interp_cubic",
@@ -2609,12 +2609,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &GoObj[*numInterpHandle]{Value: f}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`interp_cubic` fits a natural cubic spline; call `predict` on the result",
 			signature:   "interp_cubic(x: list|tensor, y: list|tensor) -> interpolant",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "interp_cubic([0.0, 1.0, 2.0], [0.0, 1.0, 0.0]).predict(1.5) => 0.75",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_predict",
@@ -2632,12 +2632,12 @@ var NumBuiltins = []*Builtin{
 			}
 			return &Float{Value: g.Value.predict(x)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`predict` evaluates an interpolant at x",
 			signature:   "predict(f: interpolant, x: float) -> float",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "predict(f, 0.5) => 1.0",
-		}.String(),
+		},
 	},
 }
 

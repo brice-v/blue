@@ -22,7 +22,7 @@ func searchBuiltinFn(t *testing.T, name string) BuiltinFunction {
 func TestSearchRegistry(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, b := range SearchBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("search builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

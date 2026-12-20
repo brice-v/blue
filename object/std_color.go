@@ -54,12 +54,12 @@ var ColorBuiltins = []*Builtin{
 			}
 			return CreateBasicMapObjectForGoObj("color", NewGoObj(s))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`style` returns an object to be used in printing that affects the stylized output",
 			signature:   "style(text: int=normal, fg_color: int=normal, bg_color: int=normal) -> {t: 'color', v: GoObj[color.Style]}",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "style(fg_color=magenta, bg_color=white) => color style object",
-		}.String(),
+		},
 	},
 	{
 		Name: "_normal",
@@ -69,12 +69,12 @@ var ColorBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(color.Normal))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`normal` returns the int version of the normal color",
 			signature:   "normal() -> int",
 			errors:      "InvalidArgCount",
 			example:     "normal() -> int",
-		}.String(),
+		},
 	},
 	{
 		Name: "_bold",
@@ -84,12 +84,12 @@ var ColorBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(color.Bold))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`bold` returns the int version of the bold color",
 			signature:   "bold() -> int",
 			errors:      "InvalidArgCount",
 			example:     "bold() -> int",
-		}.String(),
+		},
 	},
 	{
 		Name: "_italic",
@@ -99,12 +99,12 @@ var ColorBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(color.OpItalic))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`italic` returns the int version of the italic color",
 			signature:   "italic() -> int",
 			errors:      "InvalidArgCount",
 			example:     "italic() -> int",
-		}.String(),
+		},
 	},
 	{
 		Name: "_underlined",
@@ -114,12 +114,12 @@ var ColorBuiltins = []*Builtin{
 			}
 			return NewInteger(int64(color.OpUnderscore))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`underlined` returns the int version of the underlined color",
 			signature:   "underlined() -> int",
 			errors:      "InvalidArgCount",
 			example:     "underlined() -> int",
-		}.String(),
+		},
 	},
 	{
 		Name: "_new",
@@ -145,12 +145,12 @@ var ColorBuiltins = []*Builtin{
 				uint8(args[2].(*Integer).Value),
 				uint8(args[3].(*Integer).Value)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new` returns a color based on the rgba values",
 			signature:   "new(r: int(u8), g: int(u8), b: int(u8), a: int(u8)) -> GoObj[rl.Color]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "new(230,230,240,1) => GoObj[rl.Color]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_color_map",
@@ -219,12 +219,12 @@ var ColorBuiltins = []*Builtin{
 			m.SetStrKey("yellow", yellow)
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`color_map` returns a map with all the colors available as well as a function 'new' to generate a color from an rgba value",
 			signature:   "color_map() -> map[str:GoObj[Color]|fun(r,g,b,a)->GoObj[Color]]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "color_map() => map[str:GoObj[Color]|fun(r,g,b,a)->GoObj[Color]]",
-		}.String(),
+		},
 	},
 }
 

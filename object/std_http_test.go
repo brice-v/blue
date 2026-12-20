@@ -34,7 +34,7 @@ func TestHttpRegistry(t *testing.T) {
 	vmImplemented := map[string]bool{"_handle": true, "_handle_use": true, "_handle_ws": true, "_handle_sse": true}
 	seen := make(map[string]bool)
 	for _, b := range HttpBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("http builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

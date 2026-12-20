@@ -93,14 +93,18 @@ type CompilationScope struct {
 	previousInstruction EmittedInstruction
 }
 
-func New() *Compiler {
-	symbolTable := NewSymbolTable()
+func DefineAllBuiltinSymbols(symbolTable *SymbolTable) {
 	for i, v := range object.AllBuiltins[0].Builtins {
-		symbolTable.DefineBuiltin(i, v.Name, 0, v.Help())
+		symbolTable.DefineBuiltin(i, v.Name, 0, "")
 	}
 	for i, v := range object.BuiltinobjsList {
-		symbolTable.DefineBuiltin(i, v.Name, object.BuiltinobjsModuleIndex, v.Builtin.Help())
+		symbolTable.DefineBuiltin(i, v.Name, object.BuiltinobjsModuleIndex, "")
 	}
+}
+
+func New() *Compiler {
+	symbolTable := NewSymbolTable()
+	DefineAllBuiltinSymbols(symbolTable)
 	mainScope := CompilationScope{
 		instructions:        code.Instructions{},
 		lastInstruction:     EmittedInstruction{},

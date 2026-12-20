@@ -225,12 +225,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return &GoObj[*NumFigure]{Value: &NumFigure{Plot: plot.New()}}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_new` returns a new empty figure",
 			signature:   "plot_new() -> figure",
 			errors:      "InvalidArgCount",
 			example:     "plot_new() => figure",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_title",
@@ -249,72 +249,72 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.Title.Text = s.Value
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_title` sets the figure title",
 			signature:   "plot_title(f: figure, text: str) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_title(f, 'loss') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_x_label",
 		Fun:  plotAxisLabel("plot_x_label", func(f *NumFigure, s string) { f.Plot.X.Label.Text = s }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_x_label` sets the x axis label",
 			signature:   "plot_x_label(f: figure, text: str) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_x_label(f, 'step') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_y_label",
 		Fun:  plotAxisLabel("plot_y_label", func(f *NumFigure, s string) { f.Plot.Y.Label.Text = s }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_y_label` sets the y axis label",
 			signature:   "plot_y_label(f: figure, text: str) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_y_label(f, 'loss') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_x_log",
 		Fun:  plotFlag("plot_x_log", func(f *NumFigure) { f.Plot.X.Scale = plot.LogScale{} }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_x_log` switches the x axis to a log scale",
 			signature:   "plot_x_log(f: figure) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_x_log(f) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_y_log",
 		Fun:  plotFlag("plot_y_log", func(f *NumFigure) { f.Plot.Y.Scale = plot.LogScale{} }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_y_log` switches the y axis to a log scale",
 			signature:   "plot_y_log(f: figure) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_y_log(f) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_x_range",
 		Fun:  plotRange("plot_x_range", func(f *NumFigure, lo, hi float64) { f.Plot.X.Min, f.Plot.X.Max = lo, hi }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_x_range` pins the x axis range",
 			signature:   "plot_x_range(f: figure, min: float, max: float) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_x_range(f, 0.0, 100.0) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_y_range",
 		Fun:  plotRange("plot_y_range", func(f *NumFigure, lo, hi float64) { f.Plot.Y.Min, f.Plot.Y.Max = lo, hi }),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_y_range` pins the y axis range",
 			signature:   "plot_y_range(f: figure, min: float, max: float) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_y_range(f, 0.0, 1.0) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_legend",
@@ -338,12 +338,12 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.Legend.Left = isLeft.Value
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_legend` places the figure legend using top and left flags",
 			signature:   "plot_legend(f: figure, isTop: bool, isLeft: bool) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_legend(f, true, false) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_nominal_x",
@@ -370,33 +370,33 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.NominalX(names...)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_nominal_x` labels the x axis with names instead of numbers",
 			signature:   "plot_nominal_x(f: figure, names: list[str]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "plot_nominal_x(f, ['a', 'b']) => null",
-		}.String(),
+		},
 	},
 	// --- series -------------------------------------------------------------
 	{
 		Name: "_plot_line",
 		Fun:  plotXYSeries("plot_line", "line"),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_line` adds a line series; it accepts a tensor, a list of y values, or a list of [x, y] pairs",
 			signature:   "plot_line(f: figure, xs: list|tensor, ys: list|tensor, name: str|null=null, color: str|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_line(f, loss_tensor, name='train') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_scatter",
 		Fun:  plotXYSeries("plot_scatter", "scatter"),
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_scatter` adds a scatter series",
 			signature:   "plot_scatter(f: figure, xs: list|tensor, ys: list|tensor, name: str|null=null, color: str|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_scatter(f, xs, ys) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_bars",
@@ -460,12 +460,12 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.NominalX(labels...)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_bars` adds a bar chart",
 			signature:   "plot_bars(f: figure, values: list|tensor, labels: list[str]|null=null, color: str|null=null, name: str|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_bars(f, [1.0, 2.0], ['a', 'b']) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_hist",
@@ -523,12 +523,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_hist` adds a histogram",
 			signature:   "plot_hist(f: figure, values: list|tensor, bins: int|null=null, color: str|null=null, name: str|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_hist(f, error_tensor, 20) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_heatmap",
@@ -553,12 +553,12 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.Add(hm)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_heatmap` adds a heatmap of a matrix, which is a direct way to visualise model weights; an ml tensor works as the input",
 			signature:   "plot_heatmap(f: figure, m: matrix|tensor|list) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_heatmap(f, weight_tensor) => null",
-		}.String(),
+		},
 	},
 	// --- output -------------------------------------------------------------
 	{
@@ -592,12 +592,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return &Bytes{Value: data}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_render` renders a figure to bytes; formats are png, svg, pdf, eps, jpg, and tex",
 			signature:   "plot_render(f: figure, format: str='png', width: float=6.0, height: float=4.0) -> bytes",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_render(f) => bytes",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_save",
@@ -633,12 +633,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return writeBytesToPath(path.Value, data)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_save` renders a figure and writes it to a path; the format comes from the file extension",
 			signature:   "plot_save(f: figure, path: str, width: float=6.0, height: float=4.0) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_save(f, 'loss.png') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_palette",
@@ -661,12 +661,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return &List{Elements: elems}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_palette` returns a named color palette as a list of hex strings",
 			signature:   "plot_palette(name: str) -> list[str]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_palette('dark') => ['#1b9e77', ...]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_error_bars",
@@ -722,12 +722,12 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.Add(bars)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_error_bars` adds symmetric vertical error bars at each point, with a scatter on top by default",
 			signature:   "plot_error_bars(f: figure, x: list|tensor, y: list|tensor, yerr: list|tensor, points: bool=true) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_error_bars(f, [1.0, 2.0], [3.0, 4.0], [0.1, 0.2]) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_box",
@@ -774,12 +774,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_box` adds a box plot per group; a list of lists gives several groups, a flat list one, and a tensor works too",
 			signature:   "plot_box(f: figure, groups: list|list[list]|tensor, width: float=20.0, color: str|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_box(f, [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0]]) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_contour",
@@ -802,12 +802,12 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.Add(plotter.NewContour(&numGrid{m: m}, levels, heapPalette))
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_contour` draws contour lines of a matrix at automatically chosen levels; an ml tensor works as the input",
 			signature:   "plot_contour(f: figure, m: matrix|tensor|list) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_contour(f, loss_surface_tensor) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_align",
@@ -878,12 +878,12 @@ var PlotBuiltins = []*Builtin{
 			}
 			return &Bytes{Value: buf.Bytes()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_align` draws figures in a grid with aligned data areas and returns the rendered bytes",
 			signature:   "plot_align(rows: list[list[figure]], width: float=6.0, height: float=4.0, format: str='png') -> bytes",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_align([[f1, f2], [f3, f4]]) => bytes",
-		}.String(),
+		},
 	},
 	{
 		Name: "_plot_time_x",
@@ -906,23 +906,23 @@ var PlotBuiltins = []*Builtin{
 			f.Plot.X.Tick.Marker = plot.TimeTicks{Format: format, Time: plot.UTCUnixTime}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_time_x` formats the x axis as Unix timestamps, so seconds-since-epoch data gets date labels",
 			signature:   "plot_time_x(f: figure, format: str='RFC3339') -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_time_x(f) => null",
-		}.String(),
+		},
 	},
 	{
 		// vm bound: plotting a blue function needs the vm to call the closure.
 		Name: "_plot_function",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`plot_function` plots a blue function over an interval, sampling it at evenly spaced points",
 			signature:   "plot_function(f: figure, fn: fun, min: float, max: float, samples: int=200, name: str|null=null) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_function(f, fun(x) { return x * x; }, -1.0, 1.0) => null",
-		}.String(),
+		},
 	},
 }
 

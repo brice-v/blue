@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"blue/ast"
+	"blue/object"
 	"bytes"
 	"fmt"
 	"slices"
@@ -38,6 +39,48 @@ type Symbol struct {
 
 func (s Symbol) Equal(other Symbol) bool {
 	return s.Name == other.Name && s.Scope == other.Scope && s.Index == other.Index && s.Immutable == other.Immutable && s.BuiltinModuleIndex == other.BuiltinModuleIndex
+}
+
+func (s Symbol) lazyBuiltinHelpObject() object.Object {
+	if s.Scope != BuiltinScope {
+		return nil
+	}
+	if s.BuiltinModuleIndex == object.BuiltinobjsModuleIndex {
+		if s.Index < 0 || s.Index >= len(object.BuiltinobjsList) {
+			return nil
+		}
+		builtin := object.BuiltinobjsList[s.Index].Builtin
+		if builtin == nil {
+			return nil
+		}
+		return builtin
+	}
+	if s.BuiltinModuleIndex < 0 || s.BuiltinModuleIndex >= len(object.AllBuiltins) {
+		return nil
+	}
+	builtins := object.AllBuiltins[s.BuiltinModuleIndex].Builtins
+	if s.Index < 0 || s.Index >= len(builtins) {
+		return nil
+	}
+	builtin := builtins[s.Index]
+	if builtin == nil {
+		return nil
+	}
+	return builtin
+}
+
+func (s Symbol) GetHelp() string {
+	if s.HelpStr != "" {
+		return s.HelpStr
+	}
+	if builtin := s.lazyBuiltinHelpObject(); builtin != nil {
+		return builtin.Help()
+	}
+	return ""
+}
+
+func (s Symbol) hasHelp() bool {
+	return s.HelpStr != "" || s.lazyBuiltinHelpObject() != nil
 }
 
 type SymbolTable struct {
@@ -319,7 +362,7 @@ func (s *SymbolTable) getLengthOfLargestStringAndOrderedKeys(modName string) (in
 			continue
 		}
 		key = strings.TrimPrefix(key, prefix)
-		if value.HelpStr != "" {
+		if value.hasHelp() {
 			keys = append(keys, key)
 			l := utf8.RuneCountInString(key)
 			if l > lengthOfLargestString {
@@ -342,7 +385,7 @@ func (s *SymbolTable) GetOrderedPublicFunctionHelpString(modName string) string 
 			keyToUse = prefix + k
 		}
 		value := s.store[keyToUse]
-		v := value.HelpStr
+		v := value.GetHelp()
 		vSplit, _, _ := strings.Cut(v, "\ntype(")
 		// remove the trailing \n
 		vSplit = vSplit[:len(vSplit)-1]
@@ -395,7 +438,7 @@ func (s *SymbolTable) getFunctionHelpString(origHelp, prefix string) string {
 				vToUse = vToUse[1:]
 			}
 			if val, ok := s.store[vToUse]; ok {
-				out.WriteString(val.HelpStr)
+				out.WriteString(val.GetHelp())
 			}
 		}
 		if l > 1 && j != j-1 {

@@ -23,12 +23,12 @@ var TimeBuiltins = []*Builtin{
 			time.Sleep(time.Duration(i) * time.Millisecond)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`sleep` will sleep and block for the given INTEGER by milliseconds",
 			signature:   "sleep(i: int) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "sleep(100) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_now",
@@ -38,12 +38,12 @@ var TimeBuiltins = []*Builtin{
 			}
 			return &Integer{Value: time.Now().UnixMilli()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`now` returns the current unix timestamp in milliseconds as an INTEGER",
 			signature:   "now() -> int",
 			errors:      "InvalidArgCount",
 			example:     "now() => 1703479130205",
-		}.String(),
+		},
 	},
 	{
 		Name: "_parse",
@@ -61,12 +61,12 @@ var TimeBuiltins = []*Builtin{
 			}
 			return &Integer{Value: c.StdTime().UnixMilli()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`parse` returns the parsed timestamp a unix timestamp in milliseconds as an INTEGER",
 			signature:   "parse(s: str) -> int",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "parse('now') => 1703479130205",
-		}.String(),
+		},
 	},
 	{
 		Name: "_to_str",
@@ -89,11 +89,11 @@ var TimeBuiltins = []*Builtin{
 				return &Stringo{Value: carbon.CreateFromStdTime(tm).ToDateTimeMilliString()}
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_str` returns the string fomratted version of a unix timestamp value",
 			signature:   "to_str(i: int) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_str(1703479130205) => '2023-12-24 23:42:28.144'",
-		}.String(),
+		},
 	},
 }

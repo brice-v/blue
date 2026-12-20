@@ -26,12 +26,12 @@ var UiBuiltins = []*Builtin{
 			app := app.New()
 			return NewGoObj(app)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new_app` returns the base ui app object to be used for all other ui functions",
 			signature:   "new_app() -> GoObj[fyne.App]",
 			errors:      "InvalidArgCount",
 			example:     "new_app() => GoObj[fyne.App]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_window",
@@ -73,12 +73,12 @@ var UiBuiltins = []*Builtin{
 			w.ShowAndRun()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`window` runs the window function on the given app to display the ui with the given content",
 			signature:   "window(app: GoObj[fyne.App], width: int=400, height: int=400, title: str='blue ui window', content: GoObj[fyne.CanvasObject]=null) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "window(app) => null (side effect, shows ui window)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_label",
@@ -93,12 +93,12 @@ var UiBuiltins = []*Builtin{
 			l := widget.NewLabel(label)
 			return NewGoObj[fyne.CanvasObject](l)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`label` returns the label ui widget with the given STRING as the label",
 			signature:   "label(title: str) -> GoObj[fyne.CanvasObject](Value: *widget.Label)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "label('Hello World') => GoObj[fyne.CanvasObject](Value: *widget.Label)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_progress_bar",
@@ -115,12 +115,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewProgressBar())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`progress_bar` returns the progress_bar ui widget with sets it to infinite if is_infinite is true",
 			signature:   "progress_bar(is_infinite: bool=false) -> GoObj[fyne.CanvasObject](Value: *widget.ProgressBar)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "progress_bar() => GoObj[fyne.CanvasObject](Value: *widget.ProgressBar|Infinite)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_progress_bar_set_value",
@@ -147,12 +147,12 @@ var UiBuiltins = []*Builtin{
 				return newError("`progress_bar_set_value` error: type mismatch. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`progress_bar_set_value` sets the float value of a progress bar widget",
 			signature:   "progress_bar_set_value(pb: GoObj[fyne.CanvasObject](Value: *widget.ProgressBar), value: float) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "progress_bar_set_value(pb, 1.0) => null (side effect, refresh ui with updated progress bar)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_toolbar",
@@ -173,12 +173,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewToolbar(tis...))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`toolbar.new()`: `toolbar` accepts a variable amount of widget.ToolbarItems to create a ui toolbar widget",
 			signature:   "toolbar(args...: GoObj[widget.ToolbarItem]) -> GoObj[fyne.CanvasObject](Value: *widget.ToolBar)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "toolbar() => GoObj[fyne.CanvasObject](Value: *widget.ToolBar)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_toolbar_spacer",
@@ -188,12 +188,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[widget.ToolbarItem](widget.NewToolbarSpacer())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`toolbar.spacer()`: `toolbar_spacer` returns a toolbar spacer widget",
 			signature:   "toolbar_spacer() -> GoObj[widget.ToolbarItem](Value: *widget.ToolbarSpacer)",
 			errors:      "InvalidArgCount",
 			example:     "toolbar_spacer() => GoObj[widget.ToolbarItem](Value: *widget.ToolBarSpacer)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_toolbar_separator",
@@ -203,12 +203,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[widget.ToolbarItem](widget.NewToolbarSeparator())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`toolbar.separator()`: `toolbar_separator` returns a toolbar separator widget",
 			signature:   "toolbar_separator() -> GoObj[widget.ToolbarItem](Value: *widget.ToolbarSeparator)",
 			errors:      "InvalidArgCount",
 			example:     "toolbar_separator() => GoObj[widget.ToolbarItem](Value: *widget.ToolbarSeparator)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_row",
@@ -234,12 +234,12 @@ var UiBuiltins = []*Builtin{
 			vbox := container.NewVBox(canvasObjects...)
 			return NewGoObj[fyne.CanvasObject](vbox)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`row` returns a ui object to align items given to it vertically",
 			signature:   "row(elements: list[GoObject[fyne.CanvasObject]]=[]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "row(elems) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_col",
@@ -265,12 +265,12 @@ var UiBuiltins = []*Builtin{
 			hbox := container.NewHBox(canvasObjects...)
 			return NewGoObj[fyne.CanvasObject](hbox)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`col` returns a ui object to align items given to it horizontally",
 			signature:   "col(elements: list[GoObject[fyne.CanvasObject]]=[]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "col(elems) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_grid",
@@ -312,12 +312,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](grid)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`grid` returns a ui object to align items given to it in a grid based on the number of rowcols",
 			signature:   "grid(rowcols: int, t: str('ROWS'|'COLS'), children: list[GoObject[fyne.CanvasObject]]=[]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "grid(elems) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_entry",
@@ -342,12 +342,12 @@ var UiBuiltins = []*Builtin{
 			entry.SetPlaceHolder(placeholderText)
 			return NewGoObj[fyne.CanvasObject](entry)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`entry` returns a ui entry widget object with placeholder text if given and its multiline if is_multiline is true",
 			signature:   "entry(is_multiline: bool=false, placeholder: str='') -> GoObj[fyne.CanvasObject](Value: *widget.Entry)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "entry() => GoObj[fyne.CanvasObject](Value: *widget.Entry)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_entry_get_text",
@@ -369,12 +369,12 @@ var UiBuiltins = []*Builtin{
 				return newError("`entry_get_text` error: entry id did not match entry. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`entry_get_text` returns the text that is currently present in the entry ui widget object",
 			signature:   "entry_get_text(e: GoObj[fyne.CanvasObject](Value: *widget.Entry)) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "entry_get_text(e) => 'test'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_entry_set_text",
@@ -401,12 +401,12 @@ var UiBuiltins = []*Builtin{
 				return newError("`entry_set_text` error: entry id did not match entry. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`entry_set_text` sets the text of the entry ui widget object with the given string",
 			signature:   "entry_set_text(e: GoObj[fyne.CanvasObject](Value: *widget.Entry), v: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "entry_set_text(e, 'test') => null (side effect, refresh ui with updated entry)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_append_form",
@@ -441,12 +441,12 @@ var UiBuiltins = []*Builtin{
 			form.Append(args[1].(*Stringo).Value, w.Value)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`append_form` appends a label with the given string and a corresponding widget to the given form",
 			signature:   "append_form(f: GoObj[fyne.CanvasObject](Value: *widget.Form), title: str, widget: GoObj[fyne.CanvasObject]) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "append_form(f, 'test', w) => null (side effect, refresh ui form with updated label/widget)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_account",
@@ -456,12 +456,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.AccountIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_account` returns the object of the icon_account resource",
 			signature:   "icon_account() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_account() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_cancel",
@@ -471,12 +471,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.CancelIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_cancel` returns the object of the icon_cancel resource",
 			signature:   "icon_cancel() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_cancel() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_check_button_checked",
@@ -486,12 +486,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.CheckButtonCheckedIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_check_button_checked` returns the object of the icon_check_button_checked resource",
 			signature:   "icon_check_button_checked() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_check_button_checked() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_check_button",
@@ -501,12 +501,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.CheckButtonIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_check_button` returns the object of the icon_check_button resource",
 			signature:   "icon_check_button() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_check_button() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_color_achromatic",
@@ -516,12 +516,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ColorAchromaticIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_color_achromatic` returns the object of the icon_color_achromatic resource",
 			signature:   "icon_color_achromatic() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_color_achromatic() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_color_chromatic",
@@ -531,12 +531,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ColorChromaticIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_color_chromatic` returns the object of the icon_color_chromatic resource",
 			signature:   "icon_color_chromatic() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_color_chromatic() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_color_palette",
@@ -546,12 +546,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ColorPaletteIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_color_palette` returns the object of the icon_color_palette resource",
 			signature:   "icon_color_palette() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_color_palette() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_computer",
@@ -561,12 +561,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ComputerIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_computer` returns the object of the icon_computer resource",
 			signature:   "icon_computer() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_computer() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_confirm",
@@ -576,12 +576,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ConfirmIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_confirm` returns the object of the icon_confirm resource",
 			signature:   "icon_confirm() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_confirm() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_add",
@@ -591,12 +591,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentAddIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_add` returns the object of the icon_content_add resource",
 			signature:   "icon_content_add() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_add() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_clear",
@@ -606,12 +606,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentClearIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_clear` returns the object of the icon_content_clear resource",
 			signature:   "icon_content_clear() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_clear() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_copy",
@@ -621,12 +621,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentCopyIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_copy` returns the object of the icon_content_copy resource",
 			signature:   "icon_content_copy() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_copy() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_cut",
@@ -636,12 +636,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentCutIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_cut` returns the object of the icon_content_cut resource",
 			signature:   "icon_content_cut() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_cut() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_paste",
@@ -651,12 +651,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentPasteIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_paste` returns the object of the icon_content_paste resource",
 			signature:   "icon_content_paste() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_paste() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_redo",
@@ -666,12 +666,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentRedoIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_redo` returns the object of the icon_content_redo resource",
 			signature:   "icon_content_redo() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_redo() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_remove",
@@ -681,12 +681,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentRemoveIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_remove` returns the object of the icon_content_remove resource",
 			signature:   "icon_content_remove() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_remove() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_content_undo",
@@ -696,12 +696,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ContentUndoIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_content_undo` returns the object of the icon_content_undo resource",
 			signature:   "icon_content_undo() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_content_undo() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_delete",
@@ -711,12 +711,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.DeleteIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_delete` returns the object of the icon_delete resource",
 			signature:   "icon_delete() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_delete() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_document_create",
@@ -726,12 +726,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.DocumentCreateIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_document_create` returns the object of the icon_document_create resource",
 			signature:   "icon_document_create() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_document_create() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_document",
@@ -741,12 +741,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.DocumentIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_document` returns the object of the icon_document resource",
 			signature:   "icon_document() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_document() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_document_print",
@@ -756,12 +756,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.DocumentPrintIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_document_print` returns the object of the icon_document_print resource",
 			signature:   "icon_document_print() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_document_print() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_document_save",
@@ -771,12 +771,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.DocumentSaveIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_document_save` returns the object of the icon_document_save resource",
 			signature:   "icon_document_save() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_document_save() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_download",
@@ -786,12 +786,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.DownloadIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_download` returns the object of the icon_download resource",
 			signature:   "icon_download() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_download() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_error",
@@ -801,12 +801,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ErrorIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_error` returns the object of the icon_error resource",
 			signature:   "icon_error() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_error() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_file_application",
@@ -816,12 +816,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FileApplicationIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_file_application` returns the object of the icon_file_application resource",
 			signature:   "icon_file_application() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_file_application() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_file_audio",
@@ -831,12 +831,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FileAudioIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_file_audio` returns the object of the icon_file_audio resource",
 			signature:   "icon_file_audio() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_file_audio() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_file",
@@ -846,12 +846,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FileIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_file` returns the object of the icon_file resource",
 			signature:   "icon_file() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_file() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_file_image",
@@ -861,12 +861,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FileImageIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_file_image` returns the object of the icon_file_image resource",
 			signature:   "icon_file_image() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_file_image() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_file_text",
@@ -876,12 +876,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FileTextIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_file_text` returns the object of the icon_file_text resource",
 			signature:   "icon_file_text() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_file_text() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_file_video",
@@ -891,12 +891,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FileVideoIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_file_video` returns the object of the icon_file_video resource",
 			signature:   "icon_file_video() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_file_video() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_folder",
@@ -906,12 +906,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FolderIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_folder` returns the object of the icon_folder resource",
 			signature:   "icon_folder() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_folder() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_folder_new",
@@ -921,12 +921,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FolderNewIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_folder_new` returns the object of the icon_folder_new resource",
 			signature:   "icon_folder_new() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_folder_new() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_folder_open",
@@ -936,12 +936,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.FolderOpenIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_folder_open` returns the object of the icon_folder_open resource",
 			signature:   "icon_folder_open() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_folder_open() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_grid",
@@ -951,12 +951,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.GridIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_grid` returns the object of the icon_grid resource",
 			signature:   "icon_grid() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_grid() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_help",
@@ -966,12 +966,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.HelpIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_help` returns the object of the icon_help resource",
 			signature:   "icon_help() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_help() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_history",
@@ -981,12 +981,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.HistoryIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_history` returns the object of the icon_history resource",
 			signature:   "icon_history() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_history() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_home",
@@ -996,12 +996,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.HomeIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_home` returns the object of the icon_home resource",
 			signature:   "icon_home() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_home() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_info",
@@ -1011,12 +1011,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.InfoIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_info` returns the object of the icon_info resource",
 			signature:   "icon_info() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_info() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_list",
@@ -1026,12 +1026,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ListIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_list` returns the object of the icon_list resource",
 			signature:   "icon_list() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_list() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_login",
@@ -1041,12 +1041,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.LoginIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_login` returns the object of the icon_login resource",
 			signature:   "icon_login() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_login() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_logout",
@@ -1056,12 +1056,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.LogoutIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_logout` returns the object of the icon_logout resource",
 			signature:   "icon_logout() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_logout() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_mail_attachment",
@@ -1071,12 +1071,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MailAttachmentIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_mail_attachment` returns the object of the icon_mail_attachment resource",
 			signature:   "icon_mail_attachment() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_mail_attachment() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_mail_compose",
@@ -1086,12 +1086,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MailComposeIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_mail_compose` returns the object of the icon_mail_compose resource",
 			signature:   "icon_mail_compose() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_mail_compose() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_mail_forward",
@@ -1101,12 +1101,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MailForwardIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_mail_forward` returns the object of the icon_mail_forward resource",
 			signature:   "icon_mail_forward() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_mail_forward() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_mail_reply_all",
@@ -1116,12 +1116,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MailReplyAllIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_mail_reply_all` returns the object of the icon_mail_reply_all resource",
 			signature:   "icon_mail_reply_all() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_mail_reply_all() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_mail_reply",
@@ -1131,12 +1131,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MailReplyIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_mail_reply` returns the object of the icon_mail_reply resource",
 			signature:   "icon_mail_reply() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_mail_reply() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_mail_send",
@@ -1146,12 +1146,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MailSendIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_mail_send` returns the object of the icon_mail_send resource",
 			signature:   "icon_mail_send() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_mail_send() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_fast_forward",
@@ -1161,12 +1161,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaFastForwardIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_fast_forward` returns the object of the icon_media_fast_forward resource",
 			signature:   "icon_media_fast_forward() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_fast_forward() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_fast_rewind",
@@ -1176,12 +1176,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaFastRewindIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_fast_rewind` returns the object of the icon_media_fast_rewind resource",
 			signature:   "icon_media_fast_rewind() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_fast_rewind() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_music",
@@ -1191,12 +1191,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaMusicIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_music` returns the object of the icon_media_music resource",
 			signature:   "icon_media_music() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_music() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_pause",
@@ -1206,12 +1206,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaPauseIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_pause` returns the object of the icon_media_pause resource",
 			signature:   "icon_media_pause() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_pause() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_photo",
@@ -1221,12 +1221,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaPhotoIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_photo` returns the object of the icon_media_photo resource",
 			signature:   "icon_media_photo() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_photo() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_play",
@@ -1236,12 +1236,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaPlayIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_play` returns the object of the icon_media_play resource",
 			signature:   "icon_media_play() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_play() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_record",
@@ -1251,12 +1251,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaRecordIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_record` returns the object of the icon_media_record resource",
 			signature:   "icon_media_record() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_record() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_replay",
@@ -1266,12 +1266,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaReplayIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_replay` returns the object of the icon_media_replay resource",
 			signature:   "icon_media_replay() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_replay() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_skip_next",
@@ -1281,12 +1281,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaSkipNextIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_skip_next` returns the object of the icon_media_skip_next resource",
 			signature:   "icon_media_skip_next() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_skip_next() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_skip_previous",
@@ -1296,12 +1296,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaSkipPreviousIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_skip_previous` returns the object of the icon_media_skip_previous resource",
 			signature:   "icon_media_skip_previous() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_skip_previous() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_stop",
@@ -1311,12 +1311,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaStopIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_stop` returns the object of the icon_media_stop resource",
 			signature:   "icon_media_stop() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_stop() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_media_video",
@@ -1326,12 +1326,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MediaVideoIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_media_video` returns the object of the icon_media_video resource",
 			signature:   "icon_media_video() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_media_video() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_menu_drop_down",
@@ -1341,12 +1341,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MenuDropDownIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_menu_drop_down` returns the object of the icon_menu_drop_down resource",
 			signature:   "icon_menu_drop_down() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_menu_drop_down() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_menu_drop_up",
@@ -1356,12 +1356,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MenuDropUpIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_menu_drop_up` returns the object of the icon_menu_drop_up resource",
 			signature:   "icon_menu_drop_up() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_menu_drop_up() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_menu_expand",
@@ -1371,12 +1371,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MenuExpandIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_menu_expand` returns the object of the icon_menu_expand resource",
 			signature:   "icon_menu_expand() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_menu_expand() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_menu",
@@ -1386,12 +1386,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MenuIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_menu` returns the object of the icon_menu resource",
 			signature:   "icon_menu() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_menu() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_more_horizontal",
@@ -1401,12 +1401,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MoreHorizontalIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_more_horizontal` returns the object of the icon_more_horizontal resource",
 			signature:   "icon_more_horizontal() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_more_horizontal() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_more_vertical",
@@ -1416,12 +1416,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MoreVerticalIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_more_vertical` returns the object of the icon_more_vertical resource",
 			signature:   "icon_more_vertical() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_more_vertical() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_move_down",
@@ -1431,12 +1431,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MoveDownIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_move_down` returns the object of the icon_move_down resource",
 			signature:   "icon_move_down() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_move_down() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_move_up",
@@ -1446,12 +1446,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.MoveUpIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_move_up` returns the object of the icon_move_up resource",
 			signature:   "icon_move_up() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_move_up() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_navigate_back",
@@ -1461,12 +1461,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.NavigateBackIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_navigate_back` returns the object of the icon_navigate_back resource",
 			signature:   "icon_navigate_back() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_navigate_back() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_navigate_next",
@@ -1476,12 +1476,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.NavigateNextIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_navigate_next` returns the object of the icon_navigate_next resource",
 			signature:   "icon_navigate_next() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_navigate_next() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_question",
@@ -1491,12 +1491,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.QuestionIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_question` returns the object of the icon_question resource",
 			signature:   "icon_question() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_question() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_radio_button_checked",
@@ -1506,12 +1506,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.RadioButtonCheckedIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_radio_button_checked` returns the object of the icon_radio_button_checked resource",
 			signature:   "icon_radio_button_checked() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_radio_button_checked() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_radio_button",
@@ -1521,12 +1521,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.RadioButtonIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_radio_button` returns the object of the icon_radio_button resource",
 			signature:   "icon_radio_button() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_radio_button() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_search",
@@ -1536,12 +1536,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.SearchIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_search` returns the object of the icon_search resource",
 			signature:   "icon_search() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_search() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_search_replace",
@@ -1551,12 +1551,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.SearchReplaceIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_search_replace` returns the object of the icon_search_replace resource",
 			signature:   "icon_search_replace() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_search_replace() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_settings",
@@ -1566,12 +1566,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.SettingsIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_settings` returns the object of the icon_settings resource",
 			signature:   "icon_settings() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_settings() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_storage",
@@ -1581,12 +1581,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.StorageIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_storage` returns the object of the icon_storage resource",
 			signature:   "icon_storage() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_storage() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_upload",
@@ -1596,12 +1596,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.UploadIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_upload` returns the object of the icon_upload resource",
 			signature:   "icon_upload() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_upload() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_view_full_screen",
@@ -1611,12 +1611,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ViewFullScreenIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_view_full_screen` returns the object of the icon_view_full_screen resource",
 			signature:   "icon_view_full_screen() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_view_full_screen() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_view_refresh",
@@ -1626,12 +1626,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ViewRefreshIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_view_refresh` returns the object of the icon_view_refresh resource",
 			signature:   "icon_view_refresh() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_view_refresh() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_view_restore",
@@ -1641,12 +1641,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ViewRestoreIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_view_restore` returns the object of the icon_view_restore resource",
 			signature:   "icon_view_restore() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_view_restore() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_visibility",
@@ -1656,12 +1656,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.VisibilityIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_visibility` returns the object of the icon_visibility resource",
 			signature:   "icon_visibility() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_visibility() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_visibility_off",
@@ -1671,12 +1671,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.VisibilityOffIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_visibility_off` returns the object of the icon_visibility_off resource",
 			signature:   "icon_visibility_off() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_visibility_off() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_volume_down",
@@ -1686,12 +1686,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.VolumeDownIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_volume_down` returns the object of the icon_volume_down resource",
 			signature:   "icon_volume_down() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_volume_down() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_volume_mute",
@@ -1701,12 +1701,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.VolumeMuteIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_volume_mute` returns the object of the icon_volume_mute resource",
 			signature:   "icon_volume_mute() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_volume_mute() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_volume_up",
@@ -1716,12 +1716,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.VolumeUpIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_volume_up` returns the object of the icon_volume_up resource",
 			signature:   "icon_volume_up() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_volume_up() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_warning",
@@ -1731,12 +1731,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.WarningIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_warning` returns the object of the icon_warning resource",
 			signature:   "icon_warning() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_warning() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_zoom_fit",
@@ -1746,12 +1746,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ZoomFitIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_zoom_fit` returns the object of the icon_zoom_fit resource",
 			signature:   "icon_zoom_fit() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_zoom_fit() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_zoom_in",
@@ -1761,12 +1761,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ZoomInIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_zoom_in` returns the object of the icon_zoom_in resource",
 			signature:   "icon_zoom_in() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_zoom_in() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_zoom_out",
@@ -1776,72 +1776,72 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(theme.ZoomOutIcon())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_zoom_out` returns the object of the icon_zoom_out resource",
 			signature:   "icon_zoom_out() -> GoObj[fyne.Resource]",
 			errors:      "InvalidArgCount",
 			example:     "icon_zoom_out() -> GoObj[fyne.Resouce]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_button",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`button` returns a ui button widget object with a string label and an onclick function handler",
 			signature:   "button(label: str, fn: fun()) -> GoObj[fyne.CanvasObject](Value: *widget.Button)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "button('Click Me!', || => {println('clicked')}) => GoObj[fyne.CanvasObject](Value: *widget.Button)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_check_box",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`check_box` returns a ui check_box widget object with a string label and an onchecked function handler",
 			signature:   "check_box(label: str, fn: fun(is_checked: bool)) -> GoObj[fyne.CanvasObject](Value: *widget.Check)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "check_box('Check Me!', |e| => {println('checked? #{e}')}) => GoObj[fyne.CanvasObject](Value: *widget.Check)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_radio_group",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`radio_group` returns a ui radio_group widget object with a list of string radio labels and an onchecked function handler",
 			signature:   "radio_group(labels: list[str], fn: fun(checked_label: str)) -> GoObj[fyne.CanvasObject](Value: *widget.RadioGroup)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "radio_group(['Check Me 1!', 'Check Me 2!'], |e| => {println('checked #{e}')}) => GoObj[fyne.CanvasObject](Value: *widget.RadioGroup)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_option_select",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`option_select` returns a ui option_select widget object with a list of string options and an onchecked function handler",
 			signature:   "option_select(labels: list[str], fn: fun(checked_option: str)) -> GoObj[fyne.CanvasObject](Value: *widget.Select)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "option_select(['Check Me 1!', 'Check Me 2!'], |e| => {println('checked #{e}')}) => GoObj[fyne.CanvasObject](Value: *widget.Select)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_form",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`form` returns a ui form widget object with the given list of labels and widgets, and a submit function",
 			signature:   "form(elements: list[{'label': str, 'widget': GoObj[fyne.CanvasObject]}]=[], fn: fun()) -> GoObj[fyne.CanvasObject](Value: *widget.Form)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "form(|| => {println('submit')}) => GoObj[fyne.CanvasObject](Value: *widget.Form)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_toolbar_action",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`toolbar.action()`: `toolbar_action` returns a ui toolbar_action widget object which can be added to a toolbar when given a resource a function to execute on action",
 			signature:   "toolbar_action(res: GoObj[fyne.Resource], fn: fun()) -> GoObj[widget.ToolbarItem](Value: *widget.ToolbarAction)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "toolbar_action(icon.computer, || => {println('action!')}) => GoObj[widget.ToolbarItem](Value: *widget.ToolbarAction)",
-		}.String(),
+		},
 	},
 	// --- Expanded fyne coverage ---
 	{
@@ -1852,12 +1852,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewSeparator())
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`separator` returns a horizontal/vertical separator widget (adapts to layout orientation)",
 			signature:   "separator() -> GoObj[fyne.CanvasObject](Value: *widget.Separator)",
 			errors:      "InvalidArgCount",
 			example:     "separator() => GoObj[fyne.CanvasObject](Value: *widget.Separator)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_hyperlink",
@@ -1879,12 +1879,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewHyperlink(text, u))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`hyperlink` returns a clickable hyperlink widget that opens the given URL (or triggers OnTapped if overridden via hyperlink_with_handler)",
 			signature:   "hyperlink(text: str, url: str) -> GoObj[fyne.CanvasObject](Value: *widget.Hyperlink)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "hyperlink('Fyne', 'https://fyne.io') => GoObj[fyne.CanvasObject](Value: *widget.Hyperlink)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_icon_widget",
@@ -1901,12 +1901,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewIcon(r.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`icon_widget` returns an icon widget displaying the given fyne.Resource",
 			signature:   "icon_widget(res: GoObj[fyne.Resource]) -> GoObj[fyne.CanvasObject](Value: *widget.Icon)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "icon_widget(icon.home) => GoObj[fyne.CanvasObject](Value: *widget.Icon)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_card",
@@ -1931,12 +1931,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewCard(title, subtitle, c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`card` returns a card widget grouping title, subtitle and content with shadow",
 			signature:   "card(title: str, subtitle: str, content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *widget.Card)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "card('Title', 'Subtitle', label('hi')) => GoObj[fyne.CanvasObject](Value: *widget.Card)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_accordion_item",
@@ -1958,12 +1958,12 @@ var UiBuiltins = []*Builtin{
 			item := widget.NewAccordionItem(title, c.Value)
 			return NewGoObj(item)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`accordion_item` creates an accordion item with title and detail content",
 			signature:   "accordion_item(title: str, detail: GoObj[fyne.CanvasObject]) -> GoObj[*widget.AccordionItem]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "accordion_item('Section', label('detail')) => GoObj[*widget.AccordionItem]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_accordion",
@@ -1988,12 +1988,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewAccordion(items...))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`accordion` returns an accordion widget displaying collapsible items",
 			signature:   "accordion(items: list[GoObj[*widget.AccordionItem]]) -> GoObj[fyne.CanvasObject](Value: *widget.Accordion)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "accordion([accordion_item('A', label('hi'))]) => GoObj[fyne.CanvasObject](Value: *widget.Accordion)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_tab_item",
@@ -2014,12 +2014,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(container.NewTabItem(text, c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`tab_item` creates a tab item with text and content for use in tabs",
 			signature:   "tab_item(text: str, content: GoObj[fyne.CanvasObject]) -> GoObj[*container.TabItem]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "tab_item('Tab1', label('content')) => GoObj[*container.TabItem]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_tab_item_with_icon",
@@ -2047,12 +2047,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(container.NewTabItemWithIcon(text, r.Value, c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`tab_item_with_icon` creates a tab item with text, icon and content",
 			signature:   "tab_item_with_icon(text: str, icon: GoObj[fyne.Resource], content: GoObj[fyne.CanvasObject]) -> GoObj[*container.TabItem]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "tab_item_with_icon('Home', icon.home, label('hi')) => GoObj[*container.TabItem]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_tabs",
@@ -2077,12 +2077,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewAppTabs(items...))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`tabs` returns an app-tabs container with the given tab items (top bar, overflow menu)",
 			signature:   "tabs(items: list[GoObj[*container.TabItem]]) -> GoObj[fyne.CanvasObject](Value: *container.AppTabs)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "tabs([tab_item('A', label('hi'))]) => GoObj[fyne.CanvasObject](Value: *container.AppTabs)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_doc_tabs",
@@ -2107,12 +2107,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewDocTabs(items...))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`doc_tabs` returns a document-tabs container (closable tabs, typically for editors)",
 			signature:   "doc_tabs(items: list[GoObj[*container.TabItem]]) -> GoObj[fyne.CanvasObject](Value: *container.DocTabs)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "doc_tabs([tab_item('Doc1', label('hi'))]) => GoObj[fyne.CanvasObject](Value: *container.DocTabs)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_scroll",
@@ -2129,12 +2129,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewScroll(c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`scroll` wraps content in a scroll container (both directions, auto scrollbars)",
 			signature:   "scroll(content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *container.Scroll)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "scroll(label('long')) => GoObj[fyne.CanvasObject](Value: *container.Scroll)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_hscroll",
@@ -2151,12 +2151,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewHScroll(c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`hscroll` wraps content in a horizontal-only scroll container",
 			signature:   "hscroll(content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *container.Scroll)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "hscroll(label('wide')) => GoObj[fyne.CanvasObject](Value: *container.Scroll)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_vscroll",
@@ -2173,12 +2173,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewVScroll(c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`vscroll` wraps content in a vertical-only scroll container",
 			signature:   "vscroll(content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *container.Scroll)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "vscroll(col([...])) => GoObj[fyne.CanvasObject](Value: *container.Scroll)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_hsplit",
@@ -2202,12 +2202,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewHSplit(a.Value, b.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`hsplit` returns a horizontally split container with draggable divider (left/right resizable)",
 			signature:   "hsplit(left: GoObj[fyne.CanvasObject], right: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *container.Split)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "hsplit(label('left'), label('right')) => GoObj[fyne.CanvasObject](Value: *container.Split)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_vsplit",
@@ -2231,12 +2231,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewVSplit(a.Value, b.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`vsplit` returns a vertically split container with draggable divider (top/bottom resizable)",
 			signature:   "vsplit(top: GoObj[fyne.CanvasObject], bottom: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *container.Split)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "vsplit(label('top'), label('bottom')) => GoObj[fyne.CanvasObject](Value: *container.Split)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_border",
@@ -2283,12 +2283,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewBorder(top, bottom, left, right, center.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`border` returns a border layout container (optional top/bottom/left/right plus mandatory center content)",
 			signature:   "border(top: GoObj[fyne.CanvasObject]|null, bottom: GoObj[fyne.CanvasObject]|null, left: GoObj[fyne.CanvasObject]|null, right: GoObj[fyne.CanvasObject]|null, center: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "border(label('top'), null, null, null, label('center')) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_center",
@@ -2305,12 +2305,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewCenter(c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`center` returns a centered container with the content centered both horizontally and vertically",
 			signature:   "center(content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "center(label('hi')) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_padded",
@@ -2327,12 +2327,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewPadded(c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`padded` returns a container with theme padding around the content",
 			signature:   "padded(content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "padded(label('hi')) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_stack",
@@ -2357,12 +2357,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewStack(objs...))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`stack` returns a stacked container (children drawn on top of each other)",
 			signature:   "stack(children: list[GoObj[fyne.CanvasObject]]) -> GoObj[fyne.CanvasObject](Value: *fyne.Container)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "stack([label('a'), label('b')]) => GoObj[fyne.CanvasObject](Value: *fyne.Container)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_rectangle",
@@ -2379,12 +2379,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewRectangle(co.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_rectangle` creates a canvas rectangle primitive filled with the given color",
 			signature:   "canvas_rectangle(color: GoObj[color.RGBA]) -> GoObj[fyne.CanvasObject](Value: *canvas.Rectangle)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_rectangle(new_color(255,0,0,255)) => GoObj[fyne.CanvasObject](Value: *canvas.Rectangle)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_circle",
@@ -2401,12 +2401,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewCircle(co.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_circle` creates a canvas circle primitive filled with the given color",
 			signature:   "canvas_circle(color: GoObj[color.RGBA]) -> GoObj[fyne.CanvasObject](Value: *canvas.Circle)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_circle(new_color(0,255,0,255)) => GoObj[fyne.CanvasObject](Value: *canvas.Circle)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_line",
@@ -2423,12 +2423,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewLine(co.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_line` creates a canvas line primitive stroked with the given color",
 			signature:   "canvas_line(color: GoObj[color.RGBA]) -> GoObj[fyne.CanvasObject](Value: *canvas.Line)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_line(new_color(0,0,255,255)) => GoObj[fyne.CanvasObject](Value: *canvas.Line)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_text",
@@ -2462,12 +2462,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](t)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_text` creates a canvas text primitive with optional text size",
 			signature:   "canvas_text(text: str, color: GoObj[color.RGBA], size: int|float=theme.TextSize) -> GoObj[fyne.CanvasObject](Value: *canvas.Text)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_text('hello', new_color(0,0,0,255), 14) => GoObj[fyne.CanvasObject](Value: *canvas.Text)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_rich_text",
@@ -2482,12 +2482,12 @@ var UiBuiltins = []*Builtin{
 			rt := widget.NewRichTextFromMarkdown(txt)
 			return NewGoObj[fyne.CanvasObject](rt)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rich_text` creates a rich text widget rendering the given markdown string (headings, bold, links, etc.)",
 			signature:   "rich_text(markdown: str) -> GoObj[fyne.CanvasObject](Value: *widget.RichText)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "rich_text('# Hello') => GoObj[fyne.CanvasObject](Value: *widget.RichText)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_slider_get_value",
@@ -2509,12 +2509,12 @@ var UiBuiltins = []*Builtin{
 				return newError("`slider_get_value` error: object is not a slider. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`slider_get_value` returns the current float value of a slider widget",
 			signature:   "slider_get_value(s: GoObj[fyne.CanvasObject](Value: *widget.Slider)) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "slider_get_value(s) => 0.5",
-		}.String(),
+		},
 	},
 	{
 		Name: "_slider_set_value",
@@ -2546,52 +2546,52 @@ var UiBuiltins = []*Builtin{
 				return newError("`slider_set_value` error: object is not a slider. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`slider_set_value` sets the float value of a slider widget",
 			signature:   "slider_set_value(s: GoObj[fyne.CanvasObject](Value: *widget.Slider), value: float|int) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "slider_set_value(s, 1.0) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_slider",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`slider` returns a slider widget with min, max, and an on_change handler receiving the float value",
 			signature:   "slider(min: float|int, max: float|int, value: float|int, fn: fun(value: float)) -> GoObj[fyne.CanvasObject](Value: *widget.Slider)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "slider(0, 100, 50, |v| => {println(v)}) => GoObj[fyne.CanvasObject](Value: *widget.Slider)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_check_group",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`check_group` returns a check_group widget (multi-select checkboxes) with options and an on_change handler receiving list[str]",
 			signature:   "check_group(options: list[str], fn: fun(selected: list[str])) -> GoObj[fyne.CanvasObject](Value: *widget.CheckGroup)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "check_group(['a','b'], |v| => {println(v)}) => GoObj[fyne.CanvasObject](Value: *widget.CheckGroup)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_select_entry",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`select_entry` returns an editable select entry (combo box) with options and an on_change handler",
 			signature:   "select_entry(options: list[str], fn: fun(value: str)) -> GoObj[fyne.CanvasObject](Value: *widget.SelectEntry)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "select_entry(['a','b'], |v| => {println(v)}) => GoObj[fyne.CanvasObject](Value: *widget.SelectEntry)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_hyperlink_with_handler",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`hyperlink_with_handler` returns a hyperlink widget with a custom tap handler instead of opening URL",
 			signature:   "hyperlink_with_handler(text: str, url: str, fn: fun()) -> GoObj[fyne.CanvasObject](Value: *widget.Hyperlink)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "hyperlink_with_handler('click', 'https://example.com', || => {println('tapped')}) => GoObj[fyne.CanvasObject](Value: *widget.Hyperlink)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_image",
@@ -2616,12 +2616,12 @@ var UiBuiltins = []*Builtin{
 			img.FillMode = canvas.ImageFillOriginal
 			return NewGoObj[fyne.CanvasObject](img)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_image` creates an image canvas object from a file path (PNG/JPEG/SVG) or image bytes",
 			signature:   "canvas_image(path_or_img_bytes: str|bytes) -> GoObj[fyne.CanvasObject](Value: *canvas.Image)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "canvas_image('./photo.png') => GoObj[fyne.CanvasObject](Value: *canvas.Image)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_arc",
@@ -2659,12 +2659,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewArc(start, end, cutout, co.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_arc` creates an arc/circle-sector canvas primitive (degrees, cutout 0..1)",
 			signature:   "canvas_arc(color: GoObj[color.RGBA], startAngle: float|int, endAngle: float|int, cutout: float|int) -> GoObj[fyne.CanvasObject](Value: *canvas.Arc)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_arc(new_color(255,0,0,255), 0, 270, 0.3) => GoObj[fyne.CanvasObject](Value: *canvas.Arc)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_polygon",
@@ -2688,12 +2688,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewPolygon(sides, co.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_polygon` creates a regular polygon canvas primitive (n sides)",
 			signature:   "canvas_polygon(sides: int, color: GoObj[color.RGBA]) -> GoObj[fyne.CanvasObject](Value: *canvas.Polygon)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "canvas_polygon(6, new_color(0,0,255,255)) => GoObj[fyne.CanvasObject](Value: *canvas.Polygon)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_text_grid",
@@ -2707,12 +2707,12 @@ var UiBuiltins = []*Builtin{
 			txt := args[0].(*Stringo).Value
 			return NewGoObj[fyne.CanvasObject](widget.NewTextGridFromString(txt))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`text_grid` creates a monospace text grid widget (terminal/code view) from a string",
 			signature:   "text_grid(content: str) -> GoObj[fyne.CanvasObject](Value: *widget.TextGrid)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "text_grid('hello\\nworld') => GoObj[fyne.CanvasObject](Value: *widget.TextGrid)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_activity",
@@ -2724,12 +2724,12 @@ var UiBuiltins = []*Builtin{
 			a.Start()
 			return NewGoObj[fyne.CanvasObject](a)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`activity` creates an activity indicator (spinning dots, auto-started)",
 			signature:   "activity() -> GoObj[fyne.CanvasObject](Value: *widget.Activity)",
 			errors:      "InvalidArgCount",
 			example:     "activity() => GoObj[fyne.CanvasObject](Value: *widget.Activity)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_activity_start",
@@ -2752,12 +2752,12 @@ var UiBuiltins = []*Builtin{
 				return newError("`activity_start` error: not an activity. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`activity_start` starts the activity indicator animation",
 			signature:   "activity_start(a: GoObj[fyne.CanvasObject](Value: *widget.Activity)) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "activity_start(a) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_activity_stop",
@@ -2780,12 +2780,12 @@ var UiBuiltins = []*Builtin{
 				return newError("`activity_stop` error: not an activity. got=%T", x)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`activity_stop` stops the activity indicator animation",
 			signature:   "activity_stop(a: GoObj[fyne.CanvasObject](Value: *widget.Activity)) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "activity_stop(a) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_inner_window",
@@ -2806,12 +2806,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](container.NewInnerWindow(title, c.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`inner_window` creates a draggable inner window with title and content",
 			signature:   "inner_window(title: str, content: GoObj[fyne.CanvasObject]) -> GoObj[fyne.CanvasObject](Value: *container.InnerWindow)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "inner_window('Title', label('hi')) => GoObj[fyne.CanvasObject](Value: *container.InnerWindow)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_file_icon",
@@ -2834,42 +2834,42 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](widget.NewFileIcon(parsed))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`file_icon` creates an icon widget for a file URI (auto picks icon by extension)",
 			signature:   "file_icon(uri: str) -> GoObj[fyne.CanvasObject](Value: *widget.FileIcon)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "file_icon('file:///tmp/photo.png') => GoObj[fyne.CanvasObject](Value: *widget.FileIcon)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_calendar",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`calendar` returns a calendar widget with onChanged handler receiving the selected date string (YYYY-MM-DD)",
 			signature:   "calendar(initialDate: str='now', fn: fun(date: str)) -> GoObj[fyne.CanvasObject](Value: *widget.Calendar)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "calendar('2026-01-01', |d| => {println(d)}) => GoObj[fyne.CanvasObject](Value: *widget.Calendar)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_list",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`list` returns a virtualized scrolling list of strings with onSelected handler receiving (index: int, value: str)",
 			signature:   "list(items: list[str], fn: fun(index: int, value: str)) -> GoObj[fyne.CanvasObject](Value: *widget.List)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "list(['a','b'], |i,v| => {println(i, v)}) => GoObj[fyne.CanvasObject](Value: *widget.List)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_table",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`table` returns a table widget from a 2D string array with onSelected handler receiving (row: int, col: int, value: str)",
 			signature:   "table(data: list[list[str]], fn: fun(row: int, col: int, value: str)) -> GoObj[fyne.CanvasObject](Value: *widget.Table)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "table([['a','b'],['c','d']], |r,c,v| => {println(r,c,v)}) => GoObj[fyne.CanvasObject](Value: *widget.Table)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_linear_gradient",
@@ -2901,12 +2901,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewLinearGradient(c1.Value, c2.Value, angle))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_linear_gradient` creates a linear gradient canvas object (angle in degrees)",
 			signature:   "canvas_linear_gradient(start: GoObj[color.RGBA], end: GoObj[color.RGBA], angle: float|int) -> GoObj[fyne.CanvasObject](Value: *canvas.LinearGradient)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_linear_gradient(new_color(255,0,0,255), new_color(0,0,255,255), 90) => GoObj[fyne.CanvasObject](Value: *canvas.LinearGradient)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_radial_gradient",
@@ -2930,12 +2930,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewRadialGradient(c1.Value, c2.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_radial_gradient` creates a radial gradient canvas object (center outward)",
 			signature:   "canvas_radial_gradient(start: GoObj[color.RGBA], end: GoObj[color.RGBA]) -> GoObj[fyne.CanvasObject](Value: *canvas.RadialGradient)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_radial_gradient(new_color(255,255,0,255), new_color(255,0,0,0)) => GoObj[fyne.CanvasObject](Value: *canvas.RadialGradient)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_canvas_square",
@@ -2952,12 +2952,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj[fyne.CanvasObject](canvas.NewRectangle(co.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`canvas_square` creates a square rectangle (1:1 aspect) canvas primitive",
 			signature:   "canvas_square(color: GoObj[color.RGBA]) -> GoObj[fyne.CanvasObject](Value: *canvas.Rectangle)",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "canvas_square(new_color(128,0,128,255)) => GoObj[fyne.CanvasObject](Value: *canvas.Rectangle)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_dialog_info",
@@ -2988,62 +2988,62 @@ var UiBuiltins = []*Builtin{
 			})
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dialog_info` shows a simple information dialog with OK button (non-blocking)",
 			signature:   "dialog_info(title: str, message: str) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "dialog_info('Info', 'Hello') => null (shows window)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_grid_wrap",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`grid_wrap` returns a wrapping grid of strings with onSelected handler receiving (index: int, value: str)",
 			signature:   "grid_wrap(items: list[str], fn: fun(index: int, value: str)) -> GoObj[fyne.CanvasObject](Value: *widget.GridWrap)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "grid_wrap(['a','b','c'], |i,v| => {println(i, v)}) => GoObj[fyne.CanvasObject](Value: *widget.GridWrap)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_tree",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`tree` returns a hierarchical tree widget from map[str]list[str] (parent->children) with onSelected handler receiving (uid: str)",
 			signature:   "tree(data: map[str]list[str], root: str, fn: fun(uid: str)) -> GoObj[fyne.CanvasObject](Value: *widget.Tree)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "tree({ '': ['a','b'], 'a': ['a1'] }, '', |uid| => {println(uid)}) => GoObj[fyne.CanvasObject](Value: *widget.Tree)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_dialog_confirm",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dialog_confirm` shows a confirm dialog with Yes/No, calling handler with bool result",
 			signature:   "dialog_confirm(title: str, message: str, fn: fun(confirmed: bool)) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dialog_confirm('Confirm', 'Are you sure?', |v| => {println(v)}) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_dialog_file_open",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`dialog_file_open` shows a file-open picker returning chosen path to handler (empty string if cancelled)",
 			signature:   "dialog_file_open(fn: fun(path: str)) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "dialog_file_open(|p| => {println(p)}) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_menu_item",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`menu_item` creates a fyne menu item with label and action handler",
 			signature:   "menu_item(label: str, fn: fun()) -> GoObj[*fyne.MenuItem]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "menu_item('Open', || => {println('open')}) => GoObj[*fyne.MenuItem]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_menu",
@@ -3072,12 +3072,12 @@ var UiBuiltins = []*Builtin{
 			}
 			return NewGoObj(fyne.NewMenu(label, items...))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`menu` creates a fyne menu with label and list of menu items",
 			signature:   "menu(label: str, items: list[GoObj[*fyne.MenuItem]]) -> GoObj[*fyne.Menu]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "menu('File', [menu_item('Open', ||=>{})]) => GoObj[*fyne.Menu]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_main_menu",
@@ -3109,11 +3109,11 @@ var UiBuiltins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_main_menu` sets the application main menu from a list of menus (must be called after window creation, ideally before Show)",
 			signature:   "set_main_menu(menus: list[GoObj[*fyne.Menu]]) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_main_menu([menu('File', [menu_item('Quit', ||=>{})])]) => null",
-		}.String(),
+		},
 	},
 }

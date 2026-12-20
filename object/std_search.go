@@ -62,12 +62,12 @@ var SearchBuiltins = []*Builtin{
 				return &Stringo{Value: result}
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`by_xpath` finds the string based on an xpath query from the given html",
 			signature:   "by_xpath(str_to_search: str, str_query: str, should_find_one: bool) -> list[str]|str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "by_xpath('<html><div id='abc'>123</div></html>', '//*[@id='abc']', true) => '<div id='abc'>123</div>'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_by_regex",
@@ -111,11 +111,11 @@ var SearchBuiltins = []*Builtin{
 				return &Stringo{Value: result}
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`by_regex` finds the string given a regex or string to search with",
 			signature:   "by_regex(str_to_search: str, query: str|regex, should_find_one: bool) -> list[str]|str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "by_regex('abc', r/abc/, true) => 'abc'",
-		}.String(),
+		},
 	},
 }

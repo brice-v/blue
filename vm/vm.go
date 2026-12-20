@@ -823,9 +823,9 @@ func (vm *VM) Run() error {
 								Name:    definition.Name,
 								Module:  modName,
 								Fun:     GetStdBuiltinWithVm(modName, definition.Name, vm),
-								HelpStr: definition.HelpStr,
 								Mutates: definition.Mutates,
 							}
+							builtin.CopyHelpFrom(definition)
 							if vm.builtinObjs == nil {
 								vm.builtinObjs = make(map[string]*object.Builtin)
 							}
@@ -842,9 +842,9 @@ func (vm *VM) Run() error {
 								Name:    definition.Name,
 								Module:  "core",
 								Fun:     GetBuiltinFunWithVm(definition.Name, vm),
-								HelpStr: definition.HelpStr,
 								Mutates: definition.Mutates,
 							}
+							builtin.CopyHelpFrom(definition)
 							if vm.builtinObjs == nil {
 								vm.builtinObjs = make(map[string]*object.Builtin)
 							}

@@ -15,7 +15,7 @@ func TestMlRegistry(t *testing.T) {
 		if b.Name == "" {
 			t.Fatalf("ml builtin with empty name")
 		}
-		if b.HelpStr == "" {
+		if b.HelpText() == "" {
 			t.Errorf("ml builtin %q has no help string", b.Name)
 		}
 		if seen[b.Name] {
@@ -35,8 +35,8 @@ func TestMlRegistry(t *testing.T) {
 func TestMlHelpFormat(t *testing.T) {
 	for _, b := range MlBuiltins {
 		for _, want := range []string{"Signature:", "Error(s):", "Example(s):"} {
-			if !strings.Contains(b.HelpStr, want) {
-				t.Errorf("ml builtin %q help missing %q:\n%s", b.Name, want, b.HelpStr)
+			if !strings.Contains(b.HelpText(), want) {
+				t.Errorf("ml builtin %q help missing %q:\n%s", b.Name, want, b.HelpText())
 			}
 		}
 	}

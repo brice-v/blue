@@ -156,32 +156,32 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`_get_` returns the item at the index specified for the given iterable",
 			signature:   "_get_(arg: list|str|map|set, index: int, with_index: bool=false) -> any",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "_get([1,2,3], 2) => 3",
-		}.String(),
+		},
 	},
 	{
 		Name: "println",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`println` returns NULL and prints each of args on a new line",
 			signature:   "println(args... : any...) -> null",
 			errors:      "None",
 			example:     "println(1,2,3) => null\n    STDOUT: 1\\n2\\n3\\n",
-		}.String(),
+		},
 	},
 	{
 		Name: "print",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`print` returns NULL and prints each of args",
 			signature:   "print(args... : any...) -> null",
 			errors:      "None",
 			example:     "print(1,2,3) => null\n    STDOUT: 123",
-		}.String(),
+		},
 	},
 	{
 		Name: "help",
@@ -191,12 +191,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: args[0].Help()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`help` returns the help STRING for a given OBJECT",
 			signature:   "help(arg: any) -> str",
 			errors:      "None",
 			example:     "help(print) => `prints help string for print builtin function`",
-		}.String(),
+		},
 	},
 	{
 		Name: "new",
@@ -209,12 +209,12 @@ var Builtins = []*Builtin{
 			}
 			return args[0].Clone()
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new` returns a cloned MAP object from the given arg",
 			signature:   "new(arg: map|list|set) -> map|list|set",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "new({'x': 1}) => {'x': 1}",
-		}.String(),
+		},
 	},
 	{
 		Name: "keys",
@@ -235,12 +235,12 @@ var Builtins = []*Builtin{
 			}
 			return returnList
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`keys` returns a LIST of key objects from given arg",
 			signature:   "keys(arg: map) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "keys({'a': 1, 'B': 2}) => ['a', 'B']",
-		}.String(),
+		},
 	},
 	{
 		Name: "values",
@@ -261,12 +261,12 @@ var Builtins = []*Builtin{
 			}
 			return returnList
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`values` returns a LIST of value OBJECTs from given arg",
 			signature:   "value(arg: map) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "keys({'a': 1, 'B': 2}) => [1, 2]",
-		}.String(),
+		},
 	},
 	{
 		Name: "del",
@@ -299,12 +299,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`del` deletes a key from a MAP or index from a LIST",
 			signature:   "del(m: map|list, key: any|int) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "del({'a': 1, 'B': 2}, 'a') => null - side effect: {'B': 2}",
-		}.String(),
+		},
 	},
 	{
 		Name:           "len",
@@ -335,12 +335,12 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("len", 1, "STRING, LIST, MAP, SET, BYTES, or TENSOR", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`len` returns the INTEGER length of the given STRING, LIST, MAP, SET, BYTES, or TENSOR",
 			signature:   "len(arg: str|list|map|set|bytes|tensor) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "len([1,2,3]) => 3",
-		}.String(),
+		},
 	},
 	{
 		Name: "append",
@@ -360,12 +360,12 @@ var Builtins = []*Builtin{
 			copy(newElements[length:length+argsLength], args)
 			return &List{Elements: newElements}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`append` returns the LIST of elements with given arg OBJECT at the end",
 			signature:   "append(arg0: list, args...: any) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "append([1,2,3], 1) => [1,2,3,4]",
-		}.String(),
+		},
 	},
 	{
 		Name: "prepend",
@@ -385,12 +385,12 @@ var Builtins = []*Builtin{
 			copy(newElements[argsLength:argsLength+length], l.Elements)
 			return &List{Elements: newElements}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`prepend` returns the LIST of elements with given arg OBJECT at the front",
 			signature:   "prepend(arg0: list, args...: any) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "prepend([1,2,3], 4) => [4,1,2,3]",
-		}.String(),
+		},
 	},
 	{
 		Name: "push",
@@ -406,12 +406,12 @@ var Builtins = []*Builtin{
 			l.Elements = append(l.Elements, args...)
 			return NewInteger(int64(len(l.Elements)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`push` puts the given args at the end of the LIST and mutates it. The value returned is the length after pushing",
 			signature:   "push(arg0: list[any], args...: any) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "push([1,2,3], 1) => 4",
-		}.String(),
+		},
 		Mutates: true,
 	},
 	{
@@ -431,12 +431,12 @@ var Builtins = []*Builtin{
 			l.Elements = l.Elements[:len(l.Elements)-1]
 			return elem
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`pop` returns the last element of the LIST and mutates it",
 			signature:   "pop(arg0: list[any]) -> any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "pop([1,2,3]) => 3",
-		}.String(),
+		},
 		Mutates: true,
 	},
 	{
@@ -458,12 +458,12 @@ var Builtins = []*Builtin{
 			l.Elements = elems
 			return NewInteger(int64(len(l.Elements)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`unshift` prepends the LIST with the given arguments and mutates it. The new length is returned",
 			signature:   "unshift(arg0: list[any], args...: any) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "unshift([1,2,3], 1) => 4",
-		}.String(),
+		},
 		Mutates: true,
 	},
 	{
@@ -487,12 +487,12 @@ var Builtins = []*Builtin{
 			}
 			return elem
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`shift` returns the first element of the LIST and mutates it",
 			signature:   "shift(arg0: list[any]) -> any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "shift([1,2,3]) => 1",
-		}.String(),
+		},
 		Mutates: true,
 	},
 	{
@@ -511,12 +511,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: allElems}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`concat` merges 2 or more LISTs together and returns the result",
 			signature:   "concat(arg0: list[any], args...: list[any]) -> list[any]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "concat([1,2,3], [1]) => [1,2,3,1]",
-		}.String(),
+		},
 	},
 	{
 		Name: "reverse",
@@ -539,12 +539,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: newl}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`reverse` reverse a string or list",
 			signature:   "reverse(arg: list[any]|str) -> list[any]|str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "reverse([1,2,3]) => [3,2,1]",
-		}.String(),
+		},
 	},
 	{
 		Name: "input",
@@ -573,12 +573,12 @@ var Builtins = []*Builtin{
 			// stdin is exhausted so return NULL
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`input` returns STRING input from STDIN and takes an optional prompt, returns NULL when stdin is exhausted",
 			signature:   "input(prompt='') -> str|null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "input('enter a value') => STDOUT: enter a value STDIN: 1 => 1",
-		}.String(),
+		},
 	},
 	// Default headers seem to be host, user-agent, accept-encoding (not case sensitive for these check pictures)	// deno also used accept: */* (not sure what that is)
 	{
@@ -645,12 +645,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: string(respBody)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`fetch` returns the body or full response of a network request",
 			signature:   "fetch(resource: str, method: str('POST'|'PUT'|'PATCH'|'GET'|'HEAD'|'DELETE')='GET', headers: map[str]str, body: null|str|bytes, full_resp: bool)",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "fetch('https://danluu.com',full_resp=false) => <html>...</html>",
-		}.String(),
+		},
 	},
 	{
 		Name: "_read",
@@ -695,12 +695,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: string(bs)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`_read` returns a STRING if given a FILE and false, or BYTES if given a file and true",
 			signature:   "_read(arg: str, to_bytes=false) -> (to_bytes) ? bytes : str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "_read('/test.txt') => example file data",
-		}.String(),
+		},
 	},
 	{
 		Name: "_write",
@@ -728,12 +728,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`_write` writes a STRING or BYTES to a given FILE",
 			signature:   "_write(filename: str, contents: str|bytes) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "_write('/test.txt', 'example file data') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "set",
@@ -760,12 +760,12 @@ var Builtins = []*Builtin{
 			}
 			return resultSet
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set` returns the SET version of a LIST, or an empty set with no args",
 			signature:   "set(arg: list[any]|none) -> set[any]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set([1,2,2,3]) => {1,2,3}",
-		}.String(),
+		},
 	},
 	// This function is lossy
 	{
@@ -796,12 +796,12 @@ var Builtins = []*Builtin{
 				return newError("`int` error: unsupported type '%s'", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`int` returns the INTEGER version of a number or STRING, it will error out on unsupported types or a parse error",
 			signature:   "int(arg: float|uint|bint|bfloat|str|int) -> int",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "int('123') => 123",
-		}.String(),
+		},
 	},
 	// This function is lossy
 	{
@@ -832,12 +832,12 @@ var Builtins = []*Builtin{
 				return newError("`float` error: unsupported type '%s'", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`float` returns the FLOAT version of the number or string, with potential loss, and it will error out on unsupported types or a parse error",
 			signature:   "float(arg: int|uint|bint|bfloat|str|float) -> float",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "float('123') => 123.0",
-		}.String(),
+		},
 	},
 	// This function is lossy
 	{
@@ -868,12 +868,12 @@ var Builtins = []*Builtin{
 				return newError("`bigint` error: unsupported type '%s'", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`bigint` returns the BIG INTEGER version of a number or STRING, it will error out on unsupported types or a parse error",
 			signature:   "bigint(arg: int|float|uint|bfloat|str|bint) -> bint",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "bigint('123') => 123n",
-		}.String(),
+		},
 	},
 	// This function is lossy
 	{
@@ -904,12 +904,12 @@ var Builtins = []*Builtin{
 				return newError("`bigfloat` error: unsupported type '%s'", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`bigfloat` returns the BIG FLOAT version of a number or STRING, it will error out on unsupported types or a parse error",
 			signature:   "bigfloat(arg: int|float|uint|bint|str|bfloat) -> bfloat",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "bigfloat('123') => 123.0n",
-		}.String(),
+		},
 	},
 	// This function is lossy
 	{
@@ -940,12 +940,12 @@ var Builtins = []*Builtin{
 				return newError("`uint` error: unsupported type '%s'", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`uint` returns the UINTEGER version of a number or STRING, it will error out on unsupported types or a parse error",
 			signature:   "uint(arg: int|float|bint|bfloat|str|uint) -> uint",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "uint('123') => 0u123",
-		}.String(),
+		},
 	},
 	{
 		Name: "eval_template",
@@ -979,12 +979,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: s}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`eval_template` returns the STRING version of a template parsed with plush (https://github.com/gobuffalo/plush)",
 			signature:   "eval_template(tmplStr: str, tmplMap: map) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "eval_template('<%= arg %>', {'arg': 123}) => '123'",
-		}.String(),
+		},
 	},
 	{
 		Name: "error",
@@ -1001,12 +1001,12 @@ var Builtins = []*Builtin{
 			}
 			return &Error{Message: msg.Value}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`error` returns an EvaluatorError for the given STRING",
 			signature:   "error(arg: str) -> EvaluatorError: #{arg}",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "error('fail') => ERROR| EvaluatorError: fail",
-		}.String(),
+		},
 	},
 	{
 		Name: "assert",
@@ -1040,12 +1040,12 @@ var Builtins = []*Builtin{
 			}
 			return newError("`assert` failed: %s", msg.Value)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`assert` returns an EvaluatorError if the given Condition is false, and it will print the optional STRING provided as an error message",
 			signature:   "assert(cond: bool, message='') -> true|EvaluatorError",
 			errors:      "InvalidArgCount,PositionalType,AssertError,CustomAssertError",
 			example:     "assert(true) => true\nassert(false, 'Message') => ERROR| EvaluatorError: `assert` failed: Message",
-		}.String(),
+		},
 	},
 	{
 		Name:           "type",
@@ -1056,12 +1056,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: string(args[0].Type())}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`type` returns the STRING type representation of the given arg",
 			signature:   "type(arg: any) -> str",
 			errors:      "InvalidArgCount",
 			example:     "type('Hello') => 'STRING'",
-		}.String(),
+		},
 	},
 	{
 		Name: "exec",
@@ -1074,12 +1074,12 @@ var Builtins = []*Builtin{
 			}
 			return ExecStringCommand(args[0].(*Stringo).Value)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`exec` returns a STRING from the executed command",
 			signature:   "exec(command: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "exec('echo hello') => hello\\n",
-		}.String(),
+		},
 	},
 	{
 		Name: "is_alive",
@@ -1097,12 +1097,12 @@ var Builtins = []*Builtin{
 			}
 			return FALSE
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_alive` returns a BOOLEAN if the given UINTEGER pid is alive",
 			signature:   "is_alive(pid: uint) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_alive(0x0) => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "exit",
@@ -1122,12 +1122,12 @@ var Builtins = []*Builtin{
 				return newInvalidArgCountError("exit", len(args), 0, "or 1")
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`exit` returns nothing as it will exit the program's execution",
 			signature:   "exit(exit_code: int) -> None",
 			errors:      "InvalidArgCount",
 			example:     "exit(0) => PROGRAM EXECUTION HALTS",
-		}.String(),
+		},
 	},
 	{
 		Name: "cwd",
@@ -1141,12 +1141,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(dir)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cwd` returns the STRING path of the current working directory",
 			signature:   "cwd() -> str",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "cwd() => '/home/user/...'",
-		}.String(),
+		},
 	},
 	{
 		Name: "cd",
@@ -1175,12 +1175,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cd` returns NULL and changes the current working directory to the given path",
 			signature:   "cd(path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cd('/home/user') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_to_bytes",
@@ -1195,22 +1195,22 @@ var Builtins = []*Builtin{
 				Value: []byte(args[0].(*Stringo).Value),
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_bytes` returns the BYTE representation of the given STRING",
 			signature:   "to_bytes(arg: str) -> bytes",
 			errors:      "InvalidArgCount,TypeNotSupported",
 			example:     "to_bytes('hello') => []byte{0x68, 0x65, 0x6c, 0x6c, 0x6f}",
-		}.String(),
+		},
 	},
 	{
 		Name: "str",
 		Fun:  nil,
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`str` returns the STRING representation of the given BYTES or the inspected object",
 			signature:   "str(arg: any) -> str",
 			errors:      "InvalidArgCount",
 			example:     "str([]byte{0x68, 0x65, 0x6c, 0x6c, 0x6f}) => 'hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "is_file",
@@ -1231,12 +1231,12 @@ var Builtins = []*Builtin{
 			}
 			return TRUE
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_file` returns TRUE if the given STRING path is a file",
 			signature:   "is_file(path: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_file('/test') => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "is_dir",
@@ -1257,12 +1257,12 @@ var Builtins = []*Builtin{
 			}
 			return FALSE
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_dir` returns TRUE if the given STRING path is a directory",
 			signature:   "is_dir(path: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_dir('/test') => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "find_exe",
@@ -1286,12 +1286,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: fname}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`find_exe` returns the STRING path of the given STRING executable name",
 			signature:   "find_exe(exe_name: str) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "find_exe('blue') => /home/user/.blue/bin/blue",
-		}.String(),
+		},
 	},
 	// TODO: Do we want to do that thing where we shell expand home dir? or other things like that?
 	{
@@ -1321,12 +1321,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rm` removes the given STRING file or directory path",
 			signature:   "rm(path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rm('/test') => null",
-		}.String(),
+		},
 	},
 	// TODO: Do we want to do that thing where we shell expand home dir? or other things like that?
 	{
@@ -1360,12 +1360,12 @@ var Builtins = []*Builtin{
 			}
 			return result
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ls` returns a LIST of STRINGs of all the files and directories in the given path",
 			signature:   "ls(path: str) -> list[str]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "ls('/test') => []",
-		}.String(),
+		},
 	},
 	{
 		Name: "mkdir",
@@ -1382,12 +1382,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mkdir` creates a single directory (fails if parent missing)",
 			signature:   "mkdir(path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mkdir('/tmp/a') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "mkdir_all",
@@ -1404,12 +1404,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mkdir_all` creates directory and all missing parents (like mkdir -p)",
 			signature:   "mkdir_all(path: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mkdir_all('/tmp/a/b/c') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "cp",
@@ -1451,12 +1451,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`cp` copies a file from src to dst (preserves mode)",
 			signature:   "cp(src: str, dst: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "cp('a.txt', 'b.txt') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "mv",
@@ -1477,12 +1477,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`mv` moves/renames a file or directory",
 			signature:   "mv(src: str, dst: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "mv('a.txt', 'b.txt') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "rename",
@@ -1503,12 +1503,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rename` alias for mv (moves/renames)",
 			signature:   "rename(src: str, dst: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "rename('a.txt', 'b.txt') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "exists",
@@ -1529,12 +1529,12 @@ var Builtins = []*Builtin{
 			}
 			return FALSE
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`exists` returns true if path exists (file or dir)",
 			signature:   "exists(path: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "exists('/tmp') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "stat",
@@ -1560,12 +1560,12 @@ var Builtins = []*Builtin{
 			m.SetStrKey("mtime_str", &Stringo{Value: fi.ModTime().Format(time.RFC3339)})
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`stat` returns map with name,size,mode,is_dir,mtime for path",
 			signature:   "stat(path: str) -> map{name:str,size:int,mode:str,mode_int:int,is_dir:bool,mtime:int,mtime_str:str}",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "stat('/tmp/a.txt') => {name:'a.txt', size: 12, ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "glob",
@@ -1590,12 +1590,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: elems}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`glob` returns list of paths matching shell pattern",
 			signature:   "glob(pattern: str) -> list[str]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "glob('/tmp/*.txt') => ['/tmp/a.txt']",
-		}.String(),
+		},
 	},
 	{
 		Name: "walk",
@@ -1620,12 +1620,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`walk` recursively lists all files/dirs under root (including root)",
 			signature:   "walk(root: str) -> list[str]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "walk('/tmp/a') => ['/tmp/a', '/tmp/a/b']",
-		}.String(),
+		},
 	},
 	{
 		Name: "temp_file",
@@ -1655,12 +1655,12 @@ var Builtins = []*Builtin{
 			_ = f.Close()
 			return &Stringo{Value: filepath.ToSlash(name)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`temp_file` creates a temporary file and returns its path",
 			signature:   "temp_file(dir: str='', pattern: str='blue_tmp_*') -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "temp_file() => '/tmp/blue_tmp_123'",
-		}.String(),
+		},
 	},
 	{
 		Name: "temp_dir",
@@ -1688,12 +1688,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(name)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`temp_dir` creates a temporary directory and returns its path",
 			signature:   "temp_dir(dir: str='', pattern: str='blue_tmpdir_*') -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "temp_dir() => '/tmp/blue_tmpdir_123'",
-		}.String(),
+		},
 	},
 	{
 		Name: "getenv",
@@ -1714,12 +1714,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`getenv` returns env var value or default/null if missing",
 			signature:   "getenv(key: str, default: any=null) -> str|any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "getenv('HOME') => '/home/user'",
-		}.String(),
+		},
 	},
 	{
 		Name: "setenv",
@@ -1740,12 +1740,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`setenv` sets an env var",
 			signature:   "setenv(key: str, value: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "setenv('FOO', 'bar') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "unsetenv",
@@ -1762,12 +1762,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`unsetenv` removes an env var",
 			signature:   "unsetenv(key: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "unsetenv('FOO') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "environ",
@@ -1788,12 +1788,12 @@ var Builtins = []*Builtin{
 			}
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`environ` returns map of all env vars",
 			signature:   "environ() -> map[str]str",
 			errors:      "InvalidArgCount",
 			example:     "environ() => {HOME: '/home/user', ...}",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_join",
@@ -1810,12 +1810,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(filepath.Join(parts...))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_join` joins path elements with OS separator and cleans",
 			signature:   "path_join(parts...: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "path_join('/tmp', 'a', 'b') => '/tmp/a/b'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_clean",
@@ -1828,12 +1828,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(filepath.Clean(args[0].(*Stringo).Value))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_clean` cleans path (removes ./, ../ and double slashes)",
 			signature:   "path_clean(path: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "path_clean('a//b/../c') => 'a/c'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_dir",
@@ -1846,12 +1846,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(filepath.Dir(args[0].(*Stringo).Value))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_dir` returns directory part of path",
 			signature:   "path_dir(path: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "path_dir('/tmp/a/b.txt') => '/tmp/a'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_base",
@@ -1864,12 +1864,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.Base(args[0].(*Stringo).Value)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_base` returns last element of path",
 			signature:   "path_base(path: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "path_base('/tmp/a/b.txt') => 'b.txt'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_ext",
@@ -1882,12 +1882,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.Ext(args[0].(*Stringo).Value)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_ext` returns file extension including dot",
 			signature:   "path_ext(path: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "path_ext('a.txt') => '.txt'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_is_abs",
@@ -1901,12 +1901,12 @@ var Builtins = []*Builtin{
 			p := filepath.FromSlash(args[0].(*Stringo).Value)
 			return nativeToBooleanObject(filepath.IsAbs(p))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_is_abs` returns true if path is absolute",
 			signature:   "path_is_abs(path: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "path_is_abs('/tmp') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_path_rel",
@@ -1926,12 +1926,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(rel)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`path_rel` returns target relative to base",
 			signature:   "path_rel(base: str, target: str) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "path_rel('/tmp/a', '/tmp/a/b/c') => 'b/c'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_json_pretty",
@@ -1966,12 +1966,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: string(bs)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_json_pretty` returns indented JSON string",
 			signature:   "to_json_pretty(obj: any, indent: str|int='  ') -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "to_json_pretty({a: 1}, 2) => '{\\n  \"a\": 1\\n}'",
-		}.String(),
+		},
 	},
 	{
 		Name: "repeat",
@@ -1995,12 +1995,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: strings.Repeat(s, int(n))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`repeat` returns string repeated n times",
 			signature:   "repeat(str: str, n: int) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "repeat('ab', 3) => 'ababab'",
-		}.String(),
+		},
 	},
 	{
 		Name: "trim_prefix",
@@ -2018,12 +2018,12 @@ var Builtins = []*Builtin{
 			prefix := args[1].(*Stringo).Value
 			return &Stringo{Value: strings.TrimPrefix(s, prefix)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trim_prefix` removes prefix if present",
 			signature:   "trim_prefix(str: str, prefix: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "trim_prefix('foobar', 'foo') => 'bar'",
-		}.String(),
+		},
 	},
 	{
 		Name: "trim_suffix",
@@ -2041,12 +2041,12 @@ var Builtins = []*Builtin{
 			suffix := args[1].(*Stringo).Value
 			return &Stringo{Value: strings.TrimSuffix(s, suffix)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`trim_suffix` removes suffix if present",
 			signature:   "trim_suffix(str: str, suffix: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "trim_suffix('foobar', 'bar') => 'foo'",
-		}.String(),
+		},
 	},
 	{
 		Name: "get",
@@ -2111,12 +2111,12 @@ var Builtins = []*Builtin{
 			}
 			return defVal
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get` returns value for key/index with optional default (supports negative index for list/string)",
 			signature:   "get(obj: map|list|str|set, key: any, default: any=null) -> any",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "get({a: 1}, 'a', 0) => 1\n    get({a: 1}, 'b', 0) => 0\n    get([1,2,3], -1) => 3",
-		}.String(),
+		},
 	},
 	{
 		Name: "has",
@@ -2159,12 +2159,12 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("has", 1, "MAP or LIST or SET or STRING", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`has` returns true if collection contains key/value/substring",
 			signature:   "has(obj: map|list|set|str, key: any) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "has({a: 1}, 'a') => true\n    has([1,2], 2) => true\n    has('hello', 'ell') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "flat",
@@ -2186,12 +2186,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`flat` flattens one level of nested lists",
 			signature:   "flat(list: list) -> list",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "flat([1, [2,3], 4]) => [1,2,3,4]",
-		}.String(),
+		},
 	},
 	{
 		Name: "uniq",
@@ -2214,12 +2214,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: out}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`uniq` returns list with duplicates removed (first occurrence kept)",
 			signature:   "uniq(list: list) -> list",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "uniq([1,2,2,3,1]) => [1,2,3]",
-		}.String(),
+		},
 	},
 	{
 		Name: "chunk",
@@ -2247,12 +2247,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: chunks}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`chunk` splits list into chunks of given size",
 			signature:   "chunk(list: list, size: int) -> list[list]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "chunk([1,2,3,4,5], 2) => [[1,2],[3,4],[5]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_time_add",
@@ -2273,12 +2273,12 @@ var Builtins = []*Builtin{
 			}
 			return NewInteger(ts + delta)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`time_add` adds milliseconds to timestamp (use with time.Unit)",
 			signature:   "time_add(ts: int, deltaMs: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "time_add(now(), 5 * time.Unit.DAY) => futureTs",
-		}.String(),
+		},
 	},
 	{
 		Name: "_time_format",
@@ -2325,12 +2325,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: t.Format(layout)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`time_format` formats timestamp with Go layout (aliases: date, datetime, iso)",
 			signature:   "time_format(ts: int, layout: str='rfc3339', tz: str='') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "time_format(now(), 'date') => '2026-09-05'",
-		}.String(),
+		},
 	},
 	{
 		Name: "is_valid_json",
@@ -2344,12 +2344,12 @@ var Builtins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return nativeToBooleanObject(json.Valid([]byte(s)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_valid_json` returns a BOOLEAN if the given STRING is valid json",
 			signature:   "is_valid_json(json: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "is_valid_json('{}') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "from_json",
@@ -2365,12 +2365,12 @@ var Builtins = []*Builtin{
 			// needed, so from_json works in minimal VM-only builds too.
 			return FromJsonString(s)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`from_json` checks if the json is valid and returns an object",
 			signature:   "from_json(json: str) -> any",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "from_json('{}') => {}",
-		}.String(),
+		},
 	},
 	{
 		Name: "wait",
@@ -2402,12 +2402,12 @@ var Builtins = []*Builtin{
 				time.Sleep(10 * time.Microsecond)
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`wait` will wait for the given PIDs to finish execution",
 			signature:   "wait(pids: list[{t: 'pid', v: _}]|uint...) -> null",
 			errors:      "None",
 			example:     "wait({t: 'pid', v: 1}) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_publish",
@@ -2423,12 +2423,12 @@ var Builtins = []*Builtin{
 			PubSubBroker.Publish(topic, args[1])
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`publish` will publish an OBJECT on a topic STRING to all subscribers of the topic",
 			signature:   "publish(topic: str, value: any) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "publish('blue', 123) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_broadcast",
@@ -2456,12 +2456,12 @@ var Builtins = []*Builtin{
 			PubSubBroker.Broadcast(args[0], topics)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`broadcast` will broadcast an OBJECT to all subscribers of the pubsub broker",
 			signature:   "broadcast(value: any) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "broadcast(123) => null",
-		}.String(),
+		},
 	},
 	// Functions for subscribers in pubsub
 	{
@@ -2487,12 +2487,12 @@ var Builtins = []*Builtin{
 			sub.AddTopic(topic)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`add_topic` will add a topic STRING to a subscriber object",
 			signature:   "add_topic(sub: {t: 'sub', v: _}, topic: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "add_topic({t: 'sub', v: 1}, 'blue') => null",
-		}.String(),
+		},
 	},
 	// TODO: add_topics, remove_topics?
 	{
@@ -2518,12 +2518,12 @@ var Builtins = []*Builtin{
 			sub.RemoveTopic(topic)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`remove_topic` will remove a topic STRING from a subscriber object",
 			signature:   "remove_topic(sub: {t: 'sub', v: _}, topic: str) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "remove_topic({t: 'sub', v: _}, 'blue') => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_subscribe",
@@ -2541,12 +2541,12 @@ var Builtins = []*Builtin{
 			PubSubBroker.Subscribe(sub, topic)
 			return CreateBasicMapObjectForGoObj("sub", NewGoObj(sub))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`subscribe` will add a subscriber to the pubsub broker for a topic",
 			signature:   "subscribe(sub: str) -> {t: 'sub', v: _}",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "subscribe('TOPIC') => {t: 'sub', v: _} -> _.recv()",
-		}.String(),
+		},
 	},
 	{
 		Name: "unsubscribe",
@@ -2568,12 +2568,12 @@ var Builtins = []*Builtin{
 			PubSubBroker.RemoveSubscriber(sub)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`unsubscribe` will remove a subscriber object from the pubsub broker",
 			signature:   "unsubscribe(sub: {t: 'sub', v: _}) -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "unsubscribe({t: 'sub', v: _}) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_pubsub_sub_listen",
@@ -2590,12 +2590,12 @@ var Builtins = []*Builtin{
 			}
 			return sub.Value.PollMessage()
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`pubsub_sub_listen` is used when receiving on a subscribed topic for the kv",
 			signature:   "pubsub_sub_listen(arg: {t: 'sub', v: _}) -> any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "pubsub_sub_listen({t: 'sub', v: _}) => any",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_subscriber_count",
@@ -2613,12 +2613,12 @@ var Builtins = []*Builtin{
 			topic := args[0].(*Stringo).Value
 			return NewInteger(int64(PubSubBroker.GetNumSubscribersForTopic(topic)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_subscriber_count` returns the number of subscribers for a topic, if there is no topic passed in the total subscribers are returned",
 			signature:   "get_subscriber_count(arg: str|none) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "get_subscriber_count('TOPIC') => 1",
-		}.String(),
+		},
 	},
 	{
 		Name: "_kv_put",
@@ -2648,12 +2648,12 @@ var Builtins = []*Builtin{
 			KVMap.Store(topic, m)
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`kv_put` puts a value into the kv for a specific topic and key",
 			signature:   "kv_put(topic: str, key: any, val: any) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "kv_put('TOPIC', 1, 3) => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_kv_get",
@@ -2682,12 +2682,12 @@ var Builtins = []*Builtin{
 			}
 			return val.Value
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`kv_get` gets a value from the kv for a specific topic and key",
 			signature:   "kv_get(topic: str, key: any) -> any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "kv_get('TOPIC', 1) => 3",
-		}.String()},
+		}},
 	{
 		Name: "_kv_delete",
 		Fun: func(args ...Object) Object {
@@ -2720,12 +2720,12 @@ var Builtins = []*Builtin{
 				return NULL
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`kv_delete` deletes a value from the kv for a specific topic and key, if there is no key the topic is removed",
 			signature:   "kv_delete(topic: str, key: any|none) -> null",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "kv_delete('TOPIC', 1) => null",
-		}.String()},
+		}},
 	{
 		Name: "_new_uuid",
 		Fun: func(args ...Object) Object {
@@ -2734,12 +2734,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: uuid.NewString()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`new_uuid` returns a new random UUID STRING",
 			signature:   "new_uuid() -> str",
 			errors:      "InvalidArgCount",
 			example:     "new_uuid() => 'a38dc5fa-7f18-4e1c-8a70-f8d343109708'",
-		}.String(),
+		},
 	},
 	// This is straight out of golang's example for runtime/metrics https://pkg.go.dev/runtime/metrics
 	{
@@ -2792,12 +2792,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: out.String()}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`go_metrics` returns the STRING version of the golang runtime metrics",
 			signature:   "go_metrics() -> str",
 			errors:      "InvalidArgCount",
 			example:     "go_metrics() => str",
-		}.String(),
+		},
 	},
 	{
 		Name: "get_os",
@@ -2807,12 +2807,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: runtime.GOOS}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_os` returns the STRING GOOS of the runtime",
 			signature:   "get_os() -> str",
 			errors:      "InvalidArgCount",
 			example:     "get_os() => windows",
-		}.String(),
+		},
 	},
 	{
 		Name: "get_arch",
@@ -2822,12 +2822,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: runtime.GOARCH}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_arch` returns the STRING GOARCH of the runtime",
 			signature:   "get_arch() -> str",
 			errors:      "InvalidArgCount",
 			example:     "get_arch() => amd64",
-		}.String(),
+		},
 	},
 	{
 		Name: "_gc",
@@ -2838,12 +2838,12 @@ var Builtins = []*Builtin{
 			runtime.GC()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`gc` calls the golang garbage collector",
 			signature:   "gc() -> null",
 			errors:      "InvalidArgCount",
 			example:     "gc() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_version",
@@ -2853,12 +2853,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: fmt.Sprintf("%s-%s", runtime.Version(), consts.VERSION)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`version` returns the golang version and blue version hyphenated",
 			signature:   "version() -> str",
 			errors:      "InvalidArgCount",
 			example:     "version() => go1.21.5-0.1.16-684f398-windows/amd64",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_cpu",
@@ -2868,12 +2868,12 @@ var Builtins = []*Builtin{
 			}
 			return NewInteger(int64(runtime.NumCPU()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`num_cpu` returns the number of cpus available to the blue process",
 			signature:   "num_cpu() -> int",
 			errors:      "InvalidArgCount",
 			example:     "num_cpu() => 12",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_process",
@@ -2883,12 +2883,12 @@ var Builtins = []*Builtin{
 			}
 			return NewInteger(int64(runtime.NumGoroutine()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`num_process` returns the number of processes used by the runtime",
 			signature:   "num_process() -> int",
 			errors:      "InvalidArgCount",
 			example:     "num_process() => 6",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_max_cpu",
@@ -2898,12 +2898,12 @@ var Builtins = []*Builtin{
 			}
 			return NewInteger(int64(runtime.GOMAXPROCS(-1)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`num_max_cpu` returns the max number of cpus available to the runtime",
 			signature:   "num_max_cpu() -> int",
 			errors:      "InvalidArgCount",
 			example:     "num_max_cpu() => 12",
-		}.String(),
+		},
 	},
 	{
 		Name: "_num_os_thread",
@@ -2913,12 +2913,12 @@ var Builtins = []*Builtin{
 			}
 			return NewInteger(int64(pprof.Lookup("threadcreate").Count()))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`num_os_thread` returns the number of os threads being used by the runtime",
 			signature:   "num_os_thread() -> int",
 			errors:      "InvalidArgCount",
 			example:     "num_os_thread() => 15",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_max_cpu",
@@ -2932,12 +2932,12 @@ var Builtins = []*Builtin{
 			i := int(args[0].(*Integer).Value)
 			return NewInteger(int64(runtime.GOMAXPROCS(i)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_max_cpu` sets the max number of cpus for the runtime and returns the previous setting. if arg < 1 => defaults to current number of cpus",
 			signature:   "set_max_cpu(arg: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_max_cpu(3) => 6",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_gc_percent",
@@ -2951,12 +2951,12 @@ var Builtins = []*Builtin{
 			i := int(args[0].(*Integer).Value)
 			return NewInteger(int64(debug.SetGCPercent(i)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_gc_percent` sets the gc target percentage and returns the previous setting. a lower setting essentially limits the memory, 100 is default, and negative numbers turn gc off",
 			signature:   "set_gc_percent(arg: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_gc_percent(30) => 100",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_mem_stats",
@@ -3018,12 +3018,12 @@ var Builtins = []*Builtin{
 			m.SetStrKey("debug-gc", nativeToBooleanObject(s.DebugGC))
 			return m
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_mem_stats` returns the runtime memory stats",
 			signature:   "get_mem_stats() -> map[str]any",
 			errors:      "InvalidArgCount",
 			example:     "get_mem_stats() => object (all mem stats)",
-		}.String(),
+		},
 	},
 	{
 		Name: "_get_stack_trace",
@@ -3033,12 +3033,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: string(debug.Stack())}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`get_stack_trace` returns the runtime current stack trace",
 			signature:   "get_stack_trace() -> str",
 			errors:      "InvalidArgCount",
 			example:     "get_stack_trace() => str",
-		}.String(),
+		},
 	},
 	{
 		Name: "_free_os_mem",
@@ -3049,12 +3049,12 @@ var Builtins = []*Builtin{
 			debug.FreeOSMemory()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`free_os_mem` runs gc and returns memory to the os (this happens in background task regardless)",
 			signature:   "free_os_mem() -> null",
 			errors:      "InvalidArgCount",
 			example:     "free_os_mem() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_print_stack_trace",
@@ -3065,12 +3065,12 @@ var Builtins = []*Builtin{
 			debug.PrintStack()
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`print_stack_trace` prints the current stack trace to stderr",
 			signature:   "print_stack_trace() -> null",
 			errors:      "InvalidArgCount",
 			example:     "print_stack_trace() => null",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_max_stack",
@@ -3084,12 +3084,12 @@ var Builtins = []*Builtin{
 			i := int(args[0].(*Integer).Value)
 			return NewInteger(int64(debug.SetMaxStack(i)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_max_stack` sets the max amount of memory that can be used by blue process, only limiting future stack sizes and returning previous setting",
 			signature:   "set_max_stack(arg: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_max_stack(12*1024*1024) => 1073741824",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_max_threads",
@@ -3103,12 +3103,12 @@ var Builtins = []*Builtin{
 			i := int(args[0].(*Integer).Value)
 			return NewInteger(int64(debug.SetMaxThreads(i)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_max_threads` sets the max number of os threads the program can use and returns the previous setting",
 			signature:   "set_max_threads(arg: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_max_threads(20) => 1000",
-		}.String(),
+		},
 	},
 	{
 		Name: "_set_mem_limit",
@@ -3122,12 +3122,12 @@ var Builtins = []*Builtin{
 			i := args[0].(*Integer).Value
 			return NewInteger(debug.SetMemoryLimit(i))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`set_mem_limit` sets the soft max memory limit of the program, returning the previous setting, a negative limit retuns the current setting",
 			signature:   "set_mem_limit(arg: int) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "set_mem_limit(12*1024*1024*1024*1024) => 2**64-1",
-		}.String(),
+		},
 	},
 	{
 		Name: "re",
@@ -3145,12 +3145,12 @@ var Builtins = []*Builtin{
 			}
 			return &Regex{Value: re}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`re` returns a regex object for the given string",
 			signature:   "re(arg: str) -> regex",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "re('abc') => r/abc/",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_list",
@@ -3174,12 +3174,12 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("to_list", 1, "set[any] or tensor", args[0].Type())
 			}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_list` returns a list from the given set, or the nested values of a tensor",
 			signature:   "to_list(arg: set[any]|tensor) -> list[any]|float|int|bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_list({1,2,3}) => [1,2,3]",
-		}.String(),
+		},
 	},
 	{
 		Name: "_abs_path",
@@ -3198,12 +3198,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: filepath.ToSlash(path)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`abs_path` returns the absolute path of the given filepath",
 			signature:   "abs_path(arg: str) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "abs_path('some_file.txt') => '/the/path/to/some_file.txt'",
-		}.String(),
+		},
 	},
 	{
 		Name: "fmt",
@@ -3222,12 +3222,12 @@ var Builtins = []*Builtin{
 			fmtString := args[1].(*Stringo).Value
 			return &Stringo{Value: fmt.Sprintf(fmtString, val)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`fmt` returns the formatted version of the given INTEGER",
 			signature:   "fmt(arg: int, fmtStr: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "fmt(3, '%04b') => '0011'",
-		}.String(),
+		},
 	},
 	{
 		Name: "save",
@@ -3241,12 +3241,12 @@ var Builtins = []*Builtin{
 			}
 			return &Bytes{Value: bs}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`save` returns the bytes of the encoded object",
 			signature:   "save(arg: any) -> bytes",
 			errors:      "InvalidArgCount,CustomError",
 			example:     "save(1234) => '82001904d2'",
-		}.String(),
+		},
 	},
 	{
 		Name: "__hash",
@@ -3274,12 +3274,12 @@ var Builtins = []*Builtin{
 			}
 			return nativeToBooleanObject(strings.HasPrefix(arg0.Value, arg1.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`startswith` returns a BOOLEAN if the given STRING starts with the prefix STRING",
 			signature:   "startswith(arg: str, prefix: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "startswith('Hello', 'Hell') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "endswith",
@@ -3297,12 +3297,12 @@ var Builtins = []*Builtin{
 			}
 			return nativeToBooleanObject(strings.HasSuffix(arg0.Value, arg1.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`endswith` returns a BOOLEAN if the given STRING ends with the suffix STRING",
 			signature:   "endswith(arg: str, suffix: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "endswith('Hello', 'o') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_split",
@@ -3339,12 +3339,12 @@ var Builtins = []*Builtin{
 			}
 			return &List{Elements: createStringList(strList)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`split` returns a LIST of STRINGs based on a STRING separator, n is the number of times to split (-1 all)",
 			signature:   "split(arg: str, sep: str|regex=' ', n: int=-1) -> list[str]",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "split('Hello', '') => ['H','e','l','l','o']",
-		}.String(),
+		},
 	},
 	{
 		Name: "_replace",
@@ -3367,12 +3367,12 @@ var Builtins = []*Builtin{
 			replacedString := strings.ReplaceAll(arg0.Value, arg1.Value, arg2.Value)
 			return &Stringo{Value: replacedString}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`replace` will return a STRING with all occurrences of the given replacer STRING replaced by the next given STRING",
 			signature:   "replace(arg: str, replacer: str, replaced: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "replace('Hello', 'l', 'X') => 'HeXXo'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_replace_regex",
@@ -3403,12 +3403,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: string(re.ReplaceAll([]byte(arg0.Value), []byte(arg2.Value)))}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`replace_regex` will return a STRING with all occurrences of the given replacer REGEX STRING replaced by the next given STRING",
 			signature:   "replace_regex(arg: str, replacer: str, replaced: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "replace_regex('Hello', 'l', 'X') => 'HeXXo'",
-		}.String(),
+		},
 	},
 	{
 		Name: "strip",
@@ -3438,12 +3438,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`strip` will return a STRING with the given cutset STRING removed",
 			signature:   "strip(arg: str, cutset: str='') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "strip(' Hello ') => 'Hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "lstrip",
@@ -3473,12 +3473,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`lstrip` returns a STRING with the given character stripped from the left side",
 			signature:   "lstrip(s: str, chr: str=' ') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "lstrip(' Hello') => 'Hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "rstrip",
@@ -3508,12 +3508,12 @@ var Builtins = []*Builtin{
 			}
 			return NULL
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rstrip` returns a STRING with the given character stripped from the right side",
 			signature:   "rstrip(s: str, chr: str=' ') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "rstrip('Hello ') => 'Hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_json",
@@ -3526,12 +3526,12 @@ var Builtins = []*Builtin{
 			}
 			return blueObjToJsonObject(args[0])
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_json` will return the JSON STRING of the given MAP",
 			signature:   "to_json(arg: map[str:any]) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "to_json({'x': 123}) => '{\"x\":123}'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_upper",
@@ -3545,12 +3545,12 @@ var Builtins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return &Stringo{Value: strings.ToUpper(s)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_upper` returns the uppercase version of the given STRING",
 			signature:   "to_upper(arg: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_upper('Hello') => 'HELLO'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_lower",
@@ -3564,12 +3564,12 @@ var Builtins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return &Stringo{Value: strings.ToLower(s)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_lower` returns the lowercase version of the given STRING",
 			signature:   "to_lower(arg: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_lower('Hello') => 'hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "join",
@@ -3594,12 +3594,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: strings.Join(strsToJoin, joiner)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`join` returns a STRING joined by the given joiner STRING for a list of STRINGs",
 			signature:   "join(arg: list[str], joiner: str) -> str",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "join(['H','e','l','l','o'], ' ') => 'H e l l o'",
-		}.String(),
+		},
 	},
 	{
 		Name: "_substr",
@@ -3624,12 +3624,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: s[start:end]}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`substr` returns the STRING from start INTEGER to end INTEGER",
 			signature:   "substr(arg: str, start: int=0, end: int=-1) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "substr('Hello', 1, 3) => 'el'",
-		}.String(),
+		},
 	},
 	{
 		Name: "index_of",
@@ -3647,12 +3647,12 @@ var Builtins = []*Builtin{
 			subs := args[1].(*Stringo).Value
 			return NewInteger(int64(strings.Index(s, subs)))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`index_of` returns the INTEGER index of the given STRING substring",
 			signature:   "index_of(arg: str, substr: str) -> int",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "index_of('Hello', 'ell') => 1",
-		}.String(),
+		},
 	},
 	{
 		Name: "_center",
@@ -3674,12 +3674,12 @@ var Builtins = []*Builtin{
 			pad := args[2].(*Stringo).Value
 			return &Stringo{Value: xstrings.Center(s, length, pad)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`center` returns a STRING centered given the length and pad character",
 			signature:   "center(s: str, length: int, pad: str=' ') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "center('Hello', 11) => '   Hello   '",
-		}.String(),
+		},
 	},
 	{
 		Name: "_ljust",
@@ -3701,12 +3701,12 @@ var Builtins = []*Builtin{
 			pad := args[2].(*Stringo).Value
 			return &Stringo{Value: xstrings.LeftJustify(s, length, pad)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`ljust` returns a STRING left justified given the length and pad character",
 			signature:   "ljust(s: str, length: int, pad: str=' ') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "ljust('Hello', 10) => 'Hello     '",
-		}.String(),
+		},
 	},
 	{
 		Name: "_rjust",
@@ -3728,12 +3728,12 @@ var Builtins = []*Builtin{
 			pad := args[2].(*Stringo).Value
 			return &Stringo{Value: xstrings.RightJustify(s, length, pad)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`rjust` returns a STRING right justified given the length and pad character",
 			signature:   "rjust(s: str, length: int, pad: str=' ') -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "rjust('Hello', 10) => '     Hello'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_title",
@@ -3748,12 +3748,12 @@ var Builtins = []*Builtin{
 			titleS := util.ToTitleCase(s)
 			return &Stringo{Value: titleS}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_title` returns a STRING title cased",
 			signature:   "to_title(s: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_title('hello world') => 'Hello World'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_kebab",
@@ -3767,12 +3767,12 @@ var Builtins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return &Stringo{Value: xstrings.ToKebabCase(s)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_kebab` returns a STRING kebab cased",
 			signature:   "to_kebab(s: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_kebab('hello world') => 'hello-world'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_camel",
@@ -3786,12 +3786,12 @@ var Builtins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return &Stringo{Value: xstrings.ToCamelCase(s)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_camel` returns a STRING camel cased",
 			signature:   "to_camel(s: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_camel('hello world') => 'HelloWorld'",
-		}.String(),
+		},
 	},
 	{
 		Name: "to_snake",
@@ -3805,12 +3805,12 @@ var Builtins = []*Builtin{
 			s := args[0].(*Stringo).Value
 			return &Stringo{Value: xstrings.ToSnakeCase(s)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_snake` returns a STRING snake cased",
 			signature:   "to_snake(s: str) -> str",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "to_snake('hello world') => 'hello_world'",
-		}.String(),
+		},
 	},
 	{
 		Name: "matches",
@@ -3850,12 +3850,12 @@ var Builtins = []*Builtin{
 			re := args[1].(*Regex).Value
 			return nativeToBooleanObject(re.MatchString(arg0.Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`matches` returns true if the regex matches the string (on the left or right)",
 			signature:   "matches(arg0: str|regex, arg1: str|regex) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "matches('hello', re('hello')) => true  ||  matches(/hello/, 'hello') => true",
-		}.String(),
+		},
 	},
 	{
 		Name: "_to_fixed",
@@ -3876,12 +3876,12 @@ var Builtins = []*Builtin{
 			dp := int(args[1].(*Integer).Value)
 			return &Stringo{Value: strconv.FormatFloat(n, 'f', dp, 64)}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`to_fixed` returns a float converted to string with fixed number of decimal places. n is converted to float",
 			signature:   "to_fixed(n: float, dp: int=0) -> str",
 			errors:      "InvalidArgCount",
 			example:     "to_fixed(1.234) => '1.23'",
-		}.String(),
+		},
 	},
 	{
 		Name: "contains",
@@ -3900,62 +3900,62 @@ var Builtins = []*Builtin{
 			}
 			return nativeToBooleanObject(strings.Contains(args[0].(*Stringo).Value, args[1].(*Stringo).Value))
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`contains` returns a true if haystack contains needle",
 			signature:   "contains(haystack: str, needle: str) -> bool",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "contains('hello world', 'hello') => true",
-		}.String(),
+		},
 	},
-	{Name: "to_num", Fun: nil, HelpStr: helpStrArgs{
+	{Name: "to_num", Fun: nil, help: helpStrArgs{
 		explanation: "`to_num` returns the NUM value of the given STRING (int, uint, float, bigint, bigfloat)",
 		signature:   "to_num(arg: str) -> num",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "to_num('1') => 1",
-	}.String()},
-	{Name: "_sort", Fun: nil, HelpStr: helpStrArgs{
+	}},
+	{Name: "_sort", Fun: nil, help: helpStrArgs{
 		explanation: "`sort` sorts the given list, if its ints, floats, or strings no custom key is needed, otherwise a function returning the key to sort should be returned (ie. a str, float, or int)",
 		signature:   "sort(l: list[int|float|str|any], reverse: bool=false, key: null|fun(e: list[any])=>int|str|float=null) -> list[int|float|str|any] (sorted)",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "sort(['c','b','a']) => ['a','b','c']",
-	}.String()},
-	{Name: "_sorted", Fun: nil, HelpStr: helpStrArgs{
+	}},
+	{Name: "_sorted", Fun: nil, help: helpStrArgs{
 		explanation: "`sorted` sorts the given list, if its ints, floats, or strings no custom key is needed, otherwise a function returning the key to sort should be returned (ie. a str, float, or int). This function Mutates the underlying List",
 		signature:   "sorted(l: list[int|float|str|any], reverse: bool=false, key: null|fun(e: list[any])=>int|str|float=null) -> list[int|float|str|any] (sorted)",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "sorted(['c','b','a']) => null => side effect ['a','b','c']",
-	}.String()},
-	{Name: "all", Fun: nil, HelpStr: helpStrArgs{
+	}},
+	{Name: "all", Fun: nil, help: helpStrArgs{
 		explanation: "`all` returns the true if all the elements in the list return true for the given function",
 		signature:   "all(arg: list[any], f: fun(e: any)=>bool) -> bool",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "all([1,2,3], |e| => e > 0) => true",
-	}.String()},
-	{Name: "any", Fun: nil, HelpStr: helpStrArgs{
+	}},
+	{Name: "any", Fun: nil, help: helpStrArgs{
 		explanation: "`any` returns the true if any of the elements in the list return true for the given function",
 		signature:   "any(arg: list[any], f: fun(e: any)=>bool) -> bool",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "any([1,2,3], |e| => e > 0) => true",
-	}.String()},
-	{Name: "map", Fun: nil, HelpStr: helpStrArgs{
+	}},
+	{Name: "map", Fun: nil, help: helpStrArgs{
 		explanation: "`map` returns the a new list with the given function mapped to each element",
 		signature:   "map(arg: list[any], f: fun(e: any)=>any) -> list[any]",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "map([1,2,3], |e| => e + 1) => [2,3,4]",
-	}.String(),
 	},
-	{Name: "filter", Fun: nil, HelpStr: helpStrArgs{
+	},
+	{Name: "filter", Fun: nil, help: helpStrArgs{
 		explanation: "`filter` returns the a new list with the elements that return true on the given function",
 		signature:   "filter(arg: list[any], f: fun(e: any)=>bool|any) -> list[any]",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "filter([1,2,3], |e| => e > 1) => [2,3]",
-	}.String()},
-	{Name: "load", Fun: nil, HelpStr: helpStrArgs{
+	}},
+	{Name: "load", Fun: nil, help: helpStrArgs{
 		explanation: "`load` returns the object decoded from bytes",
 		signature:   "load(arg: bytes) -> any",
 		errors:      "InvalidArgCount,PositionalTypeError,CustomError",
 		example:     "load('82001904d2'.to_bytes(is_hex=true)) => 1234",
-	}.String()},
+	}},
 	{
 		Name: "zip",
 		Fun: func(args ...Object) Object {
@@ -3996,12 +3996,12 @@ var Builtins = []*Builtin{
 			}
 			return containerList
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`zip` returns a list of lists (tuples) for the given list of lists paired up by their index",
 			signature:   "zip(lol: list[list[any]]) -> list[list[any]]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "zip([[1,2],[3,4]]) => [[1,3],[2,4]]",
-		}.String(),
+		},
 	},
 	{
 		Name: "raw_type",
@@ -4011,12 +4011,12 @@ var Builtins = []*Builtin{
 			}
 			return &Stringo{Value: fmt.Sprintf("%T", args[0])}
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`raw_type` returns the raw go type of the object passed in",
 			signature:   "raw_type(obj: any) -> str",
 			errors:      "InvalidArgCount",
 			example:     "raw_type(1) => '*object.Integer'",
-		}.String(),
+		},
 	},
 	{
 		Name: "is_callable",
@@ -4026,12 +4026,12 @@ var Builtins = []*Builtin{
 			}
 			return nativeToBooleanObject(args[0].Type() == FUNCTION_OBJ || args[0].Type() == CLOSURE || args[0].Type() == BUILTIN_OBJ)
 		},
-		HelpStr: helpStrArgs{
+		help: helpStrArgs{
 			explanation: "`is_callable` returns true if the object passed in is callable",
 			signature:   "is_callable(obj: any) -> bool",
 			errors:      "InvalidArgCount",
 			example:     "is_callable(1) => false",
-		}.String(),
+		},
 	},
 	{
 		Name: "_send",
@@ -4041,7 +4041,7 @@ var Builtins = []*Builtin{
 			}
 			return sendObject(args[0], args[1])
 		},
-		HelpStr: SendHelpString(),
+		help: sendHelp,
 	},
 	{
 		Name: "_recv",
@@ -4059,26 +4059,30 @@ var Builtins = []*Builtin{
 			}
 			return val
 		},
-		HelpStr: RecvHelpString(),
+		help: recvHelp,
 	},
 }
 
+var sendHelp = helpStrArgs{
+	explanation: "`send` will take the given value and send it to a process, websocket, or server-sent events connection",
+	signature:   "send(obj: any, value: any) -> null",
+	errors:      "InvalidArgCount,PositionalType,CustomError",
+	example:     "send(pid, 'hello') => null",
+}
+
+var recvHelp = helpStrArgs{
+	explanation: "`recv` waits for a value on the given process and returns it",
+	signature:   "recv(pid: PROCESS) -> any",
+	errors:      "InvalidArgCount,PositionalType,CustomError",
+	example:     "recv(#{name: '', id: 1}) => 'something'",
+}
+
 func SendHelpString() string {
-	return helpStrArgs{
-		explanation: "`send` will take the given value and send it to a process, websocket, or server-sent events connection",
-		signature:   "send(obj: any, value: any) -> null",
-		errors:      "InvalidArgCount,PositionalType,CustomError",
-		example:     "send(pid, 'hello') => null",
-	}.String()
+	return sendHelp.String()
 }
 
 func RecvHelpString() string {
-	return helpStrArgs{
-		explanation: "`recv` waits for a value on the given process and returns it",
-		signature:   "recv(pid: PROCESS) -> any",
-		errors:      "InvalidArgCount,PositionalType,CustomError",
-		example:     "recv(#{name: '', id: 1}) => 'something'",
-	}.String()
+	return recvHelp.String()
 }
 
 var AllBuiltins = []struct {
@@ -4197,6 +4201,12 @@ type helpStrArgs struct {
 	signature   string
 	errors      string
 	example     string
+}
+
+var builtinHelpCache sync.Map
+
+func (hsa helpStrArgs) isZero() bool {
+	return hsa.explanation == "" && hsa.signature == "" && hsa.errors == "" && hsa.example == ""
 }
 
 func (hsa helpStrArgs) String() string {

@@ -7,6 +7,7 @@ import (
 	"blue/object"
 	"blue/parser"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -980,4 +981,27 @@ func TestBuiltins(t *testing.T) {
 		},
 	}
 	runCompilerTests(t, tests)
+}
+
+func TestDefineAllBuiltinSymbolsKeepsHelpLazy(t *testing.T) {
+	st := NewSymbolTable()
+	DefineAllBuiltinSymbols(st)
+	sym, ok := st.Resolve("len")
+	if !ok {
+		t.Fatal("len builtin symbol not defined")
+	}
+	if sym.HelpStr != "" {
+		t.Fatalf("len builtin eagerly formatted help: %q", sym.HelpStr)
+	}
+	if !sym.hasHelp() {
+		t.Fatal("len builtin should report lazy help")
+	}
+	help := sym.GetHelp()
+	if !strings.Contains(help, "`len` returns") || !strings.Contains(help, "type = 'BUILTIN'") {
+		t.Fatalf("len GetHelp() = %q, want formatted builtin help", help)
+	}
+	custom := st.DefineBuiltin(0, "custom", 0, "custom help")
+	if got := custom.GetHelp(); got != "custom help" {
+		t.Fatalf("explicit builtin help = %q, want %q", got, "custom help")
+	}
 }

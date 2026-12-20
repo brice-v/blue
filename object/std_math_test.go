@@ -29,7 +29,7 @@ func TestMathRegistry(t *testing.T) {
 	}
 	seen := make(map[string]bool)
 	for _, b := range MathBuiltins {
-		if b.Name == "" || b.HelpStr == "" {
+		if b.Name == "" || b.HelpText() == "" {
 			t.Fatalf("math builtin %q missing Name or HelpStr", b.Name)
 		}
 		if seen[b.Name] {

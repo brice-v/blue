@@ -582,6 +582,7 @@ type Builtin struct {
 	Module  string
 	Fun     BuiltinFunction
 	HelpStr string
+	help    helpStrArgs
 
 	Mutates bool // Mutates signifies whether this function can mutate its arguments
 
@@ -597,8 +598,32 @@ func (b *Builtin) Type() Type { return BUILTIN_OBJ }
 // Inspect returns "builtin function"
 func (b *Builtin) Inspect() string { return fmt.Sprintf("builtin_%s", b.Name) }
 
+func (b *Builtin) HelpText() string {
+	if b.HelpStr != "" {
+		return b.HelpStr
+	}
+	if b.help.isZero() {
+		return ""
+	}
+	if cached, ok := builtinHelpCache.Load(b); ok {
+		return cached.(string)
+	}
+	text := b.help.String()
+	actual, _ := builtinHelpCache.LoadOrStore(b, text)
+	return actual.(string)
+}
+
+func (b *Builtin) HasHelp() bool {
+	return b.HelpStr != "" || !b.help.isZero()
+}
+
+func (b *Builtin) CopyHelpFrom(other *Builtin) {
+	b.HelpStr = other.HelpStr
+	b.help = other.help
+}
+
 func (b *Builtin) Help() string {
-	return fmt.Sprintf("%s\n    type = '%s'\n    inspect = '%s'", b.HelpStr, b.Type(), b.Inspect())
+	return fmt.Sprintf("%s\n    type = '%s'\n    inspect = '%s'", b.HelpText(), b.Type(), b.Inspect())
 }
 
 // BuiltinObj allows us to define a map object to be used for any builtins
