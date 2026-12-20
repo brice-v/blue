@@ -2,11 +2,7 @@ package ast
 
 import (
 	"blue/token"
-	"bytes"
-	"fmt"
 	"math/big"
-	"sort"
-	"strings"
 
 	"github.com/shopspring/decimal"
 )
@@ -25,7 +21,9 @@ func (bil *BigIntegerLiteral) TokenLiteral() string    { return bil.Token.Litera
 func (bil *BigIntegerLiteral) TokenToken() token.Token { return bil.Token }
 
 // String returns the string value of the big int
-func (bil *BigIntegerLiteral) String() string { return bil.Token.Literal }
+func (bil *BigIntegerLiteral) String() string {
+	return renderNode(bil)
+}
 
 // IntegerLiteral is the integer literal expression
 type IntegerLiteral struct {
@@ -41,7 +39,9 @@ func (il *IntegerLiteral) TokenLiteral() string    { return il.Token.Literal }
 func (il *IntegerLiteral) TokenToken() token.Token { return il.Token }
 
 // String returns the string value of the int
-func (il *IntegerLiteral) String() string { return il.Token.Literal }
+func (il *IntegerLiteral) String() string {
+	return renderNode(il)
+}
 
 // FloatLiteral is the float literal expression
 type FloatLiteral struct {
@@ -63,7 +63,9 @@ func (bfl *BigFloatLiteral) TokenLiteral() string    { return bfl.Token.Literal 
 func (bfl *BigFloatLiteral) TokenToken() token.Token { return bfl.Token }
 
 // String returns the string value of the big float
-func (bfl *BigFloatLiteral) String() string { return bfl.Token.Literal }
+func (bfl *BigFloatLiteral) String() string {
+	return renderNode(bfl)
+}
 
 // expressionNode satisfies the Expression interface
 func (fl *FloatLiteral) expressionNode() {}
@@ -73,7 +75,9 @@ func (fl *FloatLiteral) TokenLiteral() string    { return fl.Token.Literal }
 func (fl *FloatLiteral) TokenToken() token.Token { return fl.Token }
 
 // String returns the string value of the float
-func (fl *FloatLiteral) String() string { return fl.Token.Literal }
+func (fl *FloatLiteral) String() string {
+	return renderNode(fl)
+}
 
 // HexLiteral is the hex literal expression
 type HexLiteral struct {
@@ -89,7 +93,9 @@ func (hl *HexLiteral) TokenLiteral() string    { return hl.Token.Literal }
 func (hl *HexLiteral) TokenToken() token.Token { return hl.Token }
 
 // String returns the string value of the hex number
-func (hl *HexLiteral) String() string { return hl.Token.Literal }
+func (hl *HexLiteral) String() string {
+	return renderNode(hl)
+}
 
 // OctalLiteral is the octal literal expression
 type OctalLiteral struct {
@@ -104,7 +110,9 @@ func (ol *OctalLiteral) TokenLiteral() string    { return ol.Token.Literal }
 func (ol *OctalLiteral) TokenToken() token.Token { return ol.Token }
 
 // String returns the string value of the octal number
-func (ol *OctalLiteral) String() string { return ol.Token.Literal }
+func (ol *OctalLiteral) String() string {
+	return renderNode(ol)
+}
 
 // BinaryLiteral is the binary literal expression
 type BinaryLiteral struct {
@@ -120,7 +128,9 @@ func (bl *BinaryLiteral) TokenLiteral() string    { return bl.Token.Literal }
 func (bl *BinaryLiteral) TokenToken() token.Token { return bl.Token }
 
 // String returns the string value of the binary number
-func (bl *BinaryLiteral) String() string { return bl.Token.Literal }
+func (bl *BinaryLiteral) String() string {
+	return renderNode(bl)
+}
 
 // UIntegerLiteral is the binary literal expression
 type UIntegerLiteral struct {
@@ -136,7 +146,9 @@ func (ul *UIntegerLiteral) TokenLiteral() string    { return ul.Token.Literal }
 func (ul *UIntegerLiteral) TokenToken() token.Token { return ul.Token }
 
 // String returns the string value of the binary number
-func (ul *UIntegerLiteral) String() string { return ul.Token.Literal }
+func (ul *UIntegerLiteral) String() string {
+	return renderNode(ul)
+}
 
 // FunctionLiteral is the functional literal ast node
 type FunctionLiteral struct {
@@ -156,21 +168,7 @@ func (fl *FunctionLiteral) TokenToken() token.Token { return fl.Token }
 
 // String returns the string representation of the function literal
 func (fl *FunctionLiteral) String() string {
-	var out bytes.Buffer
-
-	params := []string{}
-	for _, p := range fl.Parameters {
-		params = append(params, p.String())
-	}
-
-	out.WriteString(fl.TokenLiteral())
-	out.WriteString("(")
-	out.WriteString(strings.Join(params, ", "))
-	out.WriteString(" ) { ")
-	out.WriteString(fl.Body.String())
-	out.WriteString(" } ")
-
-	return out.String()
+	return renderNode(fl)
 }
 
 // ParameterDefaultExpression wraps the default value of a function parameter.
@@ -189,7 +187,9 @@ func (pde *ParameterDefaultExpression) TokenLiteral() string { return pde.Value.
 func (pde *ParameterDefaultExpression) TokenToken() token.Token { return pde.Token }
 
 // String returns the wrapped expression as a string
-func (pde *ParameterDefaultExpression) String() string { return pde.Value.String() }
+func (pde *ParameterDefaultExpression) String() string {
+	return renderNode(pde)
+}
 
 // ExecStringLiteral is the contents of a string within backticks `
 type ExecStringLiteral struct {
@@ -205,7 +205,9 @@ func (esl *ExecStringLiteral) TokenLiteral() string    { return esl.Token.Litera
 func (esl *ExecStringLiteral) TokenToken() token.Token { return esl.Token }
 
 // String returns the string representation of the exec string cmd
-func (esl *ExecStringLiteral) String() string { return "`" + esl.Value + "`" }
+func (esl *ExecStringLiteral) String() string {
+	return renderNode(esl)
+}
 
 // StringLiteral represents a string ast node
 type StringLiteral struct {
@@ -225,12 +227,7 @@ func (sl *StringLiteral) TokenToken() token.Token { return sl.Token }
 
 // String returns the string representation of the string literal ast node
 func (sl *StringLiteral) String() string {
-	// The reason we differentiate is so that the quotes are properly escaped when parsed internally
-	if sl.Token.Type == token.STRING_DOUBLE_QUOTE {
-		return `"` + sl.Value + `"`
-	} else {
-		return `'` + sl.Value + `'`
-	}
+	return renderNode(sl)
 }
 
 // StringWithoutQuotes returns the string value without quotes
@@ -245,8 +242,7 @@ func (rl *RegexLiteral) expressionNode()         {}
 func (rl *RegexLiteral) TokenLiteral() string    { return rl.Token.Literal }
 func (rl *RegexLiteral) TokenToken() token.Token { return rl.Token }
 func (rl *RegexLiteral) String() string {
-	// replace literal backslash as escaped to make it easier to see
-	return "r/" + strings.ReplaceAll(rl.Value, "\\", "\\\\") + "/"
+	return renderNode(rl)
 }
 
 type ByteStringLiteral struct {
@@ -258,13 +254,7 @@ func (bsl *ByteStringLiteral) expressionNode()         {}
 func (bsl *ByteStringLiteral) TokenLiteral() string    { return bsl.Token.Literal }
 func (bsl *ByteStringLiteral) TokenToken() token.Token { return bsl.Token }
 func (bsl *ByteStringLiteral) String() string {
-	val := fmt.Sprintf("%q", bsl.Value)
-	if bsl.Token.Type == token.BYTE_STRING_DOUBLE_QUOTE {
-		return "b" + val
-	} else {
-		val = string([]byte(val)[1 : len(val)-1])
-		return "b'" + val + "'"
-	}
+	return renderNode(bsl)
 }
 
 // ListLiteral is the list literal ast node representation
@@ -282,18 +272,14 @@ func (ll *ListLiteral) TokenToken() token.Token { return ll.Token }
 
 // String returns the string representation of the list literal ast node
 func (ll *ListLiteral) String() string {
-	var out bytes.Buffer
+	return renderNode(ll)
+}
 
-	elements := []string{}
-	for _, el := range ll.Elements {
-		elements = append(elements, el.String())
-	}
-
-	out.WriteString("[")
-	out.WriteString(strings.Join(elements, ", "))
-	out.WriteString("]")
-
-	return out.String()
+type CompClause struct {
+	Condition      Expression
+	Initializer    *VarStatement
+	PostExpression Expression
+	IfCondition    Expression
 }
 
 // ListCompLiteral is the struct representing a list comprehension
@@ -303,7 +289,9 @@ type ListCompLiteral struct {
 	// Source is the comprehension written back as source. It is what a nested
 	// comprehension embeds through String(), since embedding the desugared
 	// statement program would not be valid in expression position.
-	Source string
+	Source  string
+	Clauses []CompClause
+	Body    Expression
 }
 
 func (lcl *ListCompLiteral) TokenToken() token.Token { return token.Token{} }
@@ -314,10 +302,7 @@ func (lcl *ListCompLiteral) expressionNode() {}
 // String returns the comprehension as source so it can be nested inside another
 // comprehension, falling back to the stored program when no source was kept.
 func (lcl *ListCompLiteral) String() string {
-	if lcl.Source != "" {
-		return lcl.Source
-	}
-	return lcl.NonEvaluatedProgram
+	return renderNode(lcl)
 }
 
 // TokenLiteral returns something but lcl currently doesnt really support it
@@ -341,25 +326,7 @@ func (ml *MapLiteral) TokenToken() token.Token { return ml.Token }
 
 // String returns the string representation of the map literal ast node
 func (ml *MapLiteral) String() string {
-	var out bytes.Buffer
-
-	indices := []int{}
-	for k := range ml.PairsIndex {
-		indices = append(indices, k)
-	}
-	sort.Ints(indices)
-	pairs := []string{}
-	for _, i := range indices {
-		k := ml.PairsIndex[i]
-		v := ml.Pairs[k]
-		pairs = append(pairs, k.String()+": "+v.String())
-	}
-
-	out.WriteString("{")
-	out.WriteString(strings.Join(pairs, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return renderNode(ml)
 }
 
 // MapCompLiteral is the struct representing a map comprehension
@@ -367,7 +334,10 @@ type MapCompLiteral struct {
 	Token               token.Token // Doesnt really have a token
 	NonEvaluatedProgram string      // The program we will evaluate in evaluator
 	// Source is the comprehension written back as source, see ListCompLiteral.
-	Source string
+	Source  string
+	Clauses []CompClause
+	Key     Expression
+	Value   Expression
 }
 
 func (mcl *MapCompLiteral) TokenToken() token.Token { return token.Token{} }
@@ -383,10 +353,7 @@ func (mcl *MapCompLiteral) TokenLiteral() string {
 // String returns the comprehension as source so it can be nested inside another
 // comprehension, falling back to the stored program when no source was kept.
 func (mcl *MapCompLiteral) String() string {
-	if mcl.Source != "" {
-		return mcl.Source
-	}
-	return mcl.NonEvaluatedProgram
+	return renderNode(mcl)
 }
 
 // SetLiteral is the set literal struct ast node
@@ -404,18 +371,7 @@ func (set *SetLiteral) TokenToken() token.Token { return set.Token }
 
 // String returns a stringified version of the AST for debugging
 func (set *SetLiteral) String() string {
-	var out bytes.Buffer
-
-	elems := []string{}
-	for _, e := range set.Elements {
-		elems = append(elems, e.String())
-	}
-
-	out.WriteString("{")
-	out.WriteString(strings.Join(elems, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return renderNode(set)
 }
 
 // SetCompLiteral is the struct representing a set comprehension
@@ -423,7 +379,9 @@ type SetCompLiteral struct {
 	Token               token.Token // Doesnt really have a token
 	NonEvaluatedProgram string      // The program we will evaluate in evaluator
 	// Source is the comprehension written back as source, see ListCompLiteral.
-	Source string
+	Source  string
+	Clauses []CompClause
+	Value   Expression
 }
 
 func (scl *SetCompLiteral) TokenToken() token.Token { return token.Token{} }
@@ -439,10 +397,7 @@ func (scl *SetCompLiteral) TokenLiteral() string {
 // String returns the comprehension as source so it can be nested inside another
 // comprehension, falling back to the stored program when no source was kept.
 func (scl *SetCompLiteral) String() string {
-	if scl.Source != "" {
-		return scl.Source
-	}
-	return scl.NonEvaluatedProgram
+	return renderNode(scl)
 }
 
 type StructLiteral struct {
@@ -460,18 +415,5 @@ func (sl *StructLiteral) TokenToken() token.Token { return sl.Token }
 
 // String returns the string representation of the map literal ast node
 func (sl *StructLiteral) String() string {
-	var out bytes.Buffer
-
-	pairs := make([]string, len(sl.Fields))
-	for i := range sl.Fields {
-		k := sl.Fields[i]
-		v := sl.Values[i]
-		pairs = append(pairs, fmt.Sprintf("%s: %s", k, v.String()))
-	}
-
-	out.WriteString("@{")
-	out.WriteString(strings.Join(pairs, ", "))
-	out.WriteString("}")
-
-	return out.String()
+	return renderNode(sl)
 }

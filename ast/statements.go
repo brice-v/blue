@@ -2,8 +2,6 @@ package ast
 
 import (
 	"blue/token"
-	"bytes"
-	"fmt"
 	"strings"
 )
 
@@ -39,50 +37,7 @@ func (vars *VarStatement) TokenToken() token.Token { return vars.Token }
 
 // String returns the VarStatement node as a string
 func (vars *VarStatement) String() string {
-	var out bytes.Buffer
-
-	out.WriteString(vars.TokenLiteral())
-	out.WriteByte(' ')
-	if vars.IsListDestructor {
-		out.WriteByte('[')
-	} else if vars.IsMapDestructor {
-		out.WriteByte('{')
-	}
-	for i, name := range vars.Names {
-		out.WriteString(name.String())
-		if i != len(vars.Names)-1 {
-			out.WriteString(", ")
-		}
-	}
-	if vars.IsMapDestructor {
-		if len(vars.KeyValueNames) > 0 {
-			out.WriteString(", ")
-		}
-		i := 0
-		for k, v := range vars.KeyValueNames {
-			out.WriteString(k.String())
-			out.WriteString(": ")
-			out.WriteString(v.String())
-			if i != len(vars.KeyValueNames)-1 {
-				out.WriteString(", ")
-			}
-			i++
-		}
-	}
-	if vars.IsListDestructor {
-		out.WriteByte(']')
-	} else if vars.IsMapDestructor {
-		out.WriteByte('}')
-	}
-	out.WriteByte(' ')
-	out.WriteString(vars.AssignmentToken.Literal)
-	out.WriteByte(' ')
-
-	if vars.Value != nil {
-		out.WriteString(vars.Value.String())
-	}
-
-	return out.String()
+	return renderNode(vars)
 }
 
 // Implementation for VarValsStatement
@@ -134,48 +89,7 @@ func (vals *ValStatement) TokenToken() token.Token { return vals.Token }
 
 // String returns the ValStatement node as a string
 func (vals *ValStatement) String() string {
-	var out bytes.Buffer
-
-	out.WriteString(vals.TokenLiteral())
-	out.WriteByte(' ')
-	if vals.IsListDestructor {
-		out.WriteByte('[')
-	} else if vals.IsMapDestructor {
-		out.WriteByte('{')
-	}
-	for i, name := range vals.Names {
-		out.WriteString(name.String())
-		if i != len(vals.Names)-1 {
-			out.WriteString(", ")
-		}
-	}
-	if vals.IsMapDestructor {
-		if len(vals.KeyValueNames) > 0 {
-			out.WriteString(", ")
-		}
-		i := 0
-		for k, v := range vals.KeyValueNames {
-			out.WriteString(k.String())
-			out.WriteString(": ")
-			out.WriteString(v.String())
-			if i != len(vals.KeyValueNames)-1 {
-				out.WriteString(", ")
-			}
-			i++
-		}
-	}
-	if vals.IsListDestructor {
-		out.WriteByte(']')
-	} else if vals.IsMapDestructor {
-		out.WriteByte('}')
-	}
-	out.WriteString(" = ")
-
-	if vals.Value != nil {
-		out.WriteString(vals.Value.String())
-	}
-
-	return out.String()
+	return renderNode(vals)
 }
 
 // Implementation for VarValsStatement
@@ -222,23 +136,7 @@ func (fs *FunctionStatement) TokenToken() token.Token { return fs.Token }
 
 // String returns a stringified version of the function statement ast node
 func (fs *FunctionStatement) String() string {
-	var out bytes.Buffer
-
-	params := []string{}
-	for _, p := range fs.Parameters {
-		params = append(params, p.String())
-	}
-
-	out.WriteString("fun ")
-	out.WriteString(fs.Name.String())
-	out.WriteByte('(')
-	out.WriteString(strings.Join(params, ", "))
-	out.WriteByte(')')
-	out.WriteString(" { ")
-	out.WriteString(fs.Body.String())
-	out.WriteString(" } ")
-
-	return out.String()
+	return renderNode(fs)
 }
 
 // ReturnStatement is the node for return statements
@@ -255,16 +153,7 @@ func (rs *ReturnStatement) TokenToken() token.Token { return rs.Token }
 
 // String returns the ReturnStatement node as a string
 func (rs *ReturnStatement) String() string {
-	var out bytes.Buffer
-
-	out.WriteString(rs.TokenLiteral())
-	out.WriteByte(' ')
-
-	if rs.ReturnValue != nil {
-		out.WriteString(rs.ReturnValue.String())
-	}
-
-	return out.String()
+	return renderNode(rs)
 }
 
 // TryCatchStatement is the try-catch block
@@ -285,22 +174,7 @@ func (tcs *TryCatchStatement) TokenToken() token.Token { return tcs.Token }
 
 // String returns a stringified version of the try-catch statement ast node
 func (tcs *TryCatchStatement) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("try { ")
-	out.WriteString(tcs.TryBlock.ExpressionString())
-	out.WriteString(" } catch (")
-	out.WriteString(tcs.CatchIdentifier.Value)
-	out.WriteString(") { ")
-	out.WriteString(tcs.CatchBlock.ExpressionString())
-	out.WriteString(" } ")
-	if tcs.FinallyBlock != nil {
-		out.WriteString(" finally { ")
-		out.WriteString(tcs.FinallyBlock.ExpressionString())
-		out.WriteString(" } ")
-	}
-
-	return out.String()
+	return renderNode(tcs)
 }
 
 // ExpressionStatement is the node for expression statements
@@ -318,10 +192,7 @@ func (es *ExpressionStatement) TokenToken() token.Token { return es.Token }
 
 // String will return the string version of the expression statement
 func (es *ExpressionStatement) String() string {
-	if es.Expression != nil {
-		return es.Expression.String()
-	}
-	return ""
+	return renderNode(es)
 }
 
 // BlockStatement is the ast node for block statements
@@ -340,30 +211,14 @@ func (bs *BlockStatement) TokenToken() token.Token { return bs.Token }
 
 // String returns the string representation of the block statement
 func (bs *BlockStatement) String() string {
-	var out bytes.Buffer
-
-	for i, s := range bs.Statements {
-		out.WriteString(s.String())
-		if i != len(bs.Statements)-1 {
-			out.WriteByte('\n')
-		}
-	}
-	return out.String()
+	return renderNode(bs)
 }
 
 // ExpressionString returns the BlockStatement string without any newlines to be used by other AST Nodes
 func (bs *BlockStatement) ExpressionString() string {
-	var out bytes.Buffer
-
-	for i, s := range bs.Statements {
-		out.WriteString(s.String())
-		// We use the semicolon here to make it clear how its being broken up (all other areas should not be using the ;)
-		out.WriteByte(';')
-		if i != len(bs.Statements)-1 {
-			out.WriteString(", ")
-		}
-	}
-	return out.String()
+	var b strings.Builder
+	writeExpressionBlock(&b, bs)
+	return b.String()
 }
 
 // ImportStatement is the representation of the map literal ast node
@@ -384,21 +239,7 @@ func (is *ImportStatement) TokenToken() token.Token { return is.Token }
 
 // String returns the string representation of the map literal ast node
 func (is *ImportStatement) String() string {
-	if len(is.IdentsToImport) == 0 {
-		if is.ImportAll {
-			return fmt.Sprintf("from %s import *", is.Path)
-		}
-		if is.Alias == nil {
-			return fmt.Sprintf("%s %s", is.Token.Literal, is.Path)
-		}
-		return fmt.Sprintf("%s %s as %s", is.Token.Literal, is.Path, is.Alias.Value)
-	} else {
-		toStrs := []string{}
-		for _, e := range is.IdentsToImport {
-			toStrs = append(toStrs, e.Value)
-		}
-		return fmt.Sprintf("from %s import [%s]", is.Path, strings.Join(toStrs, ", "))
-	}
+	return renderNode(is)
 }
 
 type BreakStatement struct {
@@ -414,7 +255,7 @@ func (bks *BreakStatement) TokenToken() token.Token { return bks.Token }
 
 // String returns the string representation of the break literal ast node
 func (bks *BreakStatement) String() string {
-	return bks.TokenLiteral()
+	return renderNode(bks)
 }
 
 type ContinueStatement struct {
@@ -430,7 +271,7 @@ func (cs *ContinueStatement) TokenToken() token.Token { return cs.Token }
 
 // String returns the string representation of the continue literal ast node
 func (cs *ContinueStatement) String() string {
-	return cs.TokenLiteral()
+	return renderNode(cs)
 }
 
 // ForStatement is the for loop ast node
@@ -455,20 +296,5 @@ func (fe *ForStatement) TokenToken() token.Token { return fe.Token }
 
 // String returns the string representation of the for expression ast node
 func (fe *ForStatement) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("for (")
-	if !fe.UsesVar {
-		out.WriteString(fe.Condition.String())
-	} else {
-		out.WriteString(fe.Initializer.String())
-		out.WriteString("; ")
-		out.WriteString(fe.Condition.String())
-		out.WriteString("; ")
-		out.WriteString(fe.PostExp.String())
-	}
-	out.WriteString(") { ")
-	out.WriteString(fe.Consequence.ExpressionString())
-	out.WriteString(" } ")
-	return out.String()
+	return renderNode(fe)
 }

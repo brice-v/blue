@@ -2,8 +2,6 @@ package ast
 
 import (
 	"blue/token"
-	"bytes"
-	"strings"
 )
 
 // Identifier is the node for the ident token
@@ -20,7 +18,9 @@ func (i *Identifier) TokenLiteral() string    { return i.Token.Literal }
 func (i *Identifier) TokenToken() token.Token { return i.Token }
 
 // String returns the string value of the identifier
-func (i *Identifier) String() string { return i.Value }
+func (i *Identifier) String() string {
+	return renderNode(i)
+}
 
 // Null is the null ast node
 type Null struct {
@@ -33,7 +33,9 @@ func (n *Null) expressionNode() {}
 func (n *Null) TokenLiteral() string    { return n.Token.Literal }
 func (n *Null) TokenToken() token.Token { return n.Token }
 
-func (n *Null) String() string { return "null" }
+func (n *Null) String() string {
+	return renderNode(n)
+}
 
 // Boolean is the boolean literal ast node
 type Boolean struct {
@@ -49,7 +51,9 @@ func (b *Boolean) TokenLiteral() string    { return b.Token.Literal }
 func (b *Boolean) TokenToken() token.Token { return b.Token }
 
 // String returns true or false as a string
-func (b *Boolean) String() string { return b.Token.Literal }
+func (b *Boolean) String() string {
+	return renderNode(b)
+}
 
 // PrefixExpression is the prefix expression ast node
 type PrefixExpression struct {
@@ -67,14 +71,7 @@ func (pe *PrefixExpression) TokenToken() token.Token { return pe.Token }
 
 // String returns the string representation of the prefix expression ast node
 func (pe *PrefixExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("(")
-	out.WriteString(pe.Operator)
-	out.WriteString(pe.Right.String())
-	out.WriteString(")")
-
-	return out.String()
+	return renderNode(pe)
 }
 
 // PostfixExpression is the postfix expression ast node
@@ -93,14 +90,7 @@ func (pe *PostfixExpression) TokenToken() token.Token { return pe.Token }
 
 // String returns the string representation of the prefix expression ast node
 func (pe *PostfixExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("(")
-	out.WriteString(pe.Left.String())
-	out.WriteString(pe.Operator)
-	out.WriteString(")")
-
-	return out.String()
+	return renderNode(pe)
 }
 
 // InfixExpression is the infix expression ast node
@@ -120,17 +110,7 @@ func (ie *InfixExpression) TokenToken() token.Token { return ie.Token }
 
 // String returns the string representation of the infix expression ast node
 func (ie *InfixExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("(")
-	out.WriteString(ie.Left.String())
-	out.WriteString(" ")
-	out.WriteString(ie.Operator)
-	out.WriteString(" ")
-	out.WriteString(ie.Right.String())
-	out.WriteString(")")
-
-	return out.String()
+	return renderNode(ie)
 }
 
 // IfExpression is the if expression ast node
@@ -150,26 +130,7 @@ func (ie *IfExpression) TokenToken() token.Token { return ie.Token }
 
 // String returns the string representation of the if expression
 func (ie *IfExpression) String() string {
-	var out bytes.Buffer
-
-	for i := range ie.Conditions {
-		if i == 0 {
-			out.WriteString("if (")
-		} else {
-			out.WriteString("else if (")
-		}
-		out.WriteString(ie.Conditions[i].String())
-		out.WriteString(") { ")
-		out.WriteString(ie.Consequences[i].ExpressionString())
-		out.WriteString(" } ")
-	}
-
-	if ie.Alternative != nil {
-		out.WriteString("else { ")
-		out.WriteString(ie.Alternative.ExpressionString())
-		out.WriteString(" }")
-	}
-	return out.String()
+	return renderNode(ie)
 }
 
 // MatchExpression is the match expression ast node
@@ -189,30 +150,7 @@ func (me *MatchExpression) TokenToken() token.Token { return me.Token }
 
 // String returns the stringified version of the match statment
 func (me *MatchExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("match ")
-	if me.OptionalValue != nil {
-		out.WriteString(me.OptionalValue.String())
-	}
-	out.WriteString(" { ")
-	for i, e := range me.Conditions {
-		for ii, ee := range e {
-			out.WriteString(ee.String())
-			if ii != len(e)-1 {
-				out.WriteByte(',')
-			}
-		}
-		out.WriteString(" => { ")
-		out.WriteString(me.Consequences[i].ExpressionString())
-		out.WriteString(" }")
-		if i != len(me.Conditions)-1 {
-			out.WriteString(", ")
-		}
-	}
-	out.WriteString(" } ")
-
-	return out.String()
+	return renderNode(me)
 }
 
 // CallExpression is the ast node for call expression
@@ -233,18 +171,7 @@ func (ce *CallExpression) TokenToken() token.Token { return ce.Token }
 
 // String returns the string representation of the call expression
 func (ce *CallExpression) String() string {
-	var out bytes.Buffer
-	args := []string{}
-	for _, a := range ce.Arguments {
-		args = append(args, a.String())
-	}
-
-	out.WriteString(ce.Function.String())
-	out.WriteByte('(')
-	out.WriteString(strings.Join(args, ", "))
-	out.WriteByte(')')
-
-	return out.String()
+	return renderNode(ce)
 }
 
 // IndexExpression is the ast node of an index call expression
@@ -263,26 +190,7 @@ func (ie *IndexExpression) TokenToken() token.Token { return ie.Token }
 
 // String returns a string representation of an index call expression
 func (ie *IndexExpression) String() string {
-	var out bytes.Buffer
-
-	isDotCall := ie.Token.Literal == "."
-
-	out.WriteByte('(')
-	out.WriteString(ie.Left.String())
-	if isDotCall {
-		out.WriteByte('.')
-	} else {
-		out.WriteByte('[')
-	}
-	if isDotCall {
-		out.WriteString(strings.ReplaceAll(ie.Index.String(), "'", ""))
-	} else {
-		out.WriteString(ie.Index.String())
-		out.WriteByte(']')
-	}
-	out.WriteByte(')')
-
-	return out.String()
+	return renderNode(ie)
 }
 
 // AssignmentExpression is the type that supports rebinding variables
@@ -301,15 +209,7 @@ func (ae *AssignmentExpression) TokenToken() token.Token { return ae.Token }
 
 // String returns a stringified version of the AST for debugging
 func (ae *AssignmentExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString(ae.Left.String())
-	out.WriteByte(' ')
-	out.WriteString(ae.TokenLiteral())
-	out.WriteByte(' ')
-	out.WriteString(ae.Value.String())
-
-	return out.String()
+	return renderNode(ae)
 }
 
 // EvalExpression is the eval ast node
@@ -327,12 +227,7 @@ func (ee *EvalExpression) TokenToken() token.Token { return ee.Token }
 
 // String returns the string representation of the for expression ast node
 func (ee *EvalExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("eval(\"")
-	out.WriteString(ee.StrToEval.String())
-	out.WriteString("\")")
-	return out.String()
+	return renderNode(ee)
 }
 
 // SpawnExpression is the spawn ast node
@@ -350,17 +245,7 @@ func (se *SpawnExpression) TokenToken() token.Token { return se.Token }
 
 // String returns the string representation of the for expression ast node
 func (se *SpawnExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("spawn(")
-	for i, a := range se.Arguments {
-		out.WriteString(a.String())
-		if i < len(se.Arguments)-1 {
-			out.WriteString(", ")
-		}
-	}
-	out.WriteByte(')')
-	return out.String()
+	return renderNode(se)
 }
 
 // DeferExpression is the spawn ast node
@@ -378,17 +263,7 @@ func (de *DeferExpression) TokenToken() token.Token { return de.Token }
 
 // String returns the string representation of the for expression ast node
 func (de *DeferExpression) String() string {
-	var out bytes.Buffer
-
-	out.WriteString("defer(")
-	for i, a := range de.Arguments {
-		out.WriteString(a.String())
-		if i < len(de.Arguments)-1 {
-			out.WriteString(", ")
-		}
-	}
-	out.WriteByte(')')
-	return out.String()
+	return renderNode(de)
 }
 
 type SelfExpression struct {
@@ -404,5 +279,5 @@ func (se *SelfExpression) TokenToken() token.Token { return se.Token }
 
 // String returns the string representation of the for expression ast node
 func (se *SelfExpression) String() string {
-	return "self()"
+	return renderNode(se)
 }

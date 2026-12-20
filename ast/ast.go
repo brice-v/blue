@@ -2,7 +2,6 @@ package ast
 
 import (
 	"blue/token"
-	"bytes"
 )
 
 // Node asserts that to be a node their must be a method
@@ -49,14 +48,5 @@ func (p *Program) TokenLiteral() string {
 
 // String will return the entire program ast as a string
 func (p *Program) String() string {
-	var out bytes.Buffer
-
-	for i, s := range p.Statements {
-		out.WriteString(s.String())
-		if i != len(p.Statements)-1 {
-			out.WriteByte('\n')
-		}
-	}
-
-	return out.String()
+	return renderNode(p)
 }
