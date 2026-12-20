@@ -75,17 +75,6 @@ jobs:
           CGO_ENABLED: 0
         run: go build -tags="static" -ldflags='-s -w' -o blues .
 
-      - name: Build & package WASM
-        if: matrix.os == 'ubuntu-latest'
-        env:
-          CGO_ENABLED: 0
-          GOOS: js
-          GOARCH: wasm
-        run: |
-          go build -tags "static,wasm" -trimpath -ldflags="-s -w" -o ./playground/blue.wasm ./wasmmain
-          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" ./playground/
-          zip -r playground-wasm.zip ./playground/
-
       - name: Compress Windows binaries
         if: matrix.os == 'windows-latest'
         uses: svenstaro/upx-action@v2
@@ -112,13 +101,6 @@ jobs:
             ./blue.exe
             ./blues.exe
           if-no-files-found: ignore
-
-      - name: Upload wasm artifact
-        if: matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v7
-        with:
-          name: wasm
-          path: ./playground-wasm.zip
 
   vsix:
     runs-on: ubuntu-latest
@@ -179,6 +161,5 @@ jobs:
             ./zips/blues-windows-amd64.exe.zip
             ./zips/blue-macos-arm64.tar.gz
             ./zips/blues-macos-arm64.tar.gz
-            ./artifacts/wasm/playground-wasm.zip
             ./artifacts/vsix/*.vsix
           draft: true

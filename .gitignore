@@ -18,7 +18,6 @@ abc.b
 *.out
 blues
 blues.exe
-playground/*.wasm
 /bluerun
 bluerun-darwin-*
 bluerun-linux-*
