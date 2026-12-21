@@ -1,9 +1,13 @@
 package cmd
 
 import (
+	"blue/bluec"
 	"blue/compiler"
+	"blue/object"
+	"bytes"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -140,5 +144,108 @@ func TestHandleDocCommandUnknownNameFails(t *testing.T) {
 	}
 	if err := handleDocCommand(1, []string{"doc"}); err == nil {
 		t.Error("handleDocCommand succeeded without its argument, want an error")
+	}
+}
+
+func TestDocStringForStdMatchesPerModuleDocs(t *testing.T) {
+	mods := compiler.StdModuleNames()
+	sort.Strings(mods)
+	var want strings.Builder
+	for i, mod := range mods {
+		want.WriteString(getDocStringFor(mod))
+		if i != len(mods)-1 {
+			want.WriteByte('\n')
+		}
+	}
+	if got := getDocStringFor("std"); got != want.String() {
+		t.Fatal("getDocStringFor(\"std\") differs from concatenated per-module documentation")
+	}
+}
+
+func TestParseNumLiteralFastPaths(t *testing.T) {
+	cases := []struct {
+		input string
+		typ   object.Type
+		value string
+	}{
+		{"123", object.INTEGER_OBJ, "123"},
+		{"-456", object.INTEGER_OBJ, "-456"},
+		{"0", object.INTEGER_OBJ, "0"},
+		{"1_000", object.INTEGER_OBJ, "1000"},
+		{"0123", object.INTEGER_OBJ, "83"},
+		{"08", object.BIG_INTEGER_OBJ, "8"},
+		{"0x1f", object.UINTEGER_OBJ, "31"},
+		{"0o17", object.UINTEGER_OBJ, "15"},
+		{"0b1010", object.UINTEGER_OBJ, "10"},
+		{"0u42", object.UINTEGER_OBJ, "42"},
+		{"1.5", object.FLOAT_OBJ, "1.5"},
+		{"-1.5", object.FLOAT_OBJ, "-1.5"},
+		{"0.10000000000000000555", object.BIG_FLOAT_OBJ, "0.10000000000000000555"},
+		{"123n", object.BIG_INTEGER_OBJ, "123"},
+		{"-123n", object.BIG_INTEGER_OBJ, "-123"},
+		{"1.5n", object.BIG_FLOAT_OBJ, "1.5"},
+		{" 42 ", object.INTEGER_OBJ, "42"},
+		{"123;", object.INTEGER_OBJ, "123"},
+	}
+	for _, tc := range cases {
+		got := parseNumLiteral(tc.input)
+		errObj, isErr := got.(*object.Error)
+		if isErr {
+			t.Errorf("parseNumLiteral(%q) returned error: %s", tc.input, errObj.Message)
+			continue
+		}
+		if got.Type() != tc.typ {
+			t.Errorf("parseNumLiteral(%q) type = %s, want %s (got %s)", tc.input, got.Type(), tc.typ, got.Inspect())
+			continue
+		}
+		if got.Inspect() != tc.value {
+			t.Errorf("parseNumLiteral(%q) = %s, want %s", tc.input, got.Inspect(), tc.value)
+		}
+	}
+}
+
+func TestParseNumLiteralInvalidInputs(t *testing.T) {
+	for _, input := range []string{"", "abc", "1+2", "--1", "0xZZ", "1__2"} {
+		got := parseNumLiteral(input)
+		errObj, ok := got.(*object.Error)
+		if !ok {
+			t.Errorf("parseNumLiteral(%q) = %s (%s), want error", input, got.Inspect(), got.Type())
+			continue
+		}
+		if !strings.Contains(errObj.Message, "parse_num") {
+			t.Errorf("parseNumLiteral(%q) error = %q, want parse_num message", input, errObj.Message)
+		}
+	}
+}
+
+func TestLoadImageIfLooksLikeExtensionlessImage(t *testing.T) {
+	bc := compileForRunTest(t, `2 + 3`)
+	data, err := bluec.Encode(bc, bluec.EncodeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	imagePath := filepath.Join(t.TempDir(), "image_without_extension")
+	if err := os.WriteFile(imagePath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	img, ok, err := loadImageIfLooksLike(imagePath)
+	if err != nil {
+		t.Fatalf("loadImageIfLooksLike returned error: %v", err)
+	}
+	if !ok || img == nil {
+		t.Fatal("loadImageIfLooksLike did not recognize extensionless image")
+	}
+	if !bytes.Equal(img.Instructions, bc.Instructions) {
+		t.Fatal("loaded image instructions differ")
+	}
+	if !looksLikeImage(imagePath) {
+		t.Fatal("looksLikeImage disagrees with loader")
+	}
+	sourcePath := filepath.Join(t.TempDir(), "source.b")
+	if err := os.WriteFile(sourcePath, []byte("println(1)\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := loadImageIfLooksLike(sourcePath); ok || err != nil {
+		t.Fatalf("source file reported as image: ok=%v err=%v", ok, err)
 	}
 }

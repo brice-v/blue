@@ -54,11 +54,50 @@ func evalSourceString(src string) object.Object {
 	return vmInstance.LastPoppedStackElem()
 }
 
+func numericExpressionToObject(expression ast.Expression, negate bool) (object.Object, bool) {
+	switch v := expression.(type) {
+	case *ast.IntegerLiteral:
+		if negate {
+			return object.NewInteger(-v.Value), true
+		}
+		return object.NewInteger(v.Value), true
+	case *ast.BigIntegerLiteral:
+		if negate {
+			return &object.BigInteger{Value: new(big.Int).Neg(v.Value)}, true
+		}
+		return &object.BigInteger{Value: v.Value}, true
+	case *ast.FloatLiteral:
+		if negate {
+			return &object.Float{Value: -v.Value}, true
+		}
+		return &object.Float{Value: v.Value}, true
+	case *ast.BigFloatLiteral:
+		if negate {
+			return &object.BigFloat{Value: v.Value.Neg()}, true
+		}
+		return &object.BigFloat{Value: v.Value}, true
+	case *ast.UIntegerLiteral:
+		return &object.UInteger{Value: v.Value}, true
+	case *ast.BinaryLiteral:
+		return &object.UInteger{Value: v.Value}, true
+	case *ast.OctalLiteral:
+		return &object.UInteger{Value: v.Value}, true
+	case *ast.HexLiteral:
+		return &object.UInteger{Value: v.Value}, true
+	}
+	return nil, false
+}
+
 func parseNumLiteral(src string) object.Object {
 	negate := false
 	if strings.HasPrefix(src, "-") {
 		negate = true
 		src = strings.TrimPrefix(src, "-")
+	}
+	if expr, ok := parser.ParseNumberLiteral(src); ok {
+		if obj, ok := numericExpressionToObject(expr, negate); ok {
+			return obj
+		}
 	}
 	l := lexer.New(src, "<internal:string>")
 	p := parser.New(l)
@@ -74,35 +113,8 @@ func parseNumLiteral(src string) object.Object {
 	if !ok {
 		return &object.Error{Message: fmt.Sprintf("failed to `parse_num` string, expected *ast.ExpressionStatement got %T", stmt)}
 	}
-	switch v := expr.Expression.(type) {
-	case *ast.IntegerLiteral:
-		if negate {
-			return object.NewInteger(-v.Value)
-		}
-		return object.NewInteger(v.Value)
-	case *ast.BigIntegerLiteral:
-		if negate {
-			return &object.BigInteger{Value: new(big.Int).Neg(v.Value)}
-		}
-		return &object.BigInteger{Value: v.Value}
-	case *ast.FloatLiteral:
-		if negate {
-			return &object.Float{Value: -v.Value}
-		}
-		return &object.Float{Value: v.Value}
-	case *ast.BigFloatLiteral:
-		if negate {
-			return &object.BigFloat{Value: v.Value.Neg()}
-		}
-		return &object.BigFloat{Value: v.Value}
-	case *ast.UIntegerLiteral:
-		return &object.UInteger{Value: v.Value}
-	case *ast.BinaryLiteral:
-		return &object.UInteger{Value: v.Value}
-	case *ast.OctalLiteral:
-		return &object.UInteger{Value: v.Value}
-	case *ast.HexLiteral:
-		return &object.UInteger{Value: v.Value}
+	if obj, ok := numericExpressionToObject(expr.Expression, negate); ok {
+		return obj
 	}
 	return &object.Error{Message: fmt.Sprintf("failed to `parse_num` string, expected numeric literal got %T", expr.Expression)}
 }
@@ -122,7 +134,7 @@ func failf(format string, args ...any) error {
 // isFile checks whether fpath exists and is not a directory.
 func isFile(fpath string) bool {
 	info, err := os.Stat(fpath)
-	return !os.IsNotExist(err) && !info.IsDir()
+	return err == nil && !info.IsDir()
 }
 
 // lexFile tokenizes and lexically analyzes the given file
@@ -337,10 +349,43 @@ func looksLikeImage(inputOrFpath string) bool {
 	return n == len(header) && bluec.SniffMagic(header[:n])
 }
 
+func loadImageIfLooksLike(inputOrFpath string) (*bluec.Bytecode, bool, error) {
+	if !isFile(inputOrFpath) && inputOrFpath != STDIN_ARG {
+		return nil, false, nil
+	}
+	if strings.HasSuffix(strings.ToLower(inputOrFpath), ImageFileExtension) {
+		img, err := loadImageFile(inputOrFpath)
+		return img, true, err
+	}
+	f, err := os.Open(inputOrFpath)
+	if err != nil {
+		return nil, false, nil
+	}
+	defer func() {
+		err := f.Close()
+		if err != nil {
+			log.Printf("Failed to close file with path: %s, error: %s", inputOrFpath, err.Error())
+		}
+	}()
+	header := make([]byte, len(bluec.Magic))
+	n, readErr := io.ReadFull(f, header)
+	if n != len(header) || readErr != nil || !bluec.SniffMagic(header[:n]) {
+		return nil, false, nil
+	}
+	rest, readErr := io.ReadAll(f)
+	if readErr != nil {
+		return nil, true, readErr
+	}
+	data := make([]byte, 0, n+len(rest))
+	data = append(data, header[:n]...)
+	data = append(data, rest...)
+	img, err := bluec.Decode(data, true)
+	return img, true, err
+}
+
 func vmFileOrString(inputOrFpath string, isFpath, noExec, allErrors, printResult bool) error {
 	var bc *bluec.Bytecode
-	if looksLikeImage(inputOrFpath) {
-		img, err := loadImageFile(inputOrFpath)
+	if img, ok, err := loadImageIfLooksLike(inputOrFpath); ok {
 		if err != nil {
 			return failf("error loading binary image `%s`: %w", inputOrFpath, err)
 		}
@@ -406,8 +451,8 @@ func getDocStringFor(name string) string {
 		mods := compiler.StdModuleNames()
 		sort.Strings(mods)
 		var out bytes.Buffer
+		c := compiler.NewFromCore()
 		for i, mod := range mods {
-			c := compiler.NewFromCore()
 			out.WriteString(c.GetStdModuleDocString(mod))
 			if i != len(mods)-1 {
 				out.WriteByte('\n')
