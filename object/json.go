@@ -1,11 +1,14 @@
 package object
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"math"
 	"math/big"
 	"strconv"
 	"strings"
+	"unsafe"
 
 	"github.com/shopspring/decimal"
 )
@@ -13,19 +16,34 @@ import (
 // FromJsonString converts a JSON string into blue objects. The returned
 // Object is an *Error when the input is not valid JSON or exceeds the
 // nesting limit (matching how blue builtins report failures).
+func IsValidJSONString(s string) bool {
+	return json.Valid(unsafe.Slice(unsafe.StringData(s), len(s)))
+}
+
 func FromJsonString(s string) Object {
-	if !json.Valid([]byte(s)) {
+	obj := fromJSONReader(strings.NewReader(s))
+	if errObj, ok := obj.(*Error); ok && strings.HasPrefix(errObj.Message, "`from_json` error: invalid json") {
 		return newError("`from_json` error: invalid json: %q", s)
 	}
-	dec := json.NewDecoder(strings.NewReader(s))
+	return obj
+}
+
+func FromJSONBytes(b []byte) Object {
+	return fromJSONReader(bytes.NewReader(b))
+}
+
+func fromJSONReader(r io.Reader) Object {
+	dec := json.NewDecoder(r)
 	dec.UseNumber()
 	obj := decodeJsonValue(dec, 0)
 	if isError(obj) {
 		return obj
 	}
-	// Ensure there is no trailing content after the first value
-	if _, err := dec.Token(); err == nil {
-		return newError("`from_json` error: too many values in json string")
+	if _, err := dec.Token(); err != io.EOF {
+		if err == nil {
+			return newError("`from_json` error: too many values in json string")
+		}
+		return newError("`from_json` error: invalid json: %s", err.Error())
 	}
 	return obj
 }
@@ -40,7 +58,7 @@ func decodeJsonValue(dec *json.Decoder, depth int) Object {
 	}
 	tok, err := dec.Token()
 	if err != nil {
-		return jsonErr("%s", err.Error())
+		return jsonErr("invalid json: %s", err.Error())
 	}
 	return convertJsonToken(dec, tok, depth)
 }
@@ -77,7 +95,7 @@ func decodeJsonList(dec *json.Decoder, depth int) Object {
 	for {
 		next, err := dec.Token()
 		if err != nil {
-			return jsonErr("%s", err.Error())
+			return jsonErr("invalid json: %s", err.Error())
 		}
 		if d, ok := next.(json.Delim); ok && d == ']' {
 			break
@@ -96,7 +114,7 @@ func decodeJsonMap(dec *json.Decoder, depth int) Object {
 	for {
 		keyTok, err := dec.Token()
 		if err != nil {
-			return jsonErr("%s", err.Error())
+			return jsonErr("invalid json: %s", err.Error())
 		}
 		if d, ok := keyTok.(json.Delim); ok && d == '}' {
 			break
@@ -110,7 +128,7 @@ func decodeJsonMap(dec *json.Decoder, depth int) Object {
 			return value
 		}
 		key := &Stringo{Value: keyStr}
-		hk := HashKey{Type: key.Type(), Value: HashObject(key)}
+		hk := HashKey{Type: STRING_OBJ, Value: stringHash(keyStr)}
 		pairs.Set(hk, MapPair{Key: key, Value: value})
 	}
 	return &Map{Pairs: pairs}

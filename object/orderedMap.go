@@ -1,5 +1,7 @@
 package object
 
+import "slices"
+
 const (
 	smallMapThreshold   = 8
 	pairsMapDefaultSize = 4
@@ -118,8 +120,21 @@ func (o *OrderedMap2[K, V]) Delete(key K) {
 }
 
 func (o *OrderedMap2[K, V]) removeAt(i int) {
-	o.Keys = append(o.Keys[:i], o.Keys[i+1:]...)
+	last := len(o.Keys) - 1
+	copy(o.Keys[i:], o.Keys[i+1:])
+	var zeroK K
+	o.Keys[last] = zeroK
+	o.Keys = o.Keys[:last]
 	if o.store == nil {
-		o.vals = append(o.vals[:i], o.vals[i+1:]...)
+		copy(o.vals[i:], o.vals[i+1:])
+		var zeroV V
+		o.vals[last] = zeroV
+		o.vals = o.vals[:last]
+	}
+	if cap(o.Keys) > 64 && len(o.Keys)*4 < cap(o.Keys) {
+		o.Keys = slices.Clone(o.Keys)
+		if o.store == nil {
+			o.vals = slices.Clone(o.vals)
+		}
 	}
 }

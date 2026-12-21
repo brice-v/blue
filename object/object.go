@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/shopspring/decimal"
@@ -716,12 +717,22 @@ func (m *Map) Get(key Object) (MapPair, bool) {
 		}
 		return MapPair{}, false
 	}
-	hk := HashKey{Type: key.Type(), Value: HashObject(key)}
+	hk := objectHashKey(key)
 	return m.Pairs.Get(hk)
 }
 
 func (m *Map) GetStrKey(key string) (MapPair, bool) {
-	return m.Get(&Stringo{Value: key})
+	if m.Pairs.Small() {
+		for i := range m.Pairs.vals {
+			pair := m.Pairs.vals[i]
+			if s, ok := pair.Key.(*Stringo); ok && s.Value == key {
+				return pair, true
+			}
+		}
+		return MapPair{}, false
+	}
+	hk := HashKey{Type: STRING_OBJ, Value: stringHash(key)}
+	return m.Pairs.Get(hk)
 }
 
 func (m *Map) Set(key, value Object) {
@@ -732,16 +743,32 @@ func (m *Map) Set(key, value Object) {
 				return
 			}
 		}
-		hk := HashKey{Type: key.Type(), Value: HashObject(key)}
-		m.Pairs.appendSmall(hk, MapPair{Key: key, Value: value})
+		m.Pairs.appendSmall(objectHashKey(key), MapPair{Key: key, Value: value})
 		return
 	}
-	hk := HashKey{Type: key.Type(), Value: HashObject(key)}
-	m.Pairs.Set(hk, MapPair{Key: key, Value: value})
+	m.Pairs.Set(objectHashKey(key), MapPair{Key: key, Value: value})
 }
 
 func (m *Map) SetStrKey(key string, value Object) {
-	m.Set(&Stringo{Value: key}, value)
+	if m.Pairs.Small() {
+		for i := range m.Pairs.vals {
+			if s, ok := m.Pairs.vals[i].Key.(*Stringo); ok && s.Value == key {
+				m.Pairs.vals[i].Value = value
+				return
+			}
+		}
+		keyObj := &Stringo{Value: key}
+		hk := HashKey{Type: STRING_OBJ, Value: stringHash(key)}
+		m.Pairs.appendSmall(hk, MapPair{Key: keyObj, Value: value})
+		return
+	}
+	hk := HashKey{Type: STRING_OBJ, Value: stringHash(key)}
+	if existing, ok := m.Pairs.Get(hk); ok {
+		existing.Value = value
+		m.Pairs.Set(hk, existing)
+		return
+	}
+	m.Pairs.Set(hk, MapPair{Key: &Stringo{Value: key}, Value: value})
 }
 
 func (m *Map) Delete(key Object) {
@@ -754,8 +781,7 @@ func (m *Map) Delete(key Object) {
 		}
 		return
 	}
-	hk := HashKey{Type: key.Type(), Value: HashObject(key)}
-	m.Pairs.Delete(hk)
+	m.Pairs.Delete(objectHashKey(key))
 }
 
 func (m *Map) Contains(key Object) bool {
@@ -942,10 +968,88 @@ type smallBlueStruct12 struct {
 	elems [12]Object
 }
 
+type blueStructSchema struct {
+	index map[string]int
+}
+
+type blueStructFieldsKey struct {
+	first *string
+	n     int
+}
+
+type blueStructSchemaEntry struct {
+	schema *blueStructSchema
+	fields []string
+}
+
+const blueStructSchemaCacheMax = 1024
+
+var blueStructSchemaCache = struct {
+	mu     sync.Mutex
+	byPtr  map[blueStructFieldsKey]*blueStructSchema
+	byHash map[uint64][]blueStructSchemaEntry
+}{
+	byPtr:  make(map[blueStructFieldsKey]*blueStructSchema),
+	byHash: make(map[uint64][]blueStructSchemaEntry),
+}
+
+var emptyBlueStructSchema = &blueStructSchema{index: map[string]int{}}
+
+func hashFieldNames(names []string) uint64 {
+	h := uint64(14695981039346656037)
+	for _, name := range names {
+		h ^= uint64(len(name))
+		h *= 1099511628211
+		for i := 0; i < len(name); i++ {
+			h ^= uint64(name[i])
+			h *= 1099511628211
+		}
+		h ^= 0xff
+		h *= 1099511628211
+	}
+	return h
+}
+
+func blueStructSchemaForFields(names []string) *blueStructSchema {
+	if len(names) == 0 {
+		return emptyBlueStructSchema
+	}
+	key := blueStructFieldsKey{first: &names[0], n: len(names)}
+	blueStructSchemaCache.mu.Lock()
+	defer blueStructSchemaCache.mu.Unlock()
+	if schema, ok := blueStructSchemaCache.byPtr[key]; ok {
+		return schema
+	}
+	hash := hashFieldNames(names)
+	for _, entry := range blueStructSchemaCache.byHash[hash] {
+		if slices.Equal(entry.fields, names) {
+			if len(blueStructSchemaCache.byPtr) < blueStructSchemaCacheMax {
+				blueStructSchemaCache.byPtr[key] = entry.schema
+			}
+			return entry.schema
+		}
+	}
+	index := make(map[string]int, len(names))
+	for i, name := range names {
+		if _, exists := index[name]; !exists {
+			index[name] = i
+		}
+	}
+	schema := &blueStructSchema{index: index}
+	if len(blueStructSchemaCache.byPtr) >= blueStructSchemaCacheMax {
+		blueStructSchemaCache.byPtr = make(map[blueStructFieldsKey]*blueStructSchema)
+		blueStructSchemaCache.byHash = make(map[uint64][]blueStructSchemaEntry)
+	}
+	blueStructSchemaCache.byPtr[key] = schema
+	blueStructSchemaCache.byHash[hash] = append(blueStructSchemaCache.byHash[hash], blueStructSchemaEntry{schema: schema, fields: names})
+	return schema
+}
+
 // BlueStruct is the struct object type struct
 type BlueStruct struct {
-	Fields []string
-	Values []Object
+	Fields     []string
+	Values     []Object
+	fieldIndex atomic.Pointer[blueStructSchema]
 }
 
 // Type returns the blue struct object type
@@ -961,12 +1065,16 @@ func (bs *BlueStruct) Help() string {
 }
 
 func (bs *BlueStruct) Get(name string) (Object, int) {
-	for index, n := range bs.Fields {
-		if n == name {
-			return bs.Values[index], index
-		}
+	schema := bs.fieldIndex.Load()
+	if schema == nil {
+		schema = blueStructSchemaForFields(bs.Fields)
+		bs.fieldIndex.Store(schema)
 	}
-	return nil, -1
+	index, ok := schema.index[name]
+	if !ok || index >= len(bs.Values) {
+		return nil, -1
+	}
+	return bs.Values[index], index
 }
 
 func (bs *BlueStruct) Set(index int, val Object) error {
@@ -980,15 +1088,14 @@ func (bs *BlueStruct) Set(index int, val Object) error {
 
 // SetWithFieldName should just be used for testing
 func (bs *BlueStruct) SetWithFieldName(name string, val Object) error {
-	for index, n := range bs.Fields {
-		if n == name {
-			existingValue := bs.Values[index]
-			if existingValue != nil && existingValue.Type() != val.Type() {
-				return fmt.Errorf("failed to set on struct literal: existing value type = %s, new value type = %s", existingValue.Type(), val.Type())
-			}
-			bs.Values[index] = val
-			return nil
+	_, index := bs.Get(name)
+	if index >= 0 {
+		existingValue := bs.Values[index]
+		if existingValue != nil && existingValue.Type() != val.Type() {
+			return fmt.Errorf("failed to set on struct literal: existing value type = %s, new value type = %s", existingValue.Type(), val.Type())
 		}
+		bs.Values[index] = val
+		return nil
 	}
 	return fmt.Errorf("failed to set on struct literal: %s=%s", name, val.Inspect())
 }
@@ -997,71 +1104,88 @@ func NewBlueStruct(names []string, values []Object) (Object, error) {
 	if len(names) != len(values) {
 		return nil, fmt.Errorf("failed to create struct: names and values do not have equal lengths")
 	}
+	schema := blueStructSchemaForFields(names)
 	switch len(values) {
 	case 0:
-		return &BlueStruct{Fields: names, Values: []Object{}}, nil
+		bs := &BlueStruct{Fields: names, Values: []Object{}}
+		bs.fieldIndex.Store(schema)
+		return bs, nil
 	case 1:
 		sb := &smallBlueStruct1{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 2:
 		sb := &smallBlueStruct2{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 3:
 		sb := &smallBlueStruct3{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 4:
 		sb := &smallBlueStruct4{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 5:
 		sb := &smallBlueStruct5{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 6:
 		sb := &smallBlueStruct6{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 7:
 		sb := &smallBlueStruct7{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 8:
 		sb := &smallBlueStruct8{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 9:
 		sb := &smallBlueStruct9{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 10:
 		sb := &smallBlueStruct10{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 11:
 		sb := &smallBlueStruct11{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	case 12:
 		sb := &smallBlueStruct12{BlueStruct: BlueStruct{Fields: names}}
+		sb.fieldIndex.Store(schema)
 		copy(sb.elems[:], values)
 		sb.Values = sb.elems[:]
 		return &sb.BlueStruct, nil
 	default:
-		return &BlueStruct{Fields: names, Values: slices.Clone(values)}, nil
+		bs := &BlueStruct{Fields: names, Values: slices.Clone(values)}
+		bs.fieldIndex.Store(schema)
+		return bs, nil
 	}
 }
 
@@ -1085,6 +1209,9 @@ type CompiledFunction struct {
 }
 
 func (cf *CompiledFunction) ClearSpecialFunctionParameters() {
+	if cf.SpecialFunctionParameters == nil {
+		return
+	}
 	cf.locker.Lock()
 	defer cf.locker.Unlock()
 	for k, v := range cf.SpecialFunctionParameters {
@@ -1264,10 +1391,42 @@ func stringHash(s string) uint64 {
 	return maphash.String(_seed, s) ^ (uint64(i_STRING_OBJ) * 0x9E3779B1)
 }
 
+func mix64(x uint64) uint64 {
+	x ^= x >> 30
+	x *= 0xbf58476d1ce4e5b9
+	x ^= x >> 27
+	x *= 0x94d049bb133111eb
+	return x ^ (x >> 31)
+}
+
+func hashInteger(v int64) uint64 {
+	return mix64(uint64(v)) ^ (uint64(i_INTEGER_OBJ) * 0x9E3779B1)
+}
+
+func hashUInteger(v uint64) uint64 {
+	return mix64(v) ^ (uint64(i_UINTEGER_OBJ) * 0x9E3779B1)
+}
+
+func hashFloat(v float64) uint64 {
+	if math.IsNaN(v) {
+		return maphash.Comparable(_seed, v)
+	}
+	if v == 0 {
+		v = 0
+	}
+	return mix64(math.Float64bits(v)) ^ (uint64(i_FLOAT_OBJ) * 0x9E3779B1)
+}
+
 func HashObject(obj Object) uint64 {
 	switch o := obj.(type) {
 	case *Stringo:
 		return stringHash(o.Value)
+	case *Integer:
+		return hashInteger(o.Value)
+	case *UInteger:
+		return hashUInteger(o.Value)
+	case *Float:
+		return hashFloat(o.Value)
 	case *Boolean:
 		if o.Value {
 			return 1
@@ -1280,18 +1439,36 @@ func HashObject(obj Object) uint64 {
 	return hasher.hash(obj)
 }
 
+func objectHashKey(obj Object) HashKey {
+	switch o := obj.(type) {
+	case *Stringo:
+		return HashKey{Type: STRING_OBJ, Value: stringHash(o.Value)}
+	case *Integer:
+		return HashKey{Type: INTEGER_OBJ, Value: hashInteger(o.Value)}
+	case *UInteger:
+		return HashKey{Type: UINTEGER_OBJ, Value: hashUInteger(o.Value)}
+	case *Float:
+		return HashKey{Type: FLOAT_OBJ, Value: hashFloat(o.Value)}
+	default:
+		return HashKey{Type: obj.Type(), Value: HashObject(obj)}
+	}
+}
+
 func printHashPanicMessage(obj Object) {
 	println("blue bug")
 	panic(fmt.Sprintf("This is the object trying to be hashed = %v\n\nUnsupported hashable object: %T", obj, obj))
 }
 
 func (c *Hasher) hash(obj Object) uint64 {
-	if obj == nil || !isHashableType(obj.Type()) {
-		printHashPanicMessage(obj)
-	}
 	switch o := obj.(type) {
 	case *Stringo:
 		return stringHash(o.Value)
+	case *Integer:
+		return hashInteger(o.Value)
+	case *UInteger:
+		return hashUInteger(o.Value)
+	case *Float:
+		return hashFloat(o.Value)
 	case *Boolean:
 		if o.Value {
 			return 1
@@ -1299,6 +1476,9 @@ func (c *Hasher) hash(obj Object) uint64 {
 		return 0
 	case *Null:
 		return 2
+	}
+	if obj == nil || !isHashableType(obj.Type()) {
+		printHashPanicMessage(obj)
 	}
 	if !c.push(obj) {
 		return hashCycleMarker
@@ -1308,12 +1488,6 @@ func (c *Hasher) hash(obj Object) uint64 {
 	hasher := newHashWriter()
 	hasher.WriteByte(byte(obj.IType()))
 	switch obj.Type() {
-	case INTEGER_OBJ:
-		maphash.WriteComparable(&hasher, obj.(*Integer).Value)
-	case UINTEGER_OBJ:
-		maphash.WriteComparable(&hasher, obj.(*UInteger).Value)
-	case FLOAT_OBJ:
-		maphash.WriteComparable(&hasher, obj.(*Float).Value)
 	case EXEC_STRING_OBJ:
 		hasher.WriteString(obj.(*ExecString).Value)
 	case FUNCTION_OBJ:

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"runtime/metrics"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -184,7 +185,8 @@ func blueObjectToGoObject(blueObject Object) (any, error) {
 }
 
 func getBlueObjectFromResp(resp *http.Response) Object {
-	_body, err := io.ReadAll(resp.Body)
+	var bodyText strings.Builder
+	_, err := io.Copy(&bodyText, resp.Body)
 	if err != nil {
 		return newError("`fetch` error reading response body: %s", err.Error())
 	}
@@ -194,7 +196,7 @@ func getBlueObjectFromResp(resp *http.Response) Object {
 			log.Printf("Failed to close response body, error: %s", err.Error())
 		}
 	}()
-	body := &Stringo{Value: string(_body)}
+	body := &Stringo{Value: bodyText.String()}
 	contentLength := NewInteger(resp.ContentLength)
 	headersToMapObj := func(header http.Header) Object {
 		m := NewMapWithSize(len(header))
@@ -325,7 +327,19 @@ func execCommand(arg0 string, args ...string) (string, string, error) {
 	execCmd.Stdout = &stdout
 	execCmd.Stderr = &stderr
 	err := execCmd.Run()
-	return stdout.String() + stderr.String(), stderr.String(), err
+	stdoutStr := stdout.String()
+	stderrStr := stderr.String()
+	if len(stderrStr) == 0 {
+		return stdoutStr, stderrStr, err
+	}
+	if len(stdoutStr) == 0 {
+		return stderrStr, stderrStr, err
+	}
+	var combined strings.Builder
+	combined.Grow(len(stdoutStr) + len(stderrStr))
+	combined.WriteString(stdoutStr)
+	combined.WriteString(stderrStr)
+	return combined.String(), stderrStr, err
 }
 
 func getListOfProcesses(arg Object) ([]*Process, bool) {
@@ -365,7 +379,7 @@ func medianBucket(h *metrics.Float64Histogram) float64 {
 func createStringList(input []string) []Object {
 	list := make([]Object, len(input))
 	for i, v := range input {
-		list[i] = &Stringo{Value: v}
+		list[i] = &Stringo{Value: strings.Clone(v)}
 	}
 	return list
 }
@@ -384,7 +398,11 @@ func blueObjToJsonObject(obj Object) Object {
 }
 
 func BlueObjToJsonObject(obj Object) Object {
-	return newJSONConverter().toJSON(obj)
+	return newJSONConverter().marshal(obj, false, "")
+}
+
+func BlueObjToJsonPrettyObject(obj Object, indent string) Object {
+	return newJSONConverter().marshal(obj, true, indent)
 }
 
 type JSONConverter struct {
@@ -395,199 +413,196 @@ func newJSONConverter() *JSONConverter {
 	return &JSONConverter{seen: make(map[Object]struct{})}
 }
 
-func (c *JSONConverter) toJSON(obj Object) Object {
+func (c *JSONConverter) marshal(obj Object, pretty bool, indent string) Object {
 	rootNodeType := obj.Type()
 	if isError(obj) {
 		return obj
 	}
-	// https://www.w3schools.com/Js/js_json_objects.asp
-	// Keys must be strings, and values must be a valid JSON data type:
-	// string
-	// number
-	// object
-	// array
-	// boolean
-	// null
 	if !isValidJsonValueType(rootNodeType) {
 		return newPositionalTypeError("to_json", 1, "MAP, LIST, NUM, NULL, BOOLEAN", rootNodeType)
 	}
-	switch rootNodeType {
-	case MAP_OBJ:
-		mObj := obj.(*Map)
-		c.seen[mObj] = struct{}{}
-		err := c.checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
-		delete(c.seen, mObj)
-		if err != nil {
+	w := &jsonWriter{pretty: pretty, indent: indent, seen: c.seen}
+	if err := w.writeValue(obj, 0); err != nil {
+		switch rootNodeType {
+		case MAP_OBJ:
 			return newError("`to_json` error validating MAP object. %s", err.Error())
-		}
-		var buf bytes.Buffer
-		jsonString := generateJsonStringFromValidMapObjPairs(buf, mObj.Pairs)
-		return &Stringo{Value: jsonString.String()}
-	case LIST_OBJ:
-		lObj := obj.(*List)
-		c.seen[lObj] = struct{}{}
-		err := c.checkListElementsForValidJsonValues(lObj.Elements)
-		delete(c.seen, lObj)
-		if err != nil {
+		case LIST_OBJ:
 			return newError("`to_json` error validating LIST object. %s", err.Error())
+		default:
+			return newError("`to_json` error: %s", err.Error())
 		}
-		var buf bytes.Buffer
-		jsonString := generateJsonStringFromValidListElements(buf, lObj.Elements)
-		return &Stringo{Value: jsonString.String()}
-	default:
-		// We can do this as the default because the arg is verified up above
-		var buf bytes.Buffer
-		jsonString := generateJsonStringFromOtherValidTypes(buf, obj)
-		return &Stringo{Value: jsonString.String()}
 	}
+	return &Stringo{Value: w.b.String()}
 }
 
 func isValidJsonValueType(t Type) bool {
 	return t == STRING_OBJ || t == INTEGER_OBJ || t == UINTEGER_OBJ || t == BIG_FLOAT_OBJ || t == BIG_INTEGER_OBJ || t == FLOAT_OBJ || t == NULL_OBJ || t == BOOLEAN_OBJ || t == MAP_OBJ || t == LIST_OBJ
 }
 
-func (c *JSONConverter) checkListElementsForValidJsonValues(elements []Object) error {
-	for _, e := range elements {
+type jsonWriter struct {
+	b       strings.Builder
+	scratch []byte
+	pretty  bool
+	indent  string
+	seen    map[Object]struct{}
+}
+
+func (w *jsonWriter) writeIndent(depth int) {
+	for range depth {
+		w.b.WriteString(w.indent)
+	}
+}
+
+func (w *jsonWriter) writeQuoted(s string) {
+	w.scratch = strconv.AppendQuote(w.scratch[:0], s)
+	w.b.Write(w.scratch)
+}
+
+func (w *jsonWriter) writeScalar(element Object) {
+	w.scratch = w.scratch[:0]
+	switch t := element.(type) {
+	case *Integer:
+		w.scratch = strconv.AppendInt(w.scratch, t.Value, 10)
+		w.b.Write(w.scratch)
+	case *UInteger:
+		w.scratch = strconv.AppendUint(w.scratch, t.Value, 10)
+		w.b.Write(w.scratch)
+	case *BigInteger:
+		w.b.WriteString(t.Value.String())
+	case *BigFloat:
+		w.b.WriteString(t.Value.String())
+	case BigFloat:
+		w.b.WriteString(t.Value.String())
+	case *Stringo:
+		w.writeQuoted(t.Value)
+	case *Null:
+		w.b.WriteString("null")
+	case *Float:
+		w.scratch = strconv.AppendFloat(w.scratch, t.Value, 'f', 6, 64)
+		w.b.Write(w.scratch)
+	case *Boolean:
+		if t.Value {
+			w.b.WriteString("true")
+		} else {
+			w.b.WriteString("false")
+		}
+	}
+}
+
+func (w *jsonWriter) writeList(elements []Object, depth int) error {
+	w.b.WriteByte('[')
+	if len(elements) == 0 {
+		w.b.WriteByte(']')
+		return nil
+	}
+	if w.pretty {
+		w.b.WriteByte('\n')
+	}
+	for i, e := range elements {
 		elType := e.Type()
 		if !isValidJsonValueType(elType) {
 			return errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(elType))
 		}
-		switch elType {
-		case LIST_OBJ:
-			lObj := e.(*List)
-			if _, ok := c.seen[lObj]; ok {
-				return errors.New("cycle detected")
+		if i > 0 {
+			w.b.WriteByte(',')
+			if w.pretty {
+				w.b.WriteByte('\n')
 			}
-			c.seen[lObj] = struct{}{}
-			err := c.checkListElementsForValidJsonValues(lObj.Elements)
-			delete(c.seen, lObj)
-			if err != nil {
+		}
+		if w.pretty {
+			w.writeIndent(depth + 1)
+		}
+		if err := w.writeValue(e, depth+1); err != nil {
+			return err
+		}
+	}
+	if w.pretty {
+		w.b.WriteByte('\n')
+		w.writeIndent(depth)
+	}
+	w.b.WriteByte(']')
+	return nil
+}
+
+func (w *jsonWriter) writeMapEntry(index int, mp MapPair, depth int) error {
+	keyType := mp.Key.Type()
+	if keyType != STRING_OBJ {
+		return errors.New("all keys should be STRING, found invalid key type " + string(keyType))
+	}
+	valueType := mp.Value.Type()
+	if !isValidJsonValueType(valueType) {
+		return errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(valueType))
+	}
+	if index > 0 {
+		w.b.WriteByte(',')
+		if w.pretty {
+			w.b.WriteByte('\n')
+		}
+	}
+	if w.pretty {
+		w.writeIndent(depth + 1)
+	}
+	w.writeQuoted(mp.Key.(*Stringo).Value)
+	w.b.WriteByte(':')
+	if w.pretty {
+		w.b.WriteByte(' ')
+	}
+	return w.writeValue(mp.Value, depth+1)
+}
+
+func (w *jsonWriter) writeMap(pairs OrderedMap2[HashKey, MapPair], depth int) error {
+	w.b.WriteByte('{')
+	if pairs.Len() == 0 {
+		w.b.WriteByte('}')
+		return nil
+	}
+	if w.pretty {
+		w.b.WriteByte('\n')
+	}
+	if pairs.Small() {
+		for i := range pairs.vals {
+			if err := w.writeMapEntry(i, pairs.vals[i], depth); err != nil {
 				return err
 			}
-		case MAP_OBJ:
-			mObj := e.(*Map)
-			if _, ok := c.seen[mObj]; ok {
-				return errors.New("cycle detected")
-			}
-			c.seen[mObj] = struct{}{}
-			err := c.checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
-			delete(c.seen, mObj)
-			if err != nil {
+		}
+	} else {
+		for i, hk := range pairs.Keys {
+			mp, _ := pairs.Get(hk)
+			if err := w.writeMapEntry(i, mp, depth); err != nil {
 				return err
 			}
 		}
 	}
-	return nil
-}
-
-func (c *JSONConverter) checkMapObjPairsForValidJsonKeysAndValues(pairs OrderedMap2[HashKey, MapPair]) error {
-	for _, hk := range pairs.Keys {
-		mp, _ := pairs.Get(hk)
-		keyType := mp.Key.Type()
-		valueType := mp.Value.Type()
-		if keyType != STRING_OBJ {
-			return errors.New("all keys should be STRING, found invalid key type " + string(keyType))
-		}
-		if !isValidJsonValueType(valueType) {
-			return errors.New("all values should be of the types STRING, INTEGER, FLOAT, BOOLEAN, NULL, LIST, or MAP. found " + string(valueType))
-		}
-		switch valueType {
-		case MAP_OBJ:
-			mObj := mp.Value.(*Map)
-			if _, ok := c.seen[mObj]; ok {
-				return errors.New("cycle detected")
-			}
-			c.seen[mObj] = struct{}{}
-			err := c.checkMapObjPairsForValidJsonKeysAndValues(mObj.Pairs)
-			delete(c.seen, mObj)
-			if err != nil {
-				return err
-			}
-		case LIST_OBJ:
-			lObj := mp.Value.(*List)
-			if _, ok := c.seen[lObj]; ok {
-				return errors.New("cycle detected")
-			}
-			c.seen[lObj] = struct{}{}
-			err := c.checkListElementsForValidJsonValues(lObj.Elements)
-			delete(c.seen, lObj)
-			if err != nil {
-				return err
-			}
-		}
+	if w.pretty {
+		w.b.WriteByte('\n')
+		w.writeIndent(depth)
 	}
+	w.b.WriteByte('}')
 	return nil
 }
 
-func generateJsonStringFromOtherValidTypes(buf bytes.Buffer, element Object) bytes.Buffer {
+func (w *jsonWriter) writeValue(element Object, depth int) error {
 	switch t := element.(type) {
-	case *Integer:
-		fmt.Fprintf(&buf, "%d", t.Value)
-	case *UInteger:
-		fmt.Fprintf(&buf, "%d", t.Value)
-	case *BigInteger:
-		buf.WriteString(t.Value.String())
-	case *BigFloat:
-		buf.WriteString(t.Value.String())
-	case *Stringo:
-		fmt.Fprintf(&buf, "%q", t.Value)
-	case *Null:
-		buf.WriteString("null")
-	case *Float:
-		fmt.Fprintf(&buf, "%f", t.Value)
-	case *Boolean:
-		fmt.Fprintf(&buf, "%t", t.Value)
+	case *List:
+		if _, ok := w.seen[t]; ok {
+			return errors.New("cycle detected")
+		}
+		w.seen[t] = struct{}{}
+		err := w.writeList(t.Elements, depth)
+		delete(w.seen, t)
+		return err
+	case *Map:
+		if _, ok := w.seen[t]; ok {
+			return errors.New("cycle detected")
+		}
+		w.seen[t] = struct{}{}
+		err := w.writeMap(t.Pairs, depth)
+		delete(w.seen, t)
+		return err
+	default:
+		w.writeScalar(element)
+		return nil
 	}
-	return buf
-}
-
-func generateJsonStringFromValidListElements(buf bytes.Buffer, elements []Object) bytes.Buffer {
-	buf.WriteRune('[')
-	for i, e := range elements {
-		elemType := e.Type()
-		switch elemType {
-		case LIST_OBJ:
-			elements1 := e.(*List).Elements
-			buf = generateJsonStringFromValidListElements(buf, elements1)
-		case MAP_OBJ:
-			pairs := e.(*Map).Pairs
-			buf = generateJsonStringFromValidMapObjPairs(buf, pairs)
-		default:
-			buf = generateJsonStringFromOtherValidTypes(buf, e)
-		}
-		if i < len(elements)-1 {
-			buf.WriteRune(',')
-		}
-	}
-	buf.WriteRune(']')
-	return buf
-}
-
-func generateJsonStringFromValidMapObjPairs(buf bytes.Buffer, pairs OrderedMap2[HashKey, MapPair]) bytes.Buffer {
-	buf.WriteRune('{')
-	length := len(pairs.Keys)
-	i := 0
-	for _, hk := range pairs.Keys {
-		mp, _ := pairs.Get(hk)
-		fmt.Fprintf(&buf, "%q:", mp.Key.Inspect())
-		valueType := mp.Value.Type()
-		switch valueType {
-		case MAP_OBJ:
-			pairs1 := mp.Value.(*Map).Pairs
-			buf = generateJsonStringFromValidMapObjPairs(buf, pairs1)
-		case LIST_OBJ:
-			elements := mp.Value.(*List).Elements
-			buf = generateJsonStringFromValidListElements(buf, elements)
-		default:
-			buf = generateJsonStringFromOtherValidTypes(buf, mp.Value)
-		}
-		if i < length-1 {
-			buf.WriteRune(',')
-		}
-		i++
-	}
-	buf.WriteRune('}')
-	return buf
 }
 
 func checkArgCount(name string, expectedCount int, args []Object) Object {
@@ -722,6 +737,28 @@ func FastEqual(a, b Object) bool {
 	case *Float:
 		y, ok := b.(*Float)
 		return ok && x.Value == y.Value
+	case *BigFloat:
+		switch y := b.(type) {
+		case *BigFloat:
+			return x.Value.Equal(y.Value)
+		case BigFloat:
+			return x.Value.Equal(y.Value)
+		}
+		return false
+	case BigFloat:
+		switch y := b.(type) {
+		case *BigFloat:
+			return x.Value.Equal(y.Value)
+		case BigFloat:
+			return x.Value.Equal(y.Value)
+		}
+		return false
+	case *BigInteger:
+		y, ok := b.(*BigInteger)
+		return ok && x.Value.Cmp(y.Value) == 0
+	case *Bytes:
+		y, ok := b.(*Bytes)
+		return ok && bytes.Equal(x.Value, y.Value)
 	case *Stringo:
 		y, ok := b.(*Stringo)
 		return ok && x.Value == y.Value
@@ -800,6 +837,28 @@ func (c *equalCtx) equal(a, b Object) bool {
 	case *Float:
 		y, ok := b.(*Float)
 		return ok && x.Value == y.Value
+	case *BigFloat:
+		switch y := b.(type) {
+		case *BigFloat:
+			return x.Value.Equal(y.Value)
+		case BigFloat:
+			return x.Value.Equal(y.Value)
+		}
+		return false
+	case BigFloat:
+		switch y := b.(type) {
+		case *BigFloat:
+			return x.Value.Equal(y.Value)
+		case BigFloat:
+			return x.Value.Equal(y.Value)
+		}
+		return false
+	case *BigInteger:
+		y, ok := b.(*BigInteger)
+		return ok && x.Value.Cmp(y.Value) == 0
+	case *Bytes:
+		y, ok := b.(*Bytes)
+		return ok && bytes.Equal(x.Value, y.Value)
 	case *Stringo:
 		y, ok := b.(*Stringo)
 		return ok && x.Value == y.Value
@@ -872,12 +931,22 @@ func (c *equalCtx) mapsEqual(a, b *Map) bool {
 	if a.Pairs.Len() != b.Pairs.Len() {
 		return false
 	}
+	if a.Pairs.Small() {
+		for i, hashKey := range a.Pairs.Keys {
+			pair := a.Pairs.vals[i]
+			other, ok := b.Pairs.Get(hashKey)
+			if !ok || !c.equal(pair.Value, other.Value) {
+				return false
+			}
+		}
+		return true
+	}
 	for _, hashKey := range a.Pairs.Keys {
 		pair, ok := a.Pairs.Get(hashKey)
 		if !ok {
 			continue
 		}
-		other, ok := b.Get(pair.Key)
+		other, ok := b.Pairs.Get(hashKey)
 		if !ok || !c.equal(pair.Value, other.Value) {
 			return false
 		}

@@ -104,8 +104,18 @@ func (c *Cloner) clone(obj Object) Object {
 		if v, ok := c.seen[x]; ok {
 			return v
 		}
+		fields := append([]string(nil), x.Fields...)
 		values := make([]Object, len(x.Values))
-		v := &BlueStruct{Fields: append([]string(nil), x.Fields...), Values: values}
+		created, err := NewBlueStruct(fields, values)
+		if err != nil {
+			v := &BlueStruct{Fields: fields, Values: values}
+			c.seen[x] = v
+			for i, e := range x.Values {
+				v.Values[i] = c.clone(e)
+			}
+			return v
+		}
+		v := created.(*BlueStruct)
 		c.seen[x] = v
 		for i, e := range x.Values {
 			v.Values[i] = c.clone(e)

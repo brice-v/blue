@@ -1,6 +1,7 @@
 package object
 
 import (
+	"strings"
 	"unicode/utf8"
 )
 
@@ -18,7 +19,7 @@ func RuneAtIndex(s string, idx int64) (string, bool) {
 		if b := s[off]; b < utf8.RuneSelf {
 			// ASCII fast path: skip the decode call entirely.
 			if n == idx {
-				return s[off : off+1], true
+				return asciiStrings[b].Value, true
 			}
 			n++
 			off++
@@ -30,7 +31,7 @@ func RuneAtIndex(s string, idx int64) (string, bool) {
 				// Invalid encoding: match []rune conversion output.
 				return string(utf8.RuneError), true
 			}
-			return s[off : off+size], true
+			return strings.Clone(s[off : off+size]), true
 		}
 		n++
 		off += size
@@ -66,7 +67,7 @@ func RuneRange(s string, start, end int64) (string, bool) {
 				return "", true
 			}
 		case end:
-			return s[byteStart:off], true
+			return strings.Clone(s[byteStart:off]), true
 		}
 		n++
 		off += size
@@ -76,7 +77,62 @@ func RuneRange(s string, start, end int64) (string, bool) {
 			// start == end == rune count
 			return "", true
 		}
-		return s[byteStart:], true
+		return strings.Clone(s[byteStart:]), true
 	}
 	return "", false
+}
+
+func RuneByteSpanAt(s string, idx int64) (int, int, bool) {
+	if idx < 0 {
+		return 0, 0, false
+	}
+	var n int64
+	for off := 0; off < len(s); {
+		if b := s[off]; b < utf8.RuneSelf {
+			if n == idx {
+				return off, 1, true
+			}
+			n++
+			off++
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(s[off:])
+		if n == idx {
+			return off, size, true
+		}
+		n++
+		off += size
+	}
+	return 0, 0, false
+}
+
+func RuneRangeStep(s string, start, end, step int64) string {
+	if step <= 0 || start >= end {
+		return ""
+	}
+	var b strings.Builder
+	var n int64
+	for off := 0; off < len(s) && n < end; {
+		var r rune
+		var size int
+		if c := s[off]; c < utf8.RuneSelf {
+			r = rune(c)
+			size = 1
+		} else {
+			r, size = utf8.DecodeRuneInString(s[off:])
+		}
+		if n >= start && (n-start)%step == 0 {
+			b.WriteRune(r)
+		}
+		n++
+		off += size
+	}
+	return b.String()
+}
+
+func cloneTrimmed(original, result string) string {
+	if len(result) == len(original) {
+		return original
+	}
+	return strings.Clone(result)
 }

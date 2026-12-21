@@ -1,7 +1,6 @@
 package object
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -26,105 +25,156 @@ func (c *Inspector) leave(obj Object) {
 }
 
 func (c *Inspector) inspect(obj Object) string {
+	var b strings.Builder
+	c.write(&b, obj)
+	return b.String()
+}
+
+func (c *Inspector) write(b *strings.Builder, obj Object) {
 	if obj == nil {
-		return "null"
+		b.WriteString("null")
+		return
 	}
 
 	switch x := obj.(type) {
 	case *List:
 		if !c.enter(x) {
-			return "[...]"
+			b.WriteString("[...]")
+			return
 		}
 		defer c.leave(x)
-		return "[" + c.inspectList(x.Elements) + "]"
+		b.WriteByte('[')
+		c.writeList(b, x.Elements)
+		b.WriteByte(']')
 
 	case *ListCompLiteral:
 		if !c.enter(x) {
-			return "[...]"
+			b.WriteString("[...]")
+			return
 		}
 		defer c.leave(x)
-		return "[" + c.inspectList(x.Elements) + "]"
+		b.WriteByte('[')
+		c.writeList(b, x.Elements)
+		b.WriteByte(']')
 
 	case *Map:
 		if !c.enter(x) {
-			return "{...:...}"
+			b.WriteString("{...:...}")
+			return
 		}
 		defer c.leave(x)
-		pairs := make([]string, 0, x.Pairs.Len())
-		for _, k := range x.Pairs.Keys {
+		b.WriteByte('{')
+		for i, k := range x.Pairs.Keys {
+			if i > 0 {
+				b.WriteString(", ")
+			}
 			pair, _ := x.Pairs.Get(k)
-			pairs = append(pairs, fmt.Sprintf("%s: %s", c.inspect(pair.Key), c.inspect(pair.Value)))
+			c.write(b, pair.Key)
+			b.WriteString(": ")
+			c.write(b, pair.Value)
 		}
-		return "{" + strings.Join(pairs, ", ") + "}"
+		b.WriteByte('}')
 
 	case *MapCompLiteral:
 		if !c.enter(x) {
-			return "{...:...}"
+			b.WriteString("{...:...}")
+			return
 		}
 		defer c.leave(x)
-		pairs := make([]string, 0, x.Pairs.Len())
-		for _, k := range x.Pairs.Keys {
+		b.WriteByte('{')
+		for i, k := range x.Pairs.Keys {
+			if i > 0 {
+				b.WriteString(", ")
+			}
 			pair, _ := x.Pairs.Get(k)
-			pairs = append(pairs, fmt.Sprintf("%s: %s", c.inspect(pair.Key), c.inspect(pair.Value)))
+			c.write(b, pair.Key)
+			b.WriteString(": ")
+			c.write(b, pair.Value)
 		}
-		return "{" + strings.Join(pairs, ", ") + "}"
+		b.WriteByte('}')
 
 	case *Set:
 		if !c.enter(x) {
-			return "{...}"
+			b.WriteString("{...}")
+			return
 		}
 		defer c.leave(x)
-		elems := make([]string, 0, x.Elements.Len())
-		for _, k := range x.Elements.Keys {
+		b.WriteByte('{')
+		for i, k := range x.Elements.Keys {
+			if i > 0 {
+				b.WriteString(", ")
+			}
 			pair, _ := x.Elements.Get(k)
-			elems = append(elems, c.inspect(pair.Value))
+			c.write(b, pair.Value)
 		}
-		return "{" + strings.Join(elems, ", ") + "}"
+		b.WriteByte('}')
 
 	case *SetCompLiteral:
 		if !c.enter(x) {
-			return "{...}"
+			b.WriteString("{...}")
+			return
 		}
 		defer c.leave(x)
-		elems := make([]string, 0, len(x.Elements))
+		b.WriteByte('{')
+		i := 0
 		for _, pair := range x.Elements {
-			elems = append(elems, c.inspect(pair.Value))
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			c.write(b, pair.Value)
+			i++
 		}
-		return "{" + strings.Join(elems, ", ") + "}"
+		b.WriteByte('}')
 
 	case *BlueStruct:
 		if !c.enter(x) {
-			return "@{...}"
+			b.WriteString("@{...}")
+			return
 		}
 		defer c.leave(x)
-		pairs := make([]string, 0, len(x.Fields))
+		b.WriteString("@{")
 		for i, field := range x.Fields {
-			pairs = append(pairs, fmt.Sprintf("%s: %s", field, c.inspect(x.Values[i])))
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(field)
+			b.WriteString(": ")
+			c.write(b, x.Values[i])
 		}
-		return "@{" + strings.Join(pairs, ", ") + "}"
+		b.WriteByte('}')
 
 	case *DefaultArgs:
 		if !c.enter(x) {
-			return "DefaultArgs{...}"
+			b.WriteString("DefaultArgs{...}")
+			return
 		}
 		defer c.leave(x)
-		pairs := make([]string, 0, len(x.Value))
+		b.WriteString("DefaultArgs{")
+		i := 0
 		for k, v := range x.Value {
-			pairs = append(pairs, fmt.Sprintf("%s=%s", k, c.inspect(v)))
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(k)
+			b.WriteByte('=')
+			c.write(b, v)
+			i++
 		}
-		return "DefaultArgs{" + strings.Join(pairs, ", ") + "}"
+		b.WriteByte('}')
 
 	case *ReturnValue:
-		return c.inspect(x.Value)
-	}
+		c.write(b, x.Value)
 
-	return obj.Inspect()
+	default:
+		b.WriteString(obj.Inspect())
+	}
 }
 
-func (c *Inspector) inspectList(elements []Object) string {
-	parts := make([]string, len(elements))
+func (c *Inspector) writeList(b *strings.Builder, elements []Object) {
 	for i, e := range elements {
-		parts[i] = c.inspect(e)
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		c.write(b, e)
 	}
-	return strings.Join(parts, ", ")
 }
