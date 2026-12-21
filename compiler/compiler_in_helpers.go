@@ -56,13 +56,21 @@ func (c *Compiler) compileIdentInIterableFor(sym Symbol, node *ast.ForStatement,
 	if err != nil {
 		return err
 	}
-	node.Condition = &ast.InfixExpression{
-		Left:     indexIdent,
-		Operator: "<",
-		Right: &ast.CallExpression{
+	lenIdent := &ast.Identifier{Value: fmt.Sprintf("__len_%s", sym.Name)}
+	err = c.Compile(&ast.VarStatement{
+		Names: []*ast.Identifier{lenIdent},
+		Value: &ast.CallExpression{
 			Function:  _lenIdent,
 			Arguments: []ast.Expression{iterableIdent},
 		},
+	})
+	if err != nil {
+		return err
+	}
+	node.Condition = &ast.InfixExpression{
+		Left:     indexIdent,
+		Operator: "<",
+		Right:    lenIdent,
 	}
 	node.PostExp = &ast.AssignmentExpression{
 		Token: _plusEqualToken,
@@ -143,13 +151,21 @@ func (c *Compiler) compileListIdentsInIterableFor(sym1 Symbol, sym2 Symbol, node
 	if err != nil {
 		return err
 	}
-	node.Condition = &ast.InfixExpression{
-		Left:     indexIdent,
-		Operator: "<",
-		Right: &ast.CallExpression{
+	lenIdent := &ast.Identifier{Value: fmt.Sprintf("__len_%s%s", sym1.Name, sym2.Name)}
+	err = c.Compile(&ast.VarStatement{
+		Names: []*ast.Identifier{lenIdent},
+		Value: &ast.CallExpression{
 			Function:  _lenIdent,
 			Arguments: []ast.Expression{iterableIdent},
 		},
+	})
+	if err != nil {
+		return err
+	}
+	node.Condition = &ast.InfixExpression{
+		Left:     indexIdent,
+		Operator: "<",
+		Right:    lenIdent,
 	}
 	node.PostExp = &ast.AssignmentExpression{
 		Token: _plusEqualToken,

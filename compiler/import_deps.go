@@ -5,7 +5,6 @@ import (
 	"blue/lexer"
 	"blue/parser"
 	"fmt"
-	"reflect"
 )
 
 // importDepScan collects the identifiers a piece of a module references. A
@@ -28,41 +27,68 @@ func (s *importDepScan) walk(node ast.Node) {
 	if node == nil {
 		return
 	}
-	if value := reflect.ValueOf(node); value.Kind() == reflect.Pointer && value.IsNil() {
-		return
-	}
 	switch n := node.(type) {
 	case *ast.Program:
+		if n == nil {
+			return
+		}
 		for _, statement := range n.Statements {
 			s.walk(statement)
 		}
 	case *ast.BlockStatement:
+		if n == nil {
+			return
+		}
 		for _, statement := range n.Statements {
 			s.walk(statement)
 		}
 	case *ast.ExpressionStatement:
+		if n == nil {
+			return
+		}
 		s.walk(n.Expression)
 	case *ast.ImportStatement:
+		if n == nil {
+			return
+		}
 		// Imports are always kept, so nothing to collect here.
 	case *ast.BreakStatement, *ast.ContinueStatement:
 	case *ast.VarStatement:
+		if n == nil {
+			return
+		}
 		s.walkNames(n.Names, n.KeyValueNames)
 		s.walk(n.Value)
 	case *ast.ValStatement:
+		if n == nil {
+			return
+		}
 		s.walkNames(n.Names, n.KeyValueNames)
 		s.walk(n.Value)
 	case *ast.FunctionStatement:
+		if n == nil {
+			return
+		}
 		for _, e := range n.ParameterExpressions {
 			s.walk(e)
 		}
 		s.walk(n.Body)
 	case *ast.ReturnStatement:
+		if n == nil {
+			return
+		}
 		s.walk(n.ReturnValue)
 	case *ast.TryCatchStatement:
+		if n == nil {
+			return
+		}
 		s.walk(n.TryBlock)
 		s.walk(n.CatchBlock)
 		s.walk(n.FinallyBlock)
 	case *ast.ForStatement:
+		if n == nil {
+			return
+		}
 		s.walk(n.Condition)
 		s.walk(n.Consequence)
 		s.walk(n.Initializer)
@@ -71,15 +97,30 @@ func (s *importDepScan) walk(node ast.Node) {
 			s.walk(setter)
 		}
 	case *ast.Identifier:
+		if n == nil {
+			return
+		}
 		s.names[n.Value] = struct{}{}
 	case *ast.PrefixExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.Right)
 	case *ast.PostfixExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.Left)
 	case *ast.InfixExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.Left)
 		s.walk(n.Right)
 	case *ast.IfExpression:
+		if n == nil {
+			return
+		}
 		for _, condition := range n.Conditions {
 			s.walk(condition)
 		}
@@ -88,6 +129,9 @@ func (s *importDepScan) walk(node ast.Node) {
 		}
 		s.walk(n.Alternative)
 	case *ast.MatchExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.OptionalValue)
 		for _, conditions := range n.Conditions {
 			for _, condition := range conditions {
@@ -98,6 +142,9 @@ func (s *importDepScan) walk(node ast.Node) {
 			s.walk(consequence)
 		}
 	case *ast.CallExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.Function)
 		for _, arg := range n.Arguments {
 			s.walk(arg)
@@ -106,54 +153,112 @@ func (s *importDepScan) walk(node ast.Node) {
 			s.walk(arg)
 		}
 	case *ast.IndexExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.Left)
 		s.walk(n.Index)
 	case *ast.AssignmentExpression:
+		if n == nil {
+			return
+		}
 		s.walk(n.Left)
 		s.walk(n.Value)
 	case *ast.EvalExpression:
+		if n == nil {
+			return
+		}
 		s.usesEval = true
 		s.walk(n.StrToEval)
 	case *ast.SpawnExpression:
+		if n == nil {
+			return
+		}
 		for _, arg := range n.Arguments {
 			s.walk(arg)
 		}
 	case *ast.DeferExpression:
+		if n == nil {
+			return
+		}
 		for _, arg := range n.Arguments {
 			s.walk(arg)
 		}
 	case *ast.FunctionLiteral:
+		if n == nil {
+			return
+		}
 		for _, e := range n.ParameterExpressions {
 			s.walk(e)
 		}
 		s.walk(n.Body)
 	case *ast.StringLiteral:
+		if n == nil {
+			return
+		}
 		for _, e := range n.InterpolationValues {
 			s.walk(e)
 		}
 	case *ast.ListLiteral:
+		if n == nil {
+			return
+		}
 		for _, e := range n.Elements {
 			s.walk(e)
 		}
 	case *ast.SetLiteral:
+		if n == nil {
+			return
+		}
 		for _, e := range n.Elements {
 			s.walk(e)
 		}
 	case *ast.MapLiteral:
+		if n == nil {
+			return
+		}
 		for key, value := range n.Pairs {
 			s.walk(key)
 			s.walk(value)
 		}
 	case *ast.StructLiteral:
+		if n == nil {
+			return
+		}
 		for _, value := range n.Values {
 			s.walk(value)
 		}
 	case *ast.ListCompLiteral:
-		s.walkCompProgram(n.NonEvaluatedProgram)
+		if n == nil {
+			return
+		}
+		if n.Body != nil || len(n.Clauses) > 0 {
+			s.walkCompClauses(n.Clauses)
+			s.walk(n.Body)
+		} else {
+			s.walkCompProgram(n.NonEvaluatedProgram)
+		}
 	case *ast.SetCompLiteral:
-		s.walkCompProgram(n.NonEvaluatedProgram)
+		if n == nil {
+			return
+		}
+		if n.Value != nil || len(n.Clauses) > 0 {
+			s.walkCompClauses(n.Clauses)
+			s.walk(n.Value)
+		} else {
+			s.walkCompProgram(n.NonEvaluatedProgram)
+		}
 	case *ast.MapCompLiteral:
-		s.walkCompProgram(n.NonEvaluatedProgram)
+		if n == nil {
+			return
+		}
+		if n.Key != nil || n.Value != nil || len(n.Clauses) > 0 {
+			s.walkCompClauses(n.Clauses)
+			s.walk(n.Key)
+			s.walk(n.Value)
+		} else {
+			s.walkCompProgram(n.NonEvaluatedProgram)
+		}
 	default:
 		// Literals, null, booleans, self, regex and exec strings reference
 		// nothing that could be a top level declaration.
@@ -166,6 +271,17 @@ func (s *importDepScan) walkNames(names []*ast.Identifier, keyValueNames map[ast
 	}
 	for _, name := range keyValueNames {
 		s.walk(name)
+	}
+}
+
+func (s *importDepScan) walkCompClauses(clauses []ast.CompClause) {
+	for _, clause := range clauses {
+		if clause.Initializer != nil {
+			s.walk(clause.Initializer)
+		}
+		s.walk(clause.Condition)
+		s.walk(clause.PostExpression)
+		s.walk(clause.IfCondition)
 	}
 }
 

@@ -11,7 +11,9 @@ import (
 	"blue/token"
 	"bytes"
 	"fmt"
+	"hash/maphash"
 	"log"
+	"math"
 	"os"
 	"regexp"
 	"sort"
@@ -59,8 +61,50 @@ type Compiler struct {
 
 	inMatch bool
 
-	tokens     []*token.Token
-	tokenFolds map[token.Token]int
+	tokens         []*token.Token
+	tokenFolds     map[tokenKey]int
+	tokenFiles     map[string]uint32
+	tokenBlocks    []*[32]token.Token
+	tokenBlockUsed int
+
+	functionSources map[*ast.FunctionLiteral]string
+	matchValueIndex int
+}
+
+type tokenKey struct {
+	typ      token.Type
+	literal  string
+	fileID   uint32
+	line     int
+	position int
+}
+
+func (c *Compiler) tokenFileID(path string) uint32 {
+	if path == "" {
+		return 0
+	}
+	if id, ok := c.tokenFiles[path]; ok {
+		return id
+	}
+	if c.tokenFiles == nil {
+		c.tokenFiles = make(map[string]uint32)
+	}
+	id := uint32(len(c.tokenFiles) + 1)
+	c.tokenFiles[path] = id
+	return id
+}
+
+func (c *Compiler) allocToken(tok token.Token) *token.Token {
+	const tokenBlockSize = 32
+	if len(c.tokenBlocks) == 0 || c.tokenBlockUsed == tokenBlockSize {
+		c.tokenBlocks = append(c.tokenBlocks, new([tokenBlockSize]token.Token))
+		c.tokenBlockUsed = 0
+	}
+	block := c.tokenBlocks[len(c.tokenBlocks)-1]
+	index := c.tokenBlockUsed
+	c.tokenBlockUsed++
+	block[index] = tok
+	return &block[index]
 }
 
 func (c *Compiler) DebugString() string {
@@ -102,16 +146,14 @@ func DefineAllBuiltinSymbols(symbolTable *SymbolTable) {
 	}
 }
 
-func New() *Compiler {
-	symbolTable := NewSymbolTable()
-	DefineAllBuiltinSymbols(symbolTable)
+func newCompilerWithState(symbolTable *SymbolTable, constants []object.Object) *Compiler {
 	mainScope := CompilationScope{
 		instructions:        code.Instructions{},
 		lastInstruction:     EmittedInstruction{},
 		previousInstruction: EmittedInstruction{},
 	}
 	return &Compiler{
-		constants:        object.OBJECT_CONSTANTS,
+		constants:        constants,
 		constantFolds:    map[uint64]int{},
 		symbolTable:      symbolTable,
 		scopes:           []CompilationScope{mainScope},
@@ -126,15 +168,19 @@ func New() *Compiler {
 		modName:          []string{},
 		CompilerBasePath: cCompilerBasePath,
 		tokens:           []*token.Token{},
-		tokenFolds:       make(map[token.Token]int),
+		tokenFolds:       make(map[tokenKey]int),
+		tokenFiles:       make(map[string]uint32),
 	}
 }
 
+func New() *Compiler {
+	symbolTable := NewSymbolTable()
+	DefineAllBuiltinSymbols(symbolTable)
+	return newCompilerWithState(symbolTable, object.OBJECT_CONSTANTS)
+}
+
 func NewWithState(s *SymbolTable, constants []object.Object) *Compiler {
-	compiler := New()
-	compiler.symbolTable = s
-	compiler.constants = constants
-	return compiler
+	return newCompilerWithState(s, constants)
 }
 
 func NewWithStateAndCore(s *SymbolTable, constants []object.Object) *Compiler {
@@ -175,20 +221,73 @@ func (c *Compiler) currentInstructions() code.Instructions {
 
 func (c *Compiler) addNode(node ast.Node) int {
 	currentTok := node.TokenToken()
-	tokPos, ok := c.tokenFolds[currentTok]
-	if ok {
+	key := tokenKey{
+		typ:      currentTok.Type,
+		literal:  currentTok.Literal,
+		fileID:   c.tokenFileID(currentTok.Filepath),
+		line:     currentTok.LineNumber,
+		position: currentTok.PositionInLine,
+	}
+	if tokPos, ok := c.tokenFolds[key]; ok {
 		return tokPos
 	}
-	c.tokens = append(c.tokens, &currentTok)
+	c.tokens = append(c.tokens, c.allocToken(currentTok))
 	index := len(c.tokens) - 1
-	c.tokenFolds[currentTok] = index
+	c.tokenFolds[key] = index
 	return index
 }
 
+func constantObjectIndex(obj object.Object) int {
+	switch o := obj.(type) {
+	case *object.Boolean, *object.Null, *object.Ignore, *object.BreakStatement, *object.ContinueStatement:
+		return object.IsConstantObject(o)
+	case *object.Stringo:
+		if o == object.USE_PARAM_STR_OBJ {
+			return object.IsConstantObject(o)
+		}
+	}
+	return -1
+}
+
+type numericConstantKind int
+
+const (
+	numericConstantInteger numericConstantKind = iota + 1
+	numericConstantUInteger
+	numericConstantFloat
+)
+
+type numericConstant struct {
+	kind numericConstantKind
+	bits uint64
+}
+
+var numericConstantSeed = maphash.MakeSeed()
+
+func hashNumericConstant(kind numericConstantKind, bits uint64) uint64 {
+	return maphash.Comparable(numericConstantSeed, numericConstant{kind: kind, bits: bits})
+}
+
+func constantHash(obj object.Object) uint64 {
+	switch o := obj.(type) {
+	case *object.Integer:
+		return hashNumericConstant(numericConstantInteger, uint64(o.Value))
+	case *object.UInteger:
+		return hashNumericConstant(numericConstantUInteger, o.Value)
+	case *object.Float:
+		return hashNumericConstant(numericConstantFloat, math.Float64bits(o.Value))
+	}
+	return object.HashObject(obj)
+}
+
 func (c *Compiler) addConstant(obj object.Object) int {
-	if index := object.IsConstantObject(obj); index != -1 {
+	if index := constantObjectIndex(obj); index != -1 {
 		// return reserved index for constant object
 		return index
+	}
+	if _, ok := obj.(*object.CompiledFunction); ok {
+		c.constants = append(c.constants, obj)
+		return len(c.constants) - 1
 	}
 	hash, hashedIndex := c.isConstantFolded(obj)
 	if hashedIndex != -1 {
@@ -201,7 +300,7 @@ func (c *Compiler) addConstant(obj object.Object) int {
 }
 
 func (c *Compiler) isConstantFolded(obj object.Object) (uint64, int) {
-	ho := object.HashObject(obj)
+	ho := constantHash(obj)
 	if index, ok := c.constantFolds[ho]; ok {
 		return ho, index
 	}
@@ -341,7 +440,8 @@ func (c *Compiler) Compile(node ast.Node) error {
 		if err != nil {
 			return c.addNodeToErrorTrace(err, node.Token)
 		}
-		if !c.lastInstructionIsSet() {
+		_, isDefer := node.Expression.(*ast.DeferExpression)
+		if !isDefer && !c.lastInstructionIsSet() {
 			c.emit(code.OpPop)
 		}
 	case *ast.InfixExpression:
@@ -490,12 +590,26 @@ func (c *Compiler) Compile(node ast.Node) error {
 		c.emit(code.OpSet, len(node.Elements))
 	case *ast.MapLiteral:
 		c.emitNode(node)
-		indices := make([]int, 0, len(node.PairsIndex))
-		for k := range node.PairsIndex {
-			indices = append(indices, k)
+		sequential := len(node.PairsIndex) > 0
+		for i := 0; i < len(node.PairsIndex); i++ {
+			if _, ok := node.PairsIndex[i]; !ok {
+				sequential = false
+				break
+			}
 		}
-		sort.Ints(indices)
-		for _, i := range indices {
+		var indices []int
+		if !sequential {
+			indices = make([]int, 0, len(node.PairsIndex))
+			for k := range node.PairsIndex {
+				indices = append(indices, k)
+			}
+			sort.Ints(indices)
+		}
+		for idx := 0; idx < len(node.PairsIndex); idx++ {
+			i := idx
+			if !sequential {
+				i = indices[idx]
+			}
 			keyNode := node.PairsIndex[i]
 			keyNode1 := keyNode
 			// Support keys in map without requiring quotes
@@ -602,9 +716,17 @@ func (c *Compiler) Compile(node ast.Node) error {
 		prevInMatch := c.inMatch
 		c.inMatch = false
 		c.enterScope()
-		compiledFun := c.setupFunction(node.Parameters, node.ParameterExpressions, node.Body, node.String())
-		compiledFun.HelpStr = object.CreateHelpStringFromBodyTokens("", compiledFun, node.Body.HelpStrTokens)
-		err := c.Compile(node.Body)
+		source := node.String()
+		if !hasDefaultParameters(node.ParameterExpressions) {
+			if c.functionSources == nil {
+				c.functionSources = map[*ast.FunctionLiteral]string{}
+			}
+			c.functionSources[node] = source
+		}
+		helpStr, display := createFunctionHelpAndDisplay("", source, node.Body.HelpStrTokens)
+		compiledFun, body := c.setupFunction(node.Parameters, node.ParameterExpressions, node.Body, display)
+		compiledFun.HelpStr = helpStr
+		err := c.Compile(body)
 		if err != nil {
 			c.inMatch = prevInMatch
 			return c.addNodeToErrorTrace(err, node.Token)
@@ -631,12 +753,12 @@ func (c *Compiler) Compile(node ast.Node) error {
 		// of it must not be treated as a match wildcard
 		prevInMatch := c.inMatch
 		c.inMatch = false
-		helpStr := createHelpStringFromAstFunction(node.Name.Value, node.String(), node.Body.HelpStrTokens)
+		helpStr, display := createFunctionHelpAndDisplay(node.Name.Value, node.String(), node.Body.HelpStrTokens)
 		symbol := c.symbolTable.DefineFun(c.getName(node.Name.Value), true, node.Parameters, node.ParameterExpressions, helpStr)
 		c.enterScope()
-		compiledFun := c.setupFunction(node.Parameters, node.ParameterExpressions, node.Body, node.String())
+		compiledFun, body := c.setupFunction(node.Parameters, node.ParameterExpressions, node.Body, display)
 		compiledFun.HelpStr = symbol.HelpStr
-		err := c.Compile(node.Body)
+		err := c.Compile(body)
 		if err != nil {
 			c.inMatch = prevInMatch
 			return c.addNodeToErrorTrace(err, node.Token)

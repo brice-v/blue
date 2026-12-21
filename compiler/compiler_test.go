@@ -6,9 +6,11 @@ import (
 	"blue/lexer"
 	"blue/object"
 	"blue/parser"
+	"bytes"
 	"fmt"
 	"strings"
 	"testing"
+	"unsafe"
 )
 
 func parse(input string) *ast.Program {
@@ -982,6 +984,195 @@ func TestBuiltins(t *testing.T) {
 	}
 	runCompilerTests(t, tests)
 }
+func TestFunctionDisplayStringAliasesHelpString(t *testing.T) {
+	comp := New()
+	err := comp.Compile(parse(`
+fun add(a, b) { a + b }
+val inc = fun(x) { x + 1 }
+`))
+	if err != nil {
+		t.Fatalf("compile error: %s", err)
+	}
+	seenStatement := false
+	seenLiteral := false
+	for _, constant := range comp.constants {
+		cf, ok := constant.(*object.CompiledFunction)
+		if !ok {
+			continue
+		}
+		if strings.Contains(cf.HelpStr, "inspect(add) = '") {
+			seenStatement = true
+			if cf.DisplayString != "fun add(a, b) { (a + b) } " {
+				t.Fatalf("unexpected statement display string %q", cf.DisplayString)
+			}
+			if !strings.Contains(cf.HelpStr, "inspect(add) = '"+cf.DisplayString+"'") {
+				t.Fatalf("help string does not include display string: %q", cf.HelpStr)
+			}
+			assertStringAliases(t, cf.DisplayString, cf.HelpStr)
+		} else if strings.Contains(cf.HelpStr, "inspect() = '") {
+			seenLiteral = true
+			if !strings.Contains(cf.HelpStr, "inspect() = '"+cf.DisplayString+"'") {
+				t.Fatalf("literal help string does not include display string: %q", cf.HelpStr)
+			}
+			assertStringAliases(t, cf.DisplayString, cf.HelpStr)
+		} else if cf.DisplayString != "" {
+			t.Fatalf("function missing help string: display=%q", cf.DisplayString)
+		}
+	}
+	if !seenStatement || !seenLiteral {
+		t.Fatalf("expected both statement and literal functions, got statement=%v literal=%v", seenStatement, seenLiteral)
+	}
+}
+
+func assertStringAliases(t *testing.T, sub, whole string) {
+	t.Helper()
+	if len(sub) == 0 {
+		t.Fatal("expected non-empty substring")
+	}
+	subStart := uintptr(unsafe.Pointer(unsafe.StringData(sub)))
+	wholeStart := uintptr(unsafe.Pointer(unsafe.StringData(whole)))
+	if subStart < wholeStart || subStart+uintptr(len(sub)) > wholeStart+uintptr(len(whole)) {
+		t.Fatalf("expected display string to share help string backing array")
+	}
+}
+
+func TestNestedAndFilteredComprehensionsCompile(t *testing.T) {
+	inputs := []string{
+		`[[j for (j in 1..i)] for (i in 1..3)]`,
+		`[x + 1 for (x in 1..5) if (x % 2 == 0)]`,
+		`{x: x * 2 for (x in 1..5) if (x > 2)}`,
+		`{x for (x in 1..5) if (x != 3)}`,
+		`[i for (var i = 0; i < 5; i += 1)]`,
+	}
+	for _, input := range inputs {
+		comp := New()
+		if err := comp.Compile(parse(input)); err != nil {
+			t.Fatalf("compiling %q failed: %s", input, err)
+		}
+	}
+}
+func countOpcode(ins code.Instructions, target code.Opcode) int {
+	count := 0
+	for i := 0; i < len(ins); {
+		op := code.Opcode(ins[i])
+		def, err := code.Lookup(byte(op))
+		if err != nil {
+			break
+		}
+		_, read := code.ReadOperands(def, ins[i+1:])
+		if op == target {
+			count++
+		}
+		i += 1 + read
+	}
+	return count
+}
+
+func TestSymbolTableBlockFramesCleanUpAndShadow(t *testing.T) {
+	st := NewSymbolTable()
+	global := st.Define("x", false)
+	builtin := st.DefineBuiltin(7, "len", 0, "")
+	if got, ok := st.Resolve("x"); !ok || got.Index != global.Index {
+		t.Fatalf("global x resolves to %+v (ok=%v)", got, ok)
+	}
+	st.enterBlock()
+	local := st.Define("x", false)
+	if local.Index == global.Index {
+		t.Fatalf("local x reused global slot %d", local.Index)
+	}
+	if got, ok := st.Resolve("x"); !ok || got.Index != local.Index {
+		t.Fatalf("block x resolves to %+v (ok=%v)", got, ok)
+	}
+	st.enterBlock()
+	_ = st.Define("y", false)
+	st.Predeclare("z", false)
+	if _, ok := st.Resolve("y"); !ok {
+		t.Fatal("inner block y should resolve")
+	}
+	st.exitBlock()
+	if _, ok := st.Resolve("y"); ok {
+		t.Fatal("inner block y leaked after exitBlock")
+	}
+	if _, ok := st.Resolve("z"); ok {
+		t.Fatal("predeclared inner block z leaked after exitBlock")
+	}
+	if got, ok := st.Resolve("len"); !ok || got.Index != builtin.Index {
+		t.Fatalf("builtin len resolves to %+v (ok=%v)", got, ok)
+	}
+	st.exitBlock()
+	if got, ok := st.Resolve("x"); !ok || got.Index != global.Index {
+		t.Fatalf("global x not restored after block exit: %+v (ok=%v)", got, ok)
+	}
+	if _, ok := st.LookupDirect("x"); !ok {
+		t.Fatal("global x missing from root store")
+	}
+}
+
+func TestNewWithStateDoesNotBuildBuiltinTable(t *testing.T) {
+	st := NewSymbolTable()
+	c := NewWithState(st, []object.Object{object.OBJECT_CONSTANTS[0]})
+	if c.symbolTable != st {
+		t.Fatal("NewWithState did not install provided symbol table")
+	}
+	if len(st.store) != 0 {
+		t.Fatalf("NewWithState populated symbol table with %d entries", len(st.store))
+	}
+	if len(c.constantFolds) != 0 || len(c.tokenFolds) != 0 {
+		t.Fatal("NewWithState left unexpected fold maps populated")
+	}
+}
+
+func TestMatchOptionalValueCompiledOnce(t *testing.T) {
+	comp := New()
+	err := comp.Compile(parse(`
+fun side() { 1 }
+match (side()) {
+	1, 2 => { 3 }
+}`))
+	if err != nil {
+		t.Fatalf("compile error: %s", err)
+	}
+	ins := comp.Bytecode().Instructions
+	if got := countOpcode(ins, code.OpCall); got != 1 {
+		t.Fatalf("match optional value OpCall count = %d, want 1", got)
+	}
+	if got := countOpcode(ins, code.OpMatchValue); got != 2 {
+		t.Fatalf("match OpMatchValue count = %d, want 2", got)
+	}
+}
+
+func TestCompileDoesNotMutateReusedAst(t *testing.T) {
+	program := parse(`
+fun add(a, b=2, c=3) { a + b + c }
+var total = 0
+for x in [1, 2, 3] { total += x }
+add(1)
+`)
+	stmt, ok := program.Statements[0].(*ast.FunctionStatement)
+	if !ok {
+		t.Fatalf("expected function statement, got %T", program.Statements[0])
+	}
+	bodyLen := len(stmt.Body.Statements)
+	forLen := len(program.Statements[2].(*ast.ForStatement).IterableSetters)
+
+	c1 := New()
+	if err := c1.Compile(program); err != nil {
+		t.Fatalf("first compile failed: %s", err)
+	}
+	if len(stmt.Body.Statements) != bodyLen {
+		t.Fatalf("compilation mutated function body statements: %d -> %d", bodyLen, len(stmt.Body.Statements))
+	}
+	if len(program.Statements[2].(*ast.ForStatement).IterableSetters) != forLen {
+		t.Fatal("compilation mutated for statement iterable setters")
+	}
+	c2 := New()
+	if err := c2.Compile(program); err != nil {
+		t.Fatalf("second compile failed: %s", err)
+	}
+	if !bytes.Equal(c1.Bytecode().Instructions, c2.Bytecode().Instructions) {
+		t.Fatal("compiling the same AST twice produced different instructions")
+	}
+}
 
 func TestDefineAllBuiltinSymbolsKeepsHelpLazy(t *testing.T) {
 	st := NewSymbolTable()
@@ -1003,5 +1194,29 @@ func TestDefineAllBuiltinSymbolsKeepsHelpLazy(t *testing.T) {
 	custom := st.DefineBuiltin(0, "custom", 0, "custom help")
 	if got := custom.GetHelp(); got != "custom help" {
 		t.Fatalf("explicit builtin help = %q, want %q", got, "custom help")
+	}
+}
+
+func TestModuleHelpIndexTracksRenameAndRemoval(t *testing.T) {
+	st := NewSymbolTable()
+	st.DefineFun("m.alpha", true, nil, nil, "alpha doc\n\ntype(\n\n")
+	st.DefineFun("m.beta", true, nil, nil, "beta doc\n\ntype(\n\n")
+	out := st.GetOrderedPublicFunctionHelpString("m")
+	if !strings.Contains(out, "alpha doc") || !strings.Contains(out, "beta doc") {
+		t.Fatalf("module help missing functions: %q", out)
+	}
+	if err := st.UpdateName("m.beta", "beta"); err != nil {
+		t.Fatal(err)
+	}
+	out = st.GetOrderedPublicFunctionHelpString("m")
+	if !strings.Contains(out, "alpha doc") {
+		t.Fatalf("module help lost alpha after rename: %q", out)
+	}
+	if strings.Contains(out, "beta doc") {
+		t.Fatalf("module help still contains renamed beta: %q", out)
+	}
+	st.Remove("m.alpha")
+	if out := st.GetOrderedPublicFunctionHelpString("m"); out != "" {
+		t.Fatalf("module help not empty after removal: %q", out)
 	}
 }

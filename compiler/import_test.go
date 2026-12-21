@@ -1,6 +1,8 @@
 package compiler
 
 import (
+	"blue/object"
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -168,5 +170,58 @@ fun public_fun() { _hidden() }
 	err := c.Compile(parse("import privmod\nprivmod._hidden()"))
 	if err == nil || !strings.Contains(err.Error(), "is private and cannot be accessed") {
 		t.Fatalf("expected private member error, got %v", err)
+	}
+}
+
+func compileImportSource(t *testing.T, dir, src string) *Compiler {
+	t.Helper()
+	c := New()
+	c.CompilerBasePath = dir
+	if err := c.Compile(parse(src)); err != nil {
+		t.Fatalf("compile error: %s", err)
+	}
+	return c
+}
+
+func TestModuleCacheReusesParsedAstWithoutMutatingIt(t *testing.T) {
+	dir := t.TempDir()
+	writeModuleFixture(t, dir, "cachemod.b", `fun total(xs) { var s = 0; for x in xs { s += x }; s }
+fun with_default(a, b=2) { a + b }
+`)
+
+	c1 := compileImportSource(t, dir, "from cachemod import *")
+	c2 := compileImportSource(t, dir, "from cachemod import *")
+	if !bytes.Equal(c1.Bytecode().Instructions, c2.Bytecode().Instructions) {
+		t.Fatal("compiling cached module twice produced different bytecode")
+	}
+	if len(c1.ReadFiles) != 1 || len(c2.ReadFiles) != 1 {
+		t.Fatalf("ReadFiles lengths = %d, %d, want 1, 1", len(c1.ReadFiles), len(c2.ReadFiles))
+	}
+}
+
+func TestModuleCacheInvalidatesWhenFileChanges(t *testing.T) {
+	dir := t.TempDir()
+	writeModuleFixture(t, dir, "changemod.b", `val value = 1
+`)
+	c1 := compileImportSource(t, dir, "from changemod import *")
+	hasConstant := func(c *Compiler, value int64) bool {
+		for _, constant := range c.constants {
+			if integer, ok := constant.(*object.Integer); ok && integer.Value == value {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasConstant(c1, 1) {
+		t.Fatal("first compilation did not include module constant 1")
+	}
+	writeModuleFixture(t, dir, "changemod.b", `val value = 999999
+`)
+	c2 := compileImportSource(t, dir, "from changemod import *")
+	if hasConstant(c2, 1) {
+		t.Fatal("second compilation reused stale cached module constant 1")
+	}
+	if !hasConstant(c2, 999999) {
+		t.Fatal("second compilation did not include updated module constant 999999")
 	}
 }

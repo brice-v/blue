@@ -14,7 +14,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 )
 
 func (c *Compiler) compileInfixExpression(operator string) error {
@@ -122,18 +124,7 @@ func (c *Compiler) enterBlock() {
 }
 
 func (c *Compiler) exitBlock() {
-	prefix := fmt.Sprintf("%d:", c.symbolTable.BlockNestLevel)
-	for k := range c.symbolTable.store {
-		if strings.HasPrefix(k, prefix) {
-			delete(c.symbolTable.store, k)
-		}
-	}
-	for k := range c.symbolTable.predeclared {
-		if strings.HasPrefix(k, prefix) {
-			delete(c.symbolTable.predeclared, k)
-		}
-	}
-	c.symbolTable.BlockNestLevel--
+	c.symbolTable.exitBlock()
 }
 
 func (c *Compiler) loadSymbol(s Symbol) {
@@ -329,6 +320,8 @@ func getRootIdent(node *ast.IndexExpression) (*ast.Identifier, bool) {
 }
 
 func (c *Compiler) compileForStatement(node *ast.ForStatement) error {
+	nodeCopy := *node
+	node = &nodeCopy
 	c.forIndex++
 	if node.UsesVar {
 		err := c.Compile(node.Initializer)
@@ -518,27 +511,45 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 	fpath := c.createFilePathFromImportPath(name)
 	modName := strings.ReplaceAll(filepath.Base(fpath), ".b", "")
 	var inputStr string
+	var program *ast.Program
+	var cachePath string
+	var cacheInfo os.FileInfo
 	if !object.IsEmbed {
 		file, err := filepath.Abs(fpath)
 		if err != nil {
 			return fmt.Errorf("failed to import '%s'. Could not get absolute filepath", name)
 		}
-		ofile, err := os.Open(file)
-		if err != nil {
-			return fmt.Errorf("failed to import '%s'. Could not open file '%s' for reading", name, file)
-		}
-		defer func() {
-			err := ofile.Close()
-			if err != nil {
-				log.Printf("Failed to close embed file %s, error: %s", fpath, err.Error())
+		if info, statErr := os.Stat(file); statErr == nil {
+			key := file + "\x00" + fpath
+			if cached := loadCachedModuleAST(key, info); cached != nil {
+				program = cached
+				cachePath = key
+				cacheInfo = info
+				c.ReadFiles = append(c.ReadFiles, file)
 			}
-		}()
-		fileData, err := io.ReadAll(ofile)
-		if err != nil {
-			return fmt.Errorf("failed to import '%s'. Could not read the file", name)
 		}
-		inputStr = string(fileData)
-		c.ReadFiles = append(c.ReadFiles, file)
+		if program == nil {
+			ofile, err := os.Open(file)
+			if err != nil {
+				return fmt.Errorf("failed to import '%s'. Could not open file '%s' for reading", name, file)
+			}
+			defer func() {
+				err := ofile.Close()
+				if err != nil {
+					log.Printf("Failed to close embed file %s, error: %s", fpath, err.Error())
+				}
+			}()
+			fileData, err := io.ReadAll(ofile)
+			if err != nil {
+				return fmt.Errorf("failed to import '%s'. Could not read the file", name)
+			}
+			inputStr = string(fileData)
+			c.ReadFiles = append(c.ReadFiles, file)
+			if info, statErr := os.Stat(file); statErr == nil {
+				cachePath = file + "\x00" + fpath
+				cacheInfo = info
+			}
+		}
 	} else {
 		fileData, err := object.Files.ReadFile(consts.EMBED_FILES_PREFIX + fpath)
 		if err != nil {
@@ -547,12 +558,17 @@ func (c *Compiler) compileImportStatement(node *ast.ImportStatement) error {
 		inputStr = string(fileData)
 	}
 
-	l := lexer.New(inputStr, fpath)
-	p := parser.New(l)
-	program := p.ParseProgram()
-	if p.HasErrors() {
-		p.PrintParserErrors(os.Stderr)
-		return fmt.Errorf("%sFile '%s' contains Parser Errors", consts.PARSER_ERROR_PREFIX, name)
+	if program == nil {
+		l := lexer.New(inputStr, fpath)
+		p := parser.New(l)
+		program = p.ParseProgram()
+		if p.HasErrors() {
+			p.PrintParserErrors(os.Stderr)
+			return fmt.Errorf("%sFile '%s' contains Parser Errors", consts.PARSER_ERROR_PREFIX, name)
+		}
+		if cachePath != "" {
+			storeCachedModuleAST(cachePath, cacheInfo, program)
+		}
 	}
 	if node.ImportAll {
 		// Import All acts as if everything is in the current file, except that
@@ -773,18 +789,144 @@ func (c *Compiler) compileSliceExpression(node *ast.IndexExpression) error {
 	return nil
 }
 
-func (c *Compiler) compileCompLiteral(t, nonEvaluatedProgram string) error {
+func newCompToken(typ token.Type, literal string) token.Token {
+	return token.Token{Type: typ, Literal: literal}
+}
+
+func newCompIdent(name string) *ast.Identifier {
+	return &ast.Identifier{Token: newCompToken(token.IDENT, name), Value: name}
+}
+
+func compBlock(statements ...ast.Statement) *ast.BlockStatement {
+	return &ast.BlockStatement{
+		Token:         newCompToken(token.LBRACE, "{"),
+		Statements:    statements,
+		HelpStrTokens: []string{},
+	}
+}
+
+func buildCompProgram(kind string, clauses []ast.CompClause, key, value ast.Expression, symName string) *ast.Program {
+	var initial ast.Expression
+	if kind == "MapCompLiteral" {
+		initial = &ast.MapLiteral{
+			Token:      newCompToken(token.LBRACE, "{"),
+			Pairs:      map[ast.Expression]ast.Expression{},
+			PairsIndex: map[int]ast.Expression{},
+		}
+	} else {
+		initial = &ast.ListLiteral{
+			Token:    newCompToken(token.LBRACKET, "["),
+			Elements: []ast.Expression{},
+		}
+	}
+	varStmt := &ast.VarStatement{
+		Token:           newCompToken(token.VAR, "var"),
+		Names:           []*ast.Identifier{newCompIdent(symName)},
+		Value:           initial,
+		AssignmentToken: newCompToken(token.ASSIGN, "="),
+	}
+	var bodyStmt ast.Statement
+	if kind == "MapCompLiteral" {
+		index := &ast.IndexExpression{
+			Token: newCompToken(token.LBRACKET, "["),
+			Left:  newCompIdent(symName),
+			Index: key,
+		}
+		assign := &ast.AssignmentExpression{
+			Token: newCompToken(token.ASSIGN, "="),
+			Left:  index,
+			Value: value,
+		}
+		bodyStmt = &ast.ExpressionStatement{
+			Token:      newCompToken(token.IDENT, symName),
+			Expression: assign,
+		}
+	} else {
+		appendExpr := &ast.InfixExpression{
+			Token:    newCompToken(token.LSHIFT, "<<"),
+			Operator: "<<",
+			Left:     newCompIdent(symName),
+			Right:    value,
+		}
+		bodyStmt = &ast.ExpressionStatement{
+			Token:      newCompToken(token.IDENT, symName),
+			Expression: appendExpr,
+		}
+	}
+	for _, clause := range slices.Backward(clauses) {
+
+		if clause.IfCondition != nil {
+			neg := &ast.PrefixExpression{
+				Token:    newCompToken(token.NOT, "!"),
+				Operator: "!",
+				Right: &ast.PrefixExpression{
+					Token:    newCompToken(token.NOT, "!"),
+					Operator: "!",
+					Right:    clause.IfCondition,
+				},
+			}
+			ifExpr := &ast.IfExpression{
+				Token:        newCompToken(token.IF, "if"),
+				Conditions:   []ast.Expression{neg},
+				Consequences: []*ast.BlockStatement{compBlock(bodyStmt)},
+			}
+			bodyStmt = &ast.ExpressionStatement{
+				Token:      newCompToken(token.IF, "if"),
+				Expression: ifExpr,
+			}
+		}
+		forStmt := &ast.ForStatement{
+			Token:       newCompToken(token.FOR, "for"),
+			Condition:   clause.Condition,
+			Consequence: compBlock(bodyStmt),
+		}
+		if clause.Initializer != nil {
+			forStmt.UsesVar = true
+			forStmt.Initializer = clause.Initializer
+			forStmt.PostExp = clause.PostExpression
+		}
+		bodyStmt = forStmt
+	}
+	statements := []ast.Statement{varStmt, bodyStmt}
+	if kind == "SetCompLiteral" {
+		call := &ast.CallExpression{
+			Token:     newCompToken(token.LPAREN, "("),
+			Function:  &ast.Identifier{Token: newCompToken(token.IDENT, "set"), Value: "set"},
+			Arguments: []ast.Expression{newCompIdent(symName)},
+		}
+		setAssign := &ast.AssignmentExpression{
+			Token: newCompToken(token.ASSIGN, "="),
+			Left:  newCompIdent(symName),
+			Value: call,
+		}
+		statements = append(statements, &ast.ExpressionStatement{
+			Token:      newCompToken(token.IDENT, symName),
+			Expression: setAssign,
+		})
+	}
+	return &ast.Program{Statements: statements, HelpStrTokens: []string{}}
+}
+
+func (c *Compiler) compileCompLiteral(kind, nonEvaluatedProgram string, build func(symName string) *ast.Program) error {
 	symName := fmt.Sprintf("__internal__%d", c.listSetMapCompLiteralIndex)
 	c.listSetMapCompLiteralIndex++
-	s := strings.ReplaceAll(nonEvaluatedProgram, "__internal__", symName)
-	l := lexer.New(s, fmt.Sprintf("<internal:%s>", t))
-	p := parser.New(l)
-	rootNode := p.ParseProgram()
-	if len(rootNode.Statements) < 1 {
-		return fmt.Errorf("%s error:, not enough statements", t)
+	var rootNode *ast.Program
+	if build != nil {
+		rootNode = build(symName)
+	} else {
+		s := strings.ReplaceAll(nonEvaluatedProgram, "__internal__", symName)
+		l := lexer.New(s, fmt.Sprintf("<internal:%s>", kind))
+		p := parser.New(l)
+		rootNode = p.ParseProgram()
+		if len(rootNode.Statements) < 1 {
+			return fmt.Errorf("%s error:, not enough statements", kind)
+		}
+		if p.HasErrors() {
+			return fmt.Errorf("%s error: %s", kind, p.JoinedErrors())
+		}
 	}
-	if p.HasErrors() {
-		return fmt.Errorf("%s error: %s", t, p.JoinedErrors())
+	if len(rootNode.Statements) < 1 {
+		return fmt.Errorf("%s error:, not enough statements", kind)
 	}
 	// Comprehensions are self contained programs so '_' inside of them must not
 	// be treated as a match wildcard even if we are currently compiling a match condition
@@ -814,15 +956,30 @@ func (c *Compiler) compileCompLiteral(t, nonEvaluatedProgram string) error {
 // no marker to emit. The opcodes are kept in code/VM for older .bluec images,
 // where they decode as no-ops.
 func (c *Compiler) compileListCompLiteral(node *ast.ListCompLiteral) error {
-	return c.compileCompLiteral("ListCompLiteral", node.NonEvaluatedProgram)
+	if node.Body != nil || len(node.Clauses) > 0 {
+		return c.compileCompLiteral("ListCompLiteral", "", func(symName string) *ast.Program {
+			return buildCompProgram("ListCompLiteral", node.Clauses, nil, node.Body, symName)
+		})
+	}
+	return c.compileCompLiteral("ListCompLiteral", node.NonEvaluatedProgram, nil)
 }
 
 func (c *Compiler) compileSetCompLiteral(node *ast.SetCompLiteral) error {
-	return c.compileCompLiteral("SetCompLiteral", node.NonEvaluatedProgram)
+	if node.Value != nil || len(node.Clauses) > 0 {
+		return c.compileCompLiteral("SetCompLiteral", "", func(symName string) *ast.Program {
+			return buildCompProgram("SetCompLiteral", node.Clauses, nil, node.Value, symName)
+		})
+	}
+	return c.compileCompLiteral("SetCompLiteral", node.NonEvaluatedProgram, nil)
 }
 
 func (c *Compiler) compileMapCompLiteral(node *ast.MapCompLiteral) error {
-	return c.compileCompLiteral("MapCompLiteral", node.NonEvaluatedProgram)
+	if node.Key != nil || node.Value != nil || len(node.Clauses) > 0 {
+		return c.compileCompLiteral("MapCompLiteral", "", func(symName string) *ast.Program {
+			return buildCompProgram("MapCompLiteral", node.Clauses, node.Key, node.Value, symName)
+		})
+	}
+	return c.compileCompLiteral("MapCompLiteral", node.NonEvaluatedProgram, nil)
 }
 
 func (c *Compiler) compileMatchExpression(node *ast.MatchExpression) error {
@@ -835,6 +992,7 @@ func (c *Compiler) compileMatchExpression(node *ast.MatchExpression) error {
 		return fmt.Errorf("conditions length is not equal to consequences length in match expression")
 	}
 	allEndingJumpPos := []int{}
+	var matchValueIdent *ast.Identifier
 	for i := range node.Conditions {
 		var err error
 		// All of an arm's conditions share one copy of its consequence. Each
@@ -843,7 +1001,11 @@ func (c *Compiler) compileMatchExpression(node *ast.MatchExpression) error {
 		truthyJumps := []int{}
 		hasDefault := false
 		for j := range node.Conditions[i] {
-			condIsDefault := node.Conditions[i][j].String() == "_"
+			condition := node.Conditions[i][j]
+			condIsDefault := false
+			if ident, ok := condition.(*ast.Identifier); ok && ident.Value == "_" {
+				condIsDefault = true
+			}
 			if condIsDefault {
 				// A default always matches, so nothing after it can be reached.
 				hasDefault = true
@@ -853,13 +1015,26 @@ func (c *Compiler) compileMatchExpression(node *ast.MatchExpression) error {
 			// compiling it cannot leave the compiler stuck in 'match' context
 			prevInMatch := c.inMatch
 			c.inMatch = true
-			err = c.Compile(node.Conditions[i][j])
+			err = c.Compile(condition)
 			c.inMatch = prevInMatch
 			if err != nil {
 				return err
 			}
 			if node.OptionalValue != nil && !c.lastInstructionReturnsBool() {
-				err = c.Compile(node.OptionalValue)
+				if matchValueIdent == nil {
+					matchValueIdent = &ast.Identifier{Token: token.Token{Type: token.IDENT, Literal: fmt.Sprintf("__match_value_%d", c.matchValueIndex)}, Value: fmt.Sprintf("__match_value_%d", c.matchValueIndex)}
+					c.matchValueIndex++
+					err = c.Compile(&ast.VarStatement{
+						Token:           token.Token{Type: token.VAR, Literal: "var"},
+						Names:           []*ast.Identifier{matchValueIdent},
+						Value:           node.OptionalValue,
+						AssignmentToken: token.Token{Type: token.ASSIGN, Literal: "="},
+					})
+					if err != nil {
+						return err
+					}
+				}
+				err = c.Compile(matchValueIdent)
 				if err != nil {
 					return err
 				}
@@ -912,7 +1087,7 @@ func (c *Compiler) compileParameterDefaultExpression(node *ast.ParameterDefaultE
 	return c.Compile(node.Value)
 }
 
-func (c *Compiler) setupFunction(parameters []*ast.Identifier, parameterExpressions []ast.Expression, body *ast.BlockStatement, astStr string) *object.CompiledFunction {
+func (c *Compiler) setupFunction(parameters []*ast.Identifier, parameterExpressions []ast.Expression, body *ast.BlockStatement, astStr string) (*object.CompiledFunction, *ast.BlockStatement) {
 	specialFunctionParameters := c.setupFunctionParameters(parameters, parameterExpressions)
 	compiledFun := &object.CompiledFunction{
 		Parameters:          make([]string, len(parameters)),
@@ -922,8 +1097,17 @@ func (c *Compiler) setupFunction(parameters []*ast.Identifier, parameterExpressi
 
 		SpecialFunctionParameters: specialFunctionParameters,
 	}
+	defaultParamCount := 0
+	for _, param := range parameterExpressions {
+		if param != nil {
+			defaultParamCount++
+		}
+	}
+	var statementsToPrepend []ast.Statement
+	if defaultParamCount > 0 {
+		statementsToPrepend = make([]ast.Statement, defaultParamCount)
+	}
 	defaultParams := 0
-	var statementsToPrepend []ast.Statement = nil
 	for i, param := range parameterExpressions {
 		compiledFun.Parameters[i] = parameters[i].Value
 		if param != nil {
@@ -938,20 +1122,20 @@ func (c *Compiler) setupFunction(parameters []*ast.Identifier, parameterExpressi
 				Conditions:   []ast.Expression{paramIsProvidedExpr},
 				Consequences: []*ast.BlockStatement{{Statements: []ast.Statement{&ast.ExpressionStatement{Expression: assignmentExpr}}}},
 			}
-			ifExprStatement := &ast.ExpressionStatement{Expression: ifExpr}
-			if statementsToPrepend == nil {
-				statementsToPrepend = []ast.Statement{}
-			}
-			statementsToPrepend = append([]ast.Statement{ifExprStatement}, statementsToPrepend...)
-
+			statementsToPrepend[defaultParamCount-defaultParams] = &ast.ExpressionStatement{Expression: ifExpr}
 		} else {
 			compiledFun.ParameterHasDefault[i] = false
 		}
 	}
 	if statementsToPrepend != nil {
-		body.Statements = append(statementsToPrepend, body.Statements...)
+		prepared := make([]ast.Statement, 0, len(statementsToPrepend)+len(body.Statements))
+		prepared = append(prepared, statementsToPrepend...)
+		prepared = append(prepared, body.Statements...)
+		bodyCopy := *body
+		bodyCopy.Statements = prepared
+		body = &bodyCopy
 	}
-	return compiledFun
+	return compiledFun, body
 }
 
 func (c *Compiler) setupFunctionParameters(parameters []*ast.Identifier, parameterExpressions []ast.Expression) map[object.NameIndexKey]map[object.NameIndexKey]object.Object {
@@ -1076,7 +1260,11 @@ func (c *Compiler) defineSymbolForVarValStatement(node ast.VarValStatement, name
 	var symbol Symbol
 	immutable := node.IsValStatement()
 	if fun, isFun := node.VVValue().(*ast.FunctionLiteral); isFun {
-		helpStr := createHelpStringFromAstFunction(name, fun.String(), fun.Body.HelpStrTokens)
+		source, ok := c.functionSources[fun]
+		if !ok {
+			source = fun.String()
+		}
+		helpStr, _ := createFunctionHelpAndDisplay(name, source, fun.Body.HelpStrTokens)
 		symbol = c.symbolTable.DefineFun(c.getName(name), immutable, fun.Parameters, fun.ParameterExpressions, helpStr)
 	} else {
 		symbol = c.symbolTable.Define(c.getName(name), immutable)
@@ -1084,23 +1272,40 @@ func (c *Compiler) defineSymbolForVarValStatement(node ast.VarValStatement, name
 	return symbol, immutable
 }
 
-// createHelpStringFromAstFunction builds the doc/help string for a function
-// from its AST node. It used to live in package object but only the
-// compiler consumes it, and object must stay free of ast dependencies.
-func createHelpStringFromAstFunction(functionName string, funObjString string, helpStrTokens []string) string {
-	explanation := ""
-	if len(helpStrTokens) > 0 && helpStrTokens[0] == "core:ignore" {
-		return ""
+func hasDefaultParameters(parameterExpressions []ast.Expression) bool {
+	for _, expression := range parameterExpressions {
+		if expression != nil {
+			return true
+		}
 	}
+	return false
+}
+
+func createFunctionHelpAndDisplay(functionName, source string, helpStrTokens []string) (string, string) {
+	if len(helpStrTokens) > 0 && helpStrTokens[0] == "core:ignore" {
+		return "", source
+	}
+	explanation := ""
 	if len(helpStrTokens) == 1 {
 		explanation = helpStrTokens[0]
-	} else if len(helpStrTokens) == 0 {
-		explanation = ""
-	} else {
+	} else if len(helpStrTokens) > 1 {
 		explanation = strings.Join(helpStrTokens, "\n")
 	}
-	helpStr := fmt.Sprintf("%s\n\ntype(%s) = '%s'\ninspect(%s) = '%s'", explanation, functionName, object.FUNCTION_OBJ, functionName, funObjString)
-	return helpStr
+	var b strings.Builder
+	b.Grow(len(explanation) + len(functionName)*2 + len(source) + 64)
+	b.WriteString(explanation)
+	b.WriteString("\n\ntype(")
+	b.WriteString(functionName)
+	b.WriteString(") = '")
+	b.WriteString(string(object.FUNCTION_OBJ))
+	b.WriteString("'\ninspect(")
+	b.WriteString(functionName)
+	b.WriteString(") = '")
+	start := b.Len()
+	b.WriteString(source)
+	b.WriteByte('\'')
+	helpStr := b.String()
+	return helpStr, helpStr[start : start+len(source)]
 }
 
 func (c *Compiler) emitSetSymbolOpcode(symbol Symbol, immutable bool) {
@@ -1145,4 +1350,41 @@ func (c *Compiler) compileStringLiteral(node *ast.StringLiteral) error {
 		c.emit(code.OpStringInterp, origStrIndex, len(node.InterpolationValues)*2)
 	}
 	return nil
+}
+
+type cachedModuleAST struct {
+	modTime int64
+	size    int64
+	program *ast.Program
+}
+
+var moduleASTCache = struct {
+	sync.RWMutex
+	entries map[string]cachedModuleAST
+}{entries: map[string]cachedModuleAST{}}
+
+func loadCachedModuleAST(path string, info os.FileInfo) *ast.Program {
+	if info == nil {
+		return nil
+	}
+	moduleASTCache.RLock()
+	entry, ok := moduleASTCache.entries[path]
+	moduleASTCache.RUnlock()
+	if !ok || entry.modTime != info.ModTime().UnixNano() || entry.size != info.Size() {
+		return nil
+	}
+	return entry.program
+}
+
+func storeCachedModuleAST(path string, info os.FileInfo, program *ast.Program) {
+	if info == nil || program == nil {
+		return
+	}
+	moduleASTCache.Lock()
+	moduleASTCache.entries[path] = cachedModuleAST{
+		modTime: info.ModTime().UnixNano(),
+		size:    info.Size(),
+		program: program,
+	}
+	moduleASTCache.Unlock()
 }

@@ -42,12 +42,7 @@ func newFromCore() *Compiler {
 		}
 		constants := object.NewObjectConstants()
 		symbolTable := NewSymbolTable()
-		for i, v := range object.AllBuiltins[0].Builtins {
-			symbolTable.DefineBuiltin(i, v.Name, 0, v.Help())
-		}
-		for i, v := range object.BuiltinobjsList {
-			symbolTable.DefineBuiltin(i, v.Name, object.BuiltinobjsModuleIndex, v.Builtin.Help())
-		}
+		DefineAllBuiltinSymbols(symbolTable)
 		c := NewWithState(symbolTable, constants)
 		err := c.Compile(program)
 		if err != nil {
@@ -83,6 +78,7 @@ func newFromCore() *Compiler {
 		ValidModuleNames: _coreCompiler.ValidModuleNames,
 
 		listSetMapCompLiteralIndex: _coreCompiler.listSetMapCompLiteralIndex,
+		matchValueIndex:            _coreCompiler.matchValueIndex,
 		coreCompiled:               true,
 		inMatch:                    false,
 
@@ -91,5 +87,6 @@ func newFromCore() *Compiler {
 		ReadFiles:  []string{},
 		tokens:     clone.Clone(_coreCompiler.tokens),
 		tokenFolds: clone.Clone(_coreCompiler.tokenFolds),
+		tokenFiles: clone.Clone(_coreCompiler.tokenFiles),
 	}
 }
