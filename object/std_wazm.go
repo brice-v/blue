@@ -8,9 +8,61 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	"github.com/tetratelabs/wazero/api"
 )
+
+func readWasmFile(f *os.File) ([]byte, error) {
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	size := max(info.Size(), 0)
+	data := make([]byte, size)
+	n, err := io.ReadFull(f, data)
+	if err != nil && err != io.ErrUnexpectedEOF {
+		return nil, err
+	}
+	data = data[:n]
+	var extra [1]byte
+	extraN, err := f.Read(extra[:])
+	if err != nil && err != io.EOF {
+		return nil, err
+	}
+	if extraN == 0 {
+		return data, nil
+	}
+	rest, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
+	}
+	data = append(data, extra[0])
+	data = append(data, rest...)
+	return data, nil
+}
+func readWasmBytes(wasmCodePath string) ([]byte, error) {
+	if IsEmbed {
+		s := wasmCodePath
+		if strings.HasPrefix(s, "./") {
+			s = strings.TrimLeft(s, "./")
+		}
+		fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
+		if err == nil {
+			return fileData, nil
+		}
+	}
+	f, err := os.Open(wasmCodePath)
+	if err != nil {
+		return nil, err
+	}
+	data, readErr := readWasmFile(f)
+	closeErr := f.Close()
+	if readErr != nil {
+		return nil, readErr
+	}
+	if closeErr != nil {
+		return nil, closeErr
+	}
+	return data, nil
+}
 
 var WazmBuiltins = []*Builtin{
 	{
@@ -144,29 +196,9 @@ var WazmBuiltins = []*Builtin{
 			}
 			timeoutDuration := time.Duration(args[11].(*Integer).Value)
 
-			var bs []byte
-			if IsEmbed {
-				s := wasmCodePath
-				if strings.HasPrefix(s, "./") {
-					s = strings.TrimLeft(s, "./")
-				}
-				fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
-				if err != nil {
-					// Fallback option for reading when in embedded context
-					fileData, err := os.ReadFile(wasmCodePath)
-					if err != nil {
-						return newError("`wasm_init` error reading wasm_code_path `%s`: %s", wasmCodePath, err.Error())
-					}
-					bs = fileData
-				} else {
-					bs = fileData
-				}
-			} else {
-				fileData, err := os.ReadFile(wasmCodePath)
-				if err != nil {
-					return newError("`wasm_init` error reading wasm_code_path `%s`: %s", wasmCodePath, err.Error())
-				}
-				bs = fileData
+			bs, err := readWasmBytes(wasmCodePath)
+			if err != nil {
+				return newError("`wasm_init` error reading wasm_code_path `%s`: %s", wasmCodePath, err.Error())
 			}
 			wc := wazm.Config{
 				WasmExe: bs,
@@ -192,11 +224,9 @@ var WazmBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`wasm_init` initalizes a wasm module with all the necessary parameters to interact with it. Note: the module should be built with wasi_preview1 ie. GOOS=wasip1 GOARCH=wasm go build -o cat.wasm",
-			signature: `wasm_init(wasm_code_path: str, args: list[str], mounts: map[str:str], stdout: GoObj[*os.File],
-		stderr: GoObj[*os.File], stdin: GoObj[*os.File], envs: map[str:str], enable_rand: bool=true
-		enable_time_and_sleep_precision: bool=true, host_logging: str='', listens: list[str]|null=[], timeout: int=0) -> GoObj[*wazm.Module]`,
-			errors:  "InvalidArgCount,PositionalType,CustomError",
-			example: "wasm_init('wasm_test_files/cat.wasm', args=['wasm_test_files/cat.go.tmp']) => GoObj[*wazm.Module]",
+			signature:   "wasm_init(wasm_code_path: str, args: list[str], mounts: map[str:str], stdout: GoObj[*os.File],\n\t\tstderr: GoObj[*os.File], stdin: GoObj[*os.File], envs: map[str:str], enable_rand: bool=true\n\t\tenable_time_and_sleep_precision: bool=true, host_logging: str='', listens: list[str]|null=[], timeout: int=0) -> GoObj[*wazm.Module]",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "wasm_init('wasm_test_files/cat.wasm', args=['wasm_test_files/cat.go.tmp']) => GoObj[*wazm.Module]",
 		},
 	},
 	{
@@ -245,7 +275,7 @@ var WazmBuiltins = []*Builtin{
 				return newPositionalTypeError("wasm_get_exported_function", 2, STRING_OBJ, args[1].Type())
 			}
 			fnName := args[1].(*Stringo).Value
-			if _, ok := wm.Value.Module.ExportedFunctions()[fnName]; !ok {
+			if !wazm.HasExportedFunction(wm.Value, fnName) {
 				return newError("`wasm_get_exported_function` error: function '%s' not found", fnName)
 			}
 			// Return a builtin function to call the wasm function
@@ -259,21 +289,17 @@ var WazmBuiltins = []*Builtin{
 						}
 						argsForCall[i] = arg.(*UInteger).Value
 					}
-					var mod api.Module
-					// if wm.Value.CancelFun != nil {
-					// 	defer wm.Value.CancelFun()
-					// }
 					if !wm.Value.IsInstantiated {
 						module, _, err := wazm.WazmRun(wm.Value)
 						if err != nil {
 							return newError("`wasm_call` error: instantiating failed %s", err.Error())
 						}
 						wm.Value = module
-						mod = wm.Value.ApiMod
-					} else {
-						mod = wm.Value.ApiMod
 					}
-					fn := mod.ExportedFunction(fnName)
+					fn := wazm.GetExportedFunction(wm.Value, fnName)
+					if fn == nil {
+						return newError("`wasm_call` error: function '%s' not found", fnName)
+					}
 					var err error
 					var retVal []uint64
 					if len(argsForCall) == 0 {

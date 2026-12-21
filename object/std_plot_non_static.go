@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+
 	"gonum.org/v1/plot"
 	"gonum.org/v1/plot/palette/brewer"
 	"gonum.org/v1/plot/plotter"
@@ -215,7 +218,7 @@ func figureDimensions(w, h Object) (vg.Length, vg.Length, Object) {
 //
 // Every series function accepts a list, an ml tensor, or a num matrix, so a
 // training loop can plot a loss tensor directly. Rendering returns bytes, which
-// blue writes with the existing `write` builtin or displays via ui/wasm.
+// blue writes with the existing `write` builtin or displays via the ui module.
 var PlotBuiltins = []*Builtin{
 	{
 		Name: "_plot_new",
@@ -911,6 +914,36 @@ var PlotBuiltins = []*Builtin{
 			signature:   "plot_time_x(f: figure, format: str='RFC3339') -> null",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "plot_time_x(f) => null",
+		},
+	},
+	{
+		Name: "_plot_render_to_ui",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("plot_render_to_ui", 1, args); err != nil {
+				return err
+			}
+			var data []byte
+			switch v := args[0].(type) {
+			case *Bytes:
+				data = v.Value
+			case *Stringo:
+				data = []byte(v.Value)
+			default:
+				return newPositionalTypeError("plot_render_to_ui", 1, "BYTES or STRING", args[0].Type())
+			}
+			img := canvas.NewImageFromReader(bytes.NewReader(data), "canvas_image")
+			if img == nil {
+				return newError("`plot_render_to_ui` error: failed to read image bytes")
+			}
+			img.FillMode = canvas.ImageFillOriginal
+			showFyneWindow(sharedUIApp(), 400, 400, "blue ui window", container.NewVBox(img))
+			return NULL
+		},
+		help: helpStrArgs{
+			explanation: "`plot_render_to_ui` renders bytes in a blue ui window",
+			signature:   "plot_render_to_ui(rendered: bytes) -> null",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "plot_render_to_ui(rendered) => null",
 		},
 	},
 	{

@@ -1,5 +1,3 @@
-//go:build !wasm
-
 package object
 
 import (
@@ -11,6 +9,22 @@ import (
 	"github.com/shirou/gopsutil/v3/mem"
 	psutilnet "github.com/shirou/gopsutil/v3/net"
 )
+
+func blueObjectFromCpuTimesStat(t cpu.TimesStat) Object {
+	m := NewMapWithSize(11)
+	m.SetStrKey("cpu", NewString(t.CPU))
+	m.SetStrKey("user", &Float{Value: t.User})
+	m.SetStrKey("system", &Float{Value: t.System})
+	m.SetStrKey("idle", &Float{Value: t.Idle})
+	m.SetStrKey("nice", &Float{Value: t.Nice})
+	m.SetStrKey("iowait", &Float{Value: t.Iowait})
+	m.SetStrKey("irq", &Float{Value: t.Irq})
+	m.SetStrKey("softirq", &Float{Value: t.Softirq})
+	m.SetStrKey("steal", &Float{Value: t.Steal})
+	m.SetStrKey("guest", &Float{Value: t.Guest})
+	m.SetStrKey("guestNice", &Float{Value: t.GuestNice})
+	return m
+}
 
 var PsutilBuiltins = []*Builtin{
 	{
@@ -48,7 +62,7 @@ var PsutilBuiltins = []*Builtin{
 			}
 			l := &List{Elements: make([]Object, len(infos))}
 			for i, v := range infos {
-				l.Elements[i] = &Stringo{Value: v.String()}
+				l.Elements[i] = blueObjectFromGoValue(v)
 			}
 			return l
 		},
@@ -71,7 +85,7 @@ var PsutilBuiltins = []*Builtin{
 			}
 			l := &List{Elements: make([]Object, len(infos))}
 			for i, v := range infos {
-				l.Elements[i] = &Stringo{Value: v.String()}
+				l.Elements[i] = blueObjectFromCpuTimesStat(v)
 			}
 			return l
 		},
@@ -111,7 +125,7 @@ var PsutilBuiltins = []*Builtin{
 			if err != nil {
 				return newError("`mem_virt_info` error: %s", err.Error())
 			}
-			return &Stringo{Value: v.String()}
+			return blueObjectFromGoValue(v)
 		},
 		help: helpStrArgs{
 			explanation: "`mem_virt_info` returns a json string of virtual memory info",
@@ -130,7 +144,7 @@ var PsutilBuiltins = []*Builtin{
 			if err != nil {
 				return newError("`mem_swap_info` error: %s", err.Error())
 			}
-			return &Stringo{Value: v.String()}
+			return blueObjectFromGoValue(v)
 		},
 		help: helpStrArgs{
 			explanation: "`mem_swap_info` returns a json string of swap memory info",
@@ -149,7 +163,7 @@ var PsutilBuiltins = []*Builtin{
 			if err != nil {
 				return newError("`host_info` error: %s", err.Error())
 			}
-			return &Stringo{Value: i.String()}
+			return blueObjectFromGoValue(i)
 		},
 		help: helpStrArgs{
 			explanation: "`host_info` returns a json string of host info",
@@ -172,7 +186,7 @@ var PsutilBuiltins = []*Builtin{
 			}
 			l := &List{Elements: make([]Object, len(temps))}
 			for i, t := range temps {
-				l.Elements[i] = &Stringo{Value: t.String()}
+				l.Elements[i] = blueObjectFromGoValue(t)
 			}
 			return l
 		},
@@ -199,7 +213,7 @@ var PsutilBuiltins = []*Builtin{
 			}
 			l := &List{Elements: make([]Object, len(conns))}
 			for i, c := range conns {
-				l.Elements[i] = &Stringo{Value: c.String()}
+				l.Elements[i] = blueObjectFromGoValue(c)
 			}
 			return l
 		},
@@ -222,7 +236,7 @@ var PsutilBuiltins = []*Builtin{
 			}
 			l := &List{Elements: make([]Object, len(ioc))}
 			for i, oc := range ioc {
-				l.Elements[i] = &Stringo{Value: oc.String()}
+				l.Elements[i] = blueObjectFromGoValue(oc)
 			}
 			return l
 		},
@@ -245,7 +259,7 @@ var PsutilBuiltins = []*Builtin{
 			}
 			l := &List{Elements: make([]Object, len(parts))}
 			for i, p := range parts {
-				l.Elements[i] = &Stringo{Value: p.String()}
+				l.Elements[i] = blueObjectFromGoValue(p)
 			}
 			return l
 		},
@@ -266,11 +280,7 @@ var PsutilBuiltins = []*Builtin{
 			if err != nil {
 				return newError("`disk_io_info` error: %s", err.Error())
 			}
-			m := NewMapWithSize(len(ioc))
-			for k, v := range ioc {
-				m.SetStrKey(k, &Stringo{Value: v.String()})
-			}
-			return m
+			return blueObjectFromGoValue(ioc)
 		},
 		help: helpStrArgs{
 			explanation: "`disk_io_info` returns a map of drive to json string of disk io info",
@@ -293,7 +303,7 @@ var PsutilBuiltins = []*Builtin{
 			if err != nil {
 				return newError("`disk_usage` error: %s", err.Error())
 			}
-			return &Stringo{Value: usage.String()}
+			return blueObjectFromGoValue(usage)
 		},
 		help: helpStrArgs{
 			explanation: "`disk_usage` returns a json string of disk usage for the given path",

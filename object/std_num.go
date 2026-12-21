@@ -69,13 +69,15 @@ func numVectorArg(name string, pos int, o Object) ([]float64, Object) {
 		if r != 1 && c != 1 {
 			return nil, newError("`%s` error: argument %d is a %dx%d matrix, want a vector", name, pos, r, c)
 		}
+		rm := v.Value.RawMatrix()
 		out := make([]float64, r*c)
-		for i := range out {
-			if c == 1 {
-				out[i] = v.Value.At(i, 0)
-			} else {
-				out[i] = v.Value.At(0, i)
+		if c == 1 {
+			for i := range r {
+				out[i] = rm.Data[i*rm.Stride]
 			}
+		} else {
+			row := rm.Data[:c]
+			copy(out, row)
 		}
 		return out, nil
 	case *Tensor:
@@ -119,14 +121,34 @@ func objectToFloat64(o Object) (float64, bool) {
 	}
 }
 
-// tensorToFloat64 reads an ml tensor's elements in row-major order as float64.
-// ContiguousData already handles dtype and strided views, so this is the one
-// conversion point for the tensor to numerics direction.
 func tensorToFloat64(t *ml.Tensor) []float64 {
-	data := t.ContiguousData()
-	out := make([]float64, len(data))
-	for i, v := range data {
-		out[i] = float64(v)
+	raw := t.ContiguousRaw()
+	out := make([]float64, raw.NumElements())
+	switch raw.DType() {
+	case ml.Float64:
+		copy(out, raw.AsFloat64())
+	case ml.Float32:
+		for i, v := range raw.AsFloat32() {
+			out[i] = float64(v)
+		}
+	case ml.Int32:
+		for i, v := range raw.AsInt32() {
+			out[i] = float64(v)
+		}
+	case ml.Int64:
+		for i, v := range raw.AsInt64() {
+			out[i] = float64(v)
+		}
+	case ml.Uint8:
+		for i, v := range raw.AsUint8() {
+			out[i] = float64(v)
+		}
+	case ml.Bool:
+		for i, v := range raw.AsBool() {
+			if v {
+				out[i] = 1
+			}
+		}
 	}
 	return out
 }
@@ -167,7 +189,14 @@ func listToMatrix(l *List) (*mat.Dense, error) {
 		return mat.NewDense(0, 0, nil), nil
 	}
 	cols := -1
-	data := make([]float64, 0, rows)
+	capacity := rows
+	if first, ok := l.Elements[0].(*List); ok {
+		cols = len(first.Elements)
+		if cols > 0 && rows <= math.MaxInt/cols {
+			capacity = rows * cols
+		}
+	}
+	data := make([]float64, 0, capacity)
 	for _, rowObj := range l.Elements {
 		switch row := rowObj.(type) {
 		case *List:
@@ -204,29 +233,142 @@ func listToMatrix(l *List) (*mat.Dense, error) {
 	return mat.NewDense(rows, cols, data), nil
 }
 
-// matrixToFloat32Data returns a matrix's elements in row-major float32, for
-// handing back to ml.
+func matrixRowMajor(m *mat.Dense) (rows, cols, stride int, data []float64) {
+	rm := m.RawMatrix()
+	return rm.Rows, rm.Cols, rm.Stride, rm.Data
+}
+
 func matrixToFloat32Data(m *mat.Dense) []float32 {
-	r, c := m.Dims()
-	out := make([]float32, r*c)
-	for i := range r {
-		for j := range c {
-			out[i*c+j] = float32(m.At(i, j))
+	rows, cols, stride, data := matrixRowMajor(m)
+	out := make([]float32, rows*cols)
+	pos := 0
+	for i := range rows {
+		row := data[i*stride : i*stride+cols]
+		for _, v := range row {
+			out[pos] = float32(v)
+			pos++
 		}
 	}
 	return out
 }
 
-// matrixToFloat64Data returns a matrix's elements in row-major float64.
 func matrixToFloat64Data(m *mat.Dense) []float64 {
-	r, c := m.Dims()
-	out := make([]float64, r*c)
-	for i := range r {
-		for j := range c {
-			out[i*c+j] = m.At(i, j)
-		}
+	rows, cols, stride, data := matrixRowMajor(m)
+	out := make([]float64, rows*cols)
+	pos := 0
+	for i := range rows {
+		row := data[i*stride : i*stride+cols]
+		copy(out[pos:], row)
+		pos += cols
 	}
 	return out
+}
+
+func newFloat32TensorFromMatrix(m *mat.Dense, device ml.Device) (*ml.Tensor, error) {
+	rows, cols, stride, data := matrixRowMajor(m)
+	return ml.NewTensorWithFill([]int{rows, cols}, ml.Float32, device, func(raw *ml.RawTensor) {
+		if raw.NumElements() == 0 {
+			return
+		}
+		dst := raw.AsFloat32()
+		pos := 0
+		for i := range rows {
+			row := data[i*stride : i*stride+cols]
+			for _, v := range row {
+				dst[pos] = float32(v)
+				pos++
+			}
+		}
+	})
+}
+
+func newFloat64TensorFromMatrix(m *mat.Dense, device ml.Device) (*ml.Tensor, error) {
+	rows, cols, stride, data := matrixRowMajor(m)
+	return ml.NewTensorWithFill([]int{rows, cols}, ml.Float64, device, func(raw *ml.RawTensor) {
+		if raw.NumElements() == 0 {
+			return
+		}
+		dst := raw.AsFloat64()
+		pos := 0
+		for i := range rows {
+			row := data[i*stride : i*stride+cols]
+			copy(dst[pos:], row)
+			pos += cols
+		}
+	})
+}
+
+func newTensorFromList2D(l *List, dtype ml.DType, device ml.Device) (*ml.Tensor, error) {
+	rows := len(l.Elements)
+	if rows == 0 {
+		return ml.NewTensorWithFill([]int{0, 0}, dtype, device, nil)
+	}
+	first, ok := l.Elements[0].(*List)
+	if !ok {
+		m, err := listToMatrix(l)
+		if err != nil {
+			return nil, err
+		}
+		return newTensorFromMatrixDType(m, dtype, device)
+	}
+	cols := len(first.Elements)
+	for _, rowObj := range l.Elements {
+		row, ok := rowObj.(*List)
+		if !ok {
+			m, err := listToMatrix(l)
+			if err != nil {
+				return nil, err
+			}
+			return newTensorFromMatrixDType(m, dtype, device)
+		}
+		if len(row.Elements) != cols {
+			return nil, fmt.Errorf("ragged list: row has %d entries, expected %d", len(row.Elements), cols)
+		}
+		for _, e := range row.Elements {
+			if _, ok := objectToFloat64(e); !ok {
+				return nil, fmt.Errorf("expected a number in the list, found %s", e.Type())
+			}
+		}
+	}
+	return ml.NewTensorWithFill([]int{rows, cols}, dtype, device, func(raw *ml.RawTensor) {
+		if raw.NumElements() == 0 {
+			return
+		}
+		pos := 0
+		switch dtype {
+		case ml.Float32:
+			dst := raw.AsFloat32()
+			for _, rowObj := range l.Elements {
+				for _, e := range rowObj.(*List).Elements {
+					v, _ := objectToFloat64(e)
+					dst[pos] = float32(v)
+					pos++
+				}
+			}
+		case ml.Float64:
+			dst := raw.AsFloat64()
+			for _, rowObj := range l.Elements {
+				for _, e := range rowObj.(*List).Elements {
+					v, _ := objectToFloat64(e)
+					dst[pos] = v
+					pos++
+				}
+			}
+		}
+	})
+}
+
+func newTensorFromMatrixDType(m *mat.Dense, dtype ml.DType, device ml.Device) (*ml.Tensor, error) {
+	switch dtype {
+	case ml.Float32:
+		return newFloat32TensorFromMatrix(m, device)
+	case ml.Float64:
+		return newFloat64TensorFromMatrix(m, device)
+	default:
+		rm := m.RawMatrix()
+		data := matrixToFloat32Data(m)
+		return ml.NewTensor(data, []int{rm.Rows, rm.Cols}, dtype, device)
+	}
 }
 
 // float64ObjectList converts a slice of float64 into a blue list of floats.
@@ -241,12 +383,14 @@ func float64ObjectList(vs []float64) Object {
 // float64ObjectMatrix converts a matrix into a nested blue list, one inner list
 // per row. This is the num.to_list path.
 func float64ObjectMatrix(m *mat.Dense) Object {
-	r, c := m.Dims()
+	rm := m.RawMatrix()
+	r, c := rm.Rows, rm.Cols
 	rows := make([]Object, r)
 	for i := range r {
+		data := rm.Data[i*rm.Stride : i*rm.Stride+c]
 		row := make([]Object, c)
-		for j := range c {
-			row[j] = &Float{Value: m.At(i, j)}
+		for j, v := range data {
+			row[j] = &Float{Value: v}
 		}
 		rows[i] = &List{Elements: row}
 	}
@@ -262,10 +406,16 @@ func denseAdd(a, b *mat.Dense, sign float64) (*mat.Dense, error) {
 	if ar != br || ac != bc {
 		return nil, fmt.Errorf("shape mismatch: %dx%d vs %dx%d", ar, ac, br, bc)
 	}
+	am := a.RawMatrix()
+	bm := b.RawMatrix()
 	out := mat.NewDense(ar, ac, nil)
+	om := out.RawMatrix()
 	for i := range ar {
+		ad := am.Data[i*am.Stride : i*am.Stride+ac]
+		bd := bm.Data[i*bm.Stride : i*bm.Stride+ac]
+		od := om.Data[i*om.Stride : i*om.Stride+ac]
 		for j := range ac {
-			out.Set(i, j, a.At(i, j)+sign*b.At(i, j))
+			od[j] = ad[j] + sign*bd[j]
 		}
 	}
 	return out, nil
@@ -277,10 +427,16 @@ func denseElemMul(a, b *mat.Dense) (*mat.Dense, error) {
 	if ar != br || ac != bc {
 		return nil, fmt.Errorf("shape mismatch: %dx%d vs %dx%d", ar, ac, br, bc)
 	}
+	am := a.RawMatrix()
+	bm := b.RawMatrix()
 	out := mat.NewDense(ar, ac, nil)
+	om := out.RawMatrix()
 	for i := range ar {
+		ad := am.Data[i*am.Stride : i*am.Stride+ac]
+		bd := bm.Data[i*bm.Stride : i*bm.Stride+ac]
+		od := om.Data[i*om.Stride : i*om.Stride+ac]
 		for j := range ac {
-			out.Set(i, j, a.At(i, j)*b.At(i, j))
+			od[j] = ad[j] * bd[j]
 		}
 	}
 	return out, nil
@@ -298,11 +454,15 @@ func denseMatMul(a, b *mat.Dense) (*mat.Dense, error) {
 }
 
 func denseScale(m *mat.Dense, f float64) *mat.Dense {
-	r, c := m.Dims()
+	rm := m.RawMatrix()
+	r, c := rm.Rows, rm.Cols
 	out := mat.NewDense(r, c, nil)
+	om := out.RawMatrix()
 	for i := range r {
+		md := rm.Data[i*rm.Stride : i*rm.Stride+c]
+		od := om.Data[i*om.Stride : i*om.Stride+c]
 		for j := range c {
-			out.Set(i, j, m.At(i, j)*f)
+			od[j] = md[j] * f
 		}
 	}
 	return out
@@ -367,11 +527,12 @@ func denseCholesky(m *mat.Dense) (*mat.Dense, error) {
 		return nil, fmt.Errorf("matrix is %dx%d, want square", r, c)
 	}
 	sym := mat.NewSymDense(r, nil)
-	// Copy the dense values into the symmetric wrapper by hand: gonum's CopySym
-	// wants a Symmetric, which a *mat.Dense is not.
+	mm := m.RawMatrix()
+	sm := sym.RawSymmetric()
 	for i := range r {
+		md := mm.Data[i*mm.Stride : i*mm.Stride+c]
 		for j := 0; j <= i; j++ {
-			sym.SetSym(i, j, m.At(i, j))
+			sm.Data[j*sm.Stride+i] = md[j]
 		}
 	}
 	var col mat.Cholesky
@@ -381,9 +542,13 @@ func denseCholesky(m *mat.Dense) (*mat.Dense, error) {
 	var lower mat.TriDense
 	col.LTo(&lower)
 	out := mat.NewDense(r, c, nil)
+	om := out.RawMatrix()
+	lm := lower.RawTriangular()
 	for i := range r {
+		od := om.Data[i*om.Stride : i*om.Stride+c]
+		ld := lm.Data[i*lm.Stride : i*lm.Stride+c]
 		for j := 0; j <= i; j++ {
-			out.Set(i, j, lower.At(i, j))
+			od[j] = ld[j]
 		}
 	}
 	return out, nil
@@ -471,11 +636,17 @@ func denseLUObject(m *mat.Dense) Object {
 	lu.UTo(&ut)
 	l := mat.NewDense(r, c, nil)
 	u := mat.NewDense(r, c, nil)
+	lm := l.RawMatrix()
+	um := u.RawMatrix()
+	ltm := lt.RawTriangular()
+	utm := ut.RawTriangular()
 	for i := range r {
-		for j := range c {
-			l.Set(i, j, lt.At(i, j))
-			u.Set(i, j, ut.At(i, j))
-		}
+		ld := lm.Data[i*lm.Stride : i*lm.Stride+c]
+		ud := um.Data[i*um.Stride : i*um.Stride+c]
+		ltd := ltm.Data[i*ltm.Stride : i*ltm.Stride+c]
+		utd := utm.Data[i*utm.Stride : i*utm.Stride+c]
+		copy(ld[:i+1], ltd[:i+1])
+		copy(ud[i:], utd[i:])
 	}
 	return numMapObject(
 		"l", numMatrixObject(l),
@@ -486,8 +657,7 @@ func denseLUObject(m *mat.Dense) Object {
 // mlMatrixTensor builds an ml tensor from a gonum matrix, for the conversion
 // helpers that hand a num result back to ml.
 func mlMatrixTensor(m *mat.Dense, dtype ml.DType, device ml.Device) (*ml.Tensor, error) {
-	r, c := m.Dims()
-	return ml.NewTensor(matrixToFloat32Data(m), []int{r, c}, dtype, device)
+	return newTensorFromMatrixDType(m, dtype, device)
 }
 
 // NumDist is the blue-facing handle for a univariate distribution. gonum's
@@ -1098,8 +1268,9 @@ var NumBuiltins = []*Builtin{
 			}
 			sz := int(n.Value)
 			m := mat.NewDense(sz, sz, nil)
+			rm := m.RawMatrix()
 			for i := range sz {
-				m.Set(i, i, 1)
+				rm.Data[i*rm.Stride+i] = 1
 			}
 			return &GoObj[*NumMatrix]{Value: m}
 		},
@@ -1340,8 +1511,9 @@ var NumBuiltins = []*Builtin{
 				return newError("`trace` error: matrix is %dx%d, want square", r, c)
 			}
 			sum := 0.0
+			rm := m.RawMatrix()
 			for i := range r {
-				sum += m.At(i, i)
+				sum += rm.Data[i*rm.Stride+i]
 			}
 			return &Float{Value: sum}
 		},
@@ -1581,8 +1753,7 @@ var NumBuiltins = []*Builtin{
 			if errObj != nil {
 				return errObj
 			}
-			r, c := m.Dims()
-			t, err := ml.NewFloat64Tensor(matrixToFloat64Data(m), []int{r, c}, ml.CPU)
+			t, err := newFloat64TensorFromMatrix(m, ml.CPU)
 			if err != nil {
 				return newError("`to_tensor_f64` error: %s", err.Error())
 			}

@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"image/color"
 	"net/url"
+	"strings"
+	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -15,6 +17,56 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
+
+var (
+	sharedUIAppOnce sync.Once
+	sharedUIAppInst fyne.App
+)
+
+func sharedUIApp() fyne.App {
+	sharedUIAppOnce.Do(func() {
+		sharedUIAppInst = app.New()
+	})
+	return sharedUIAppInst
+}
+
+func showFyneWindow(app fyne.App, width, height int, title string, content fyne.CanvasObject) {
+	w := app.NewWindow(title)
+	w.SetFixedSize(true)
+	w.SetContent(content)
+	w.Resize(fyne.Size{Width: float32(width), Height: float32(height)})
+	w.CenterOnScreen()
+	w.ShowAndRun()
+}
+
+var iconsBuiltin = &Builtin{
+	Name: "_icons",
+	help: helpStrArgs{
+		explanation: "`icons` returns a map of the bundled icon resources",
+		signature:   "icons() -> map[str]GoObj[fyne.Resource]",
+		errors:      "InvalidArgCount",
+		example:     "icons() => {account: GoObj[fyne.Resource], ...}",
+	},
+}
+
+func iconsBuiltinFun(args ...Object) Object {
+	if len(args) != 0 {
+		return newInvalidArgCountError("icons", len(args), 0, "")
+	}
+	const prefix = "_icon_"
+	m := NewMapWithSize(96)
+	for _, b := range UiBuiltins {
+		if !strings.HasPrefix(b.Name, prefix) || b.Name == "_icon_widget" || b.Fun == nil {
+			continue
+		}
+		m.SetStrKey(strings.TrimPrefix(b.Name, prefix), b.Fun())
+	}
+	return m
+}
+
+func init() {
+	iconsBuiltin.Fun = iconsBuiltinFun
+}
 
 var UiBuiltins = []*Builtin{
 	{
@@ -33,6 +85,22 @@ var UiBuiltins = []*Builtin{
 			example:     "new_app() => GoObj[fyne.App]",
 		},
 	},
+	{
+		Name: "_shared_app",
+		Fun: func(args ...Object) Object {
+			if len(args) != 0 {
+				return newInvalidArgCountError("shared_app", len(args), 0, "")
+			}
+			return NewGoObj[fyne.App](sharedUIApp())
+		},
+		help: helpStrArgs{
+			explanation: "`shared_app` returns the shared ui app object",
+			signature:   "shared_app() -> GoObj[fyne.App]",
+			errors:      "InvalidArgCount",
+			example:     "shared_app() => GoObj[fyne.App]",
+		},
+	},
+	iconsBuiltin,
 	{
 		Name: "_window",
 		Fun: func(args ...Object) Object {
@@ -65,12 +133,7 @@ var UiBuiltins = []*Builtin{
 			width := args[1].(*Integer).Value
 			height := args[2].(*Integer).Value
 			title := args[3].(*Stringo).Value
-			w := app.Value.NewWindow(title)
-			w.SetFixedSize(true)
-			w.SetContent(content.Value)
-			w.Resize(fyne.Size{Width: float32(width), Height: float32(height)})
-			w.CenterOnScreen()
-			w.ShowAndRun()
+			showFyneWindow(app.Value, int(width), int(height), title, content.Value)
 			return NULL
 		},
 		help: helpStrArgs{

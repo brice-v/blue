@@ -4,36 +4,55 @@ import (
 	"encoding/csv"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-func downloadUrlAsCsv(url string) (string, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return "", err
-	}
-	defer func() {
-		err := resp.Body.Close()
-		if err != nil {
-			log.Printf("Failed to close response body, error: %s", err.Error())
+func csvFormatCell(obj Object) string {
+	switch v := obj.(type) {
+	case *Stringo:
+		return v.Value
+	case *Integer:
+		return strconv.FormatInt(v.Value, 10)
+	case *UInteger:
+		return strconv.FormatUint(v.Value, 10)
+	case *Boolean:
+		if v.Value {
+			return "true"
 		}
-	}()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
+		return "false"
+	case *Null:
+		return "null"
+	case *Float:
+		s := strconv.FormatFloat(v.Value, 'g', -1, 64)
+		if !strings.ContainsAny(s, ".eE") && !math.IsInf(v.Value, 0) && !math.IsNaN(v.Value) {
+			s += ".0"
+		}
+		return s
+	case *BigInteger:
+		return v.Value.String()
+	case *BigFloat:
+		return v.Value.String()
+	default:
+		return obj.Inspect()
 	}
-	return string(data), nil
 }
 
-func readFile(fpath string) (string, error) {
-	data, err := os.ReadFile(fpath)
-	if err != nil {
-		return "", err
+func closeCsvSource(closer io.Closer) {
+	if err := closer.Close(); err != nil {
+		log.Printf("Failed to close csv source, error: %s", err.Error())
 	}
-	return string(data), nil
+}
+
+func csvMapVals(mps *OrderedMap2[HashKey, MapPair]) ([]MapPair, bool) {
+	if mps.Small() {
+		return mps.vals, true
+	}
+	return nil, false
 }
 
 var CsvBuiltins = []*Builtin{
@@ -64,21 +83,28 @@ var CsvBuiltins = []*Builtin{
 			}
 			data := args[0].(*Stringo).Value
 			delimiter := args[1].(*Stringo).Value
+			var source io.Reader = strings.NewReader(data)
+			var closer io.Closer
 			if strings.HasPrefix(data, "http://") || strings.HasPrefix(data, "https://") {
-				d, err := downloadUrlAsCsv(data)
+				resp, err := http.Get(data)
 				if err != nil {
 					return newError("`parse` error: failed to download `%s`: %s", data, err.Error())
 				}
-				data = d
+				source = resp.Body
+				closer = resp.Body
 			} else if strings.HasSuffix(strings.TrimSpace(data), ".csv") || strings.HasSuffix(strings.TrimSpace(data), ".tsv") {
 				if strings.HasSuffix(strings.TrimSpace(data), ".tsv") {
 					delimiter = "\t"
 				}
-				d, err := readFile(data)
+				f, err := os.Open(data)
 				if err != nil {
 					return newError("`parse` error: failed to read file `%s`: %s", data, err.Error())
 				}
-				data = d
+				source = f
+				closer = f
+			}
+			if closer != nil {
+				defer closeCsvSource(closer)
 			}
 			namedFields := args[2].(*Boolean).Value
 			useComment := false
@@ -99,52 +125,91 @@ var CsvBuiltins = []*Builtin{
 			}
 			dRune := []rune(delimiter)[0]
 
-			reader := csv.NewReader(strings.NewReader(data))
+			reader := csv.NewReader(source)
 			reader.Comma = dRune
 			if useComment {
 				reader.Comment = comment
 			}
 			reader.LazyQuotes = lazyQuotes
 			reader.TrimLeadingSpace = trimLeadingSpace
+			reader.ReuseRecord = true
 
-			rows, err := reader.ReadAll()
-			if err != nil {
-				return newError("parse error: %s", err.Error())
-			}
 			if !namedFields {
-				// Here we are just returning a list of lists
 				allRows := &List{
-					Elements: make([]Object, len(rows)),
+					Elements: make([]Object, 0, 16),
 				}
-				for i, row := range rows {
+				for {
+					row, err := reader.Read()
+					if err == io.EOF {
+						break
+					}
+					if err != nil {
+						return newError("parse error: %s", err.Error())
+					}
 					rowList := &List{
 						Elements: make([]Object, len(row)),
 					}
 					for j, e := range row {
-						rowList.Elements[j] = &Stringo{Value: e}
+						rowList.Elements[j] = NewString(e)
 					}
-					allRows.Elements[i] = rowList
+					allRows.Elements = append(allRows.Elements, rowList)
 				}
 				return allRows
 			}
 
-			if len(rows) < 1 {
+			headerRow, err := reader.Read()
+			if err == io.EOF {
 				return newError("parse error: named fields requires at least 1 row in the csv to act as the header")
 			}
-			headerRow := rows[0]
-			rows = rows[1:]
-			allRows := &List{
-				Elements: make([]Object, len(rows)),
+			if err != nil {
+				return newError("parse error: %s", err.Error())
 			}
-			for i, row := range rows {
+			headerRow = append([]string(nil), headerRow...)
+			type headerEntry struct {
+				hashKey HashKey
+				keyObj  *Stringo
+				col     int
+			}
+			headerEntries := make([]headerEntry, 0, len(headerRow))
+			headerIndex := make(map[HashKey]int, len(headerRow))
+			for j, h := range headerRow {
+				hk := HashKey{Type: STRING_OBJ, Value: stringHash(h)}
+				if idx, ok := headerIndex[hk]; ok {
+					headerEntries[idx].col = j
+					continue
+				}
+				headerIndex[hk] = len(headerEntries)
+				headerEntries = append(headerEntries, headerEntry{
+					hashKey: hk,
+					keyObj:  &Stringo{Value: h},
+					col:     j,
+				})
+			}
+			allRows := &List{
+				Elements: make([]Object, 0, 16),
+			}
+			for {
+				row, err := reader.Read()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					return newError("parse error: %s", err.Error())
+				}
 				if len(row) != len(headerRow) {
 					return newError("parse error: row length did not match header row length. got=%d, want=%d", len(row), len(headerRow))
 				}
-				m := NewMapWithSize(len(row))
-				for i, v := range row {
-					m.SetStrKey(headerRow[i], &Stringo{Value: v})
+				m := NewMapWithSize(len(headerEntries))
+				if len(headerEntries) <= smallMapThreshold {
+					for _, entry := range headerEntries {
+						m.Pairs.appendSmall(entry.hashKey, MapPair{Key: entry.keyObj, Value: NewString(row[entry.col])})
+					}
+				} else {
+					for _, entry := range headerEntries {
+						m.Pairs.Set(entry.hashKey, MapPair{Key: entry.keyObj, Value: NewString(row[entry.col])})
+					}
 				}
-				allRows.Elements[i] = m
+				allRows.Elements = append(allRows.Elements, m)
 			}
 			return allRows
 		},
@@ -183,63 +248,99 @@ var CsvBuiltins = []*Builtin{
 			if l[0].Type() != MAP_OBJ && l[0].Type() != LIST_OBJ {
 				return newError("dump error: list should be a list of maps, or list of lists. got=%s", l[0].Type())
 			}
-			offset := 0
-			if l[0].Type() == MAP_OBJ {
-				// Account for headers
-				offset = 1
+			sb := &strings.Builder{}
+			w := csv.NewWriter(sb)
+			w.Comma = c
+			w.UseCRLF = useCrlf
+			row := make([]string, 0, 16)
+			writeRow := func() Object {
+				if err := w.Write(row); err != nil {
+					return newError("dump error: csv writer error: %s", err.Error())
+				}
+				return nil
 			}
-			allRows := make([][]string, len(l)+offset)
 
-			// checking types and info
 			if l[0].Type() == MAP_OBJ {
 				var keys []HashKey
 				for i, e := range l {
 					if e.Type() != MAP_OBJ {
 						return newError("dump error: invalid data. for rows that should be MAPs, found %s", e.Type())
 					}
-					// Validate that all the keys are at least the same - then we can use inspect
-					// to get the actual keys and also use inspect for all the values
-					// May just want to use a separate loops
 					mps := e.(*Map).Pairs
+					pairs, direct := csvMapVals(&mps)
 					if keys == nil && i == 0 {
 						keys = append(keys, mps.Keys...)
-						for _, k := range mps.Keys {
-							mp, _ := mps.Get(k)
-							// This is for the headers
-							allRows[i] = append(allRows[i], mp.Key.Inspect())
-							allRows[i+offset] = append(allRows[i+offset], mp.Value.Inspect())
+						row = row[:0]
+						if direct {
+							for _, mp := range pairs {
+								row = append(row, csvFormatCell(mp.Key))
+							}
+						} else {
+							for _, k := range mps.Keys {
+								mp, _ := mps.Get(k)
+								row = append(row, csvFormatCell(mp.Key))
+							}
+						}
+						if errObj := writeRow(); errObj != nil {
+							return errObj
+						}
+						row = row[:0]
+						if direct {
+							for _, mp := range pairs {
+								row = append(row, csvFormatCell(mp.Value))
+							}
+						} else {
+							for _, k := range mps.Keys {
+								mp, _ := mps.Get(k)
+								row = append(row, csvFormatCell(mp.Value))
+							}
+						}
+						if errObj := writeRow(); errObj != nil {
+							return errObj
 						}
 					} else {
 						if len(keys) != len(mps.Keys) {
 							return newError("dump error: invalid data. found a row where number of keys did not match")
 						}
-						for j, k := range mps.Keys {
-							if keys[j] != k {
-								return newError("dump error: invalid data. found a row where the key at a certain position did not match the expected")
+						row = row[:0]
+						if direct {
+							for j, mp := range pairs {
+								if keys[j] != mps.Keys[j] {
+									return newError("dump error: invalid data. found a row where the key at a certain position did not match the expected")
+								}
+								row = append(row, csvFormatCell(mp.Value))
 							}
-							mp, _ := mps.Get(k)
-							allRows[i+offset] = append(allRows[i+offset], mp.Value.Inspect())
+						} else {
+							for j, k := range mps.Keys {
+								if keys[j] != k {
+									return newError("dump error: invalid data. found a row where the key at a certain position did not match the expected")
+								}
+								mp, _ := mps.Get(k)
+								row = append(row, csvFormatCell(mp.Value))
+							}
+						}
+						if errObj := writeRow(); errObj != nil {
+							return errObj
 						}
 					}
 				}
 			} else {
-				for i, e := range l {
+				for _, e := range l {
 					if e.Type() != LIST_OBJ {
 						return newError("dump error: invalid data. for rows that should be LISTs, found %s", e.Type())
 					}
 					rowL := e.(*List).Elements
+					row = row[:0]
 					for _, elem := range rowL {
-						// No offset should be needed here (but if we added it, it would just be 0)
-						allRows[i] = append(allRows[i], elem.Inspect())
+						row = append(row, csvFormatCell(elem))
+					}
+					if errObj := writeRow(); errObj != nil {
+						return errObj
 					}
 				}
 			}
-			sb := &strings.Builder{}
-			w := csv.NewWriter(sb)
-			w.Comma = c
-			w.UseCRLF = useCrlf
-			err := w.WriteAll(allRows)
-			if err != nil {
+			w.Flush()
+			if err := w.Error(); err != nil {
 				return newError("dump error: csv writer error: %s", err.Error())
 			}
 			return &Stringo{Value: sb.String()}

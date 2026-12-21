@@ -1,4 +1,4 @@
-//go:build !wasm && static
+//go:build static
 
 package object
 

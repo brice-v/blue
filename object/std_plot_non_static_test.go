@@ -5,11 +5,10 @@ package object
 import (
 	"bytes"
 	"encoding/binary"
-	"strings"
-	"testing"
-
 	"gonum.org/v1/plot"
 	"gonum.org/v1/plot/plotter"
+	"strings"
+	"testing"
 )
 
 func newTestFigure() *NumFigure { return &NumFigure{Plot: plot.New()} }
@@ -418,4 +417,27 @@ func findPlotBuiltin(t *testing.T, name string) *Builtin {
 	}
 	t.Fatalf("plot builtin %q not found", name)
 	return nil
+}
+func TestIconsBuiltinReturnsAllIcons(t *testing.T) {
+	for _, b := range UiBuiltins {
+		if b.Name != "_icons" {
+			continue
+		}
+		res := b.Fun()
+		m, ok := res.(*Map)
+		if !ok {
+			t.Fatalf("_icons returned %T, want *Map", res)
+		}
+		if m.Pairs.Len() < 80 {
+			t.Fatalf("_icons returned %d icons, want at least 80", m.Pairs.Len())
+		}
+		for _, key := range []string{"account", "home", "settings", "warning"} {
+			v, ok := getMapValueByString(m, key)
+			if !ok || v.Type() != GO_OBJ {
+				t.Errorf("icon %q = %v, want a GO_OBJ resource", key, v)
+			}
+		}
+		return
+	}
+	t.Fatal("_icons builtin not found")
 }

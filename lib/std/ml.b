@@ -15,32 +15,35 @@ val __softmax = _softmax;
 
 ## The named helpers below are thin wrappers over the generic dispatchers, so
 ## there is one implementation per family and the public functions stay named.
-fun __matmul(a, b) { __binary('matmul', a, b); }
-fun __add(a, b) { __binary('add', a, b); }
-fun __sub(a, b) { __binary('sub', a, b); }
-fun __mul(a, b) { __binary('mul', a, b); }
-fun __div(a, b) { __binary('div', a, b); }
-fun __pow(a, b) { __binary('pow', a, b); }
-fun __neg(a) { __unary('neg', a); }
-fun __relu(a) { __unary('relu', a); }
-fun __exp(a) { __unary('exp', a); }
-fun __log(a) { __unary('log', a); }
-fun __sqrt(a) { __unary('sqrt', a); }
-fun __abs(a) { __unary('abs', a); }
-fun __sigmoid(a) { __unary('sigmoid', a); }
-fun __tanh(a) { __unary('tanh', a); }
-fun __eq(a, b) { __compare('eq', a, b); }
-fun __ne(a, b) { __compare('ne', a, b); }
-fun __gt(a, b) { __compare('gt', a, b); }
-fun __ge(a, b) { __compare('ge', a, b); }
-fun __lt(a, b) { __compare('lt', a, b); }
-fun __le(a, b) { __compare('le', a, b); }
-fun __sum(a, dim, keepdim) { __reduce('sum', a, dim, keepdim); }
-fun __mean(a, dim, keepdim) { __reduce('mean', a, dim, keepdim); }
-fun __max(a, dim, keepdim) { __reduce('max', a, dim, keepdim); }
-fun __min(a, dim, keepdim) { __reduce('min', a, dim, keepdim); }
-fun __argmax(a, dim) { __argreduce('argmax', a, dim); }
-fun __argmin(a, dim) { __argreduce('argmin', a, dim); }
+val __matmul = _matmul;
+val __add = _add;
+val __sub = _sub;
+val __mul = _mul;
+val __div = _div;
+val __pow = _pow;
+val __neg = _neg;
+val __relu = _relu;
+val __exp = _exp;
+val __log = _log;
+val __sqrt = _sqrt;
+val __abs = _abs;
+val __sigmoid = _sigmoid;
+val __tanh = _tanh;
+val __eq = _eq;
+val __ne = _ne;
+val __gt = _gt;
+val __ge = _ge;
+val __lt = _lt;
+val __le = _le;
+val __sum = _sum;
+val __mean = _mean;
+val __max = _max;
+val __min = _min;
+val __argmax = _argmax;
+val __argmin = _argmin;
+val __rsqrt = _rsqrt;
+val __add_scalar = _add_scalar;
+val __log_softmax = _log_softmax;
 val __flatten = _flatten;
 val __unsqueeze = _unsqueeze;
 val __permute = _permute;
@@ -101,9 +104,10 @@ val __compiled_run = _compiled_run;
 val __compiled_stats = _compiled_stats;
 val __compiled_backward = _compiled_backward;
 val __embedding = _embedding;
-fun __bmm(a, b) { __binary('bmm', a, b); }
-fun __silu(a) { __unary('silu', a); }
+val __bmm = _bmm;
+val __silu = _silu;
 val __rand = _rand;
+val __dropout = _dropout;
 val __randperm = _randperm;
 val __shuffle = _shuffle;
 val __select = _select;
@@ -665,15 +669,12 @@ fun shuffle(a, dim=0) {
 }
 
 fun log_softmax(a, dim=-1) {
-    ##std:this,__max,__sum,__exp,__log,__sub
+    ##std:this,__log_softmax
     ## `log_softmax` returns log(softmax(a, dim)) computed stably by subtracting
     ## the max before the log-sum-exp. It is differentiable.
     ##
     ## log_softmax(a: tensor, dim: int=-1) -> tensor
-    val m = __max(a, dim, true);
-    val shifted = __sub(a, m);
-    val lse = __log(__sum(__exp(shifted), dim, true));
-    return __sub(shifted, lse);
+    return __log_softmax(a, dim);
 }
 
 fun nll_loss(log_probs, target) {
@@ -1238,7 +1239,7 @@ val nn = {
             val mu = __mean(x, -1, true);
             val xc = __sub(x, mu);
             val v = __mean(__mul(xc, xc), -1, true);
-            val inv = __pow(__add(v, eps), -0.5);
+            val inv = __rsqrt(__add_scalar(v, eps));
             return __add(__mul(__mul(xc, inv), this.weight), this.bias);
         };
         this.parameters = fun() { return [this.weight, this.bias]; };
@@ -1255,7 +1256,7 @@ val nn = {
         this.weight = __ones([d_model], 'float32', dev, true);
         this.forward = fun(x) {
             val ms = __mean(__mul(x, x), -1, true);
-            val scale = __pow(__add(ms, eps), -0.5);
+            val scale = __rsqrt(__add_scalar(ms, eps));
             return __mul(__mul(x, scale), this.weight);
         };
         this.parameters = fun() { return [this.weight]; };
@@ -1269,10 +1270,7 @@ val nn = {
         this.training = true;
         this.forward = fun(x) {
             if (!this.training || this.p <= 0.0) { return x; }
-            # x['device'] (not x.device) because `device` is a val in this module
-            val keep = __gt(__rand(x.shape, 'float32', x['device'], false), this.p);
-            val m = __cast(keep, 'float32');
-            return __div(__mul(x, m), 1.0 - this.p);
+            return __dropout(x, this.p, this.training);
         };
         this.parameters = fun() { return []; };
         this.set_training = fun(flag) { this.training = flag; return this; };
@@ -1285,9 +1283,29 @@ val nn = {
         # it without calling closures. Fusion lives in ml.compile and in the
         # Linear fused kernel, so the container is a plain fold over the modules.
         this.modules = modules;
+        val steps = [];
+        var si = 0;
+        val sn = modules.len();
+        for (si < sn) {
+            val m = modules[si];
+            if (m.kind == 'linear' && m.forward_act != null &&
+                si + 1 < sn && modules[si + 1].kind == 'relu') {
+                steps << [m, true];
+                si += 2;
+            } else {
+                steps << [m, false];
+                si += 1;
+            }
+        }
         this.forward = fun(x) {
             var out = x;
-            for (m in modules) { out = m.forward(out); }
+            for (step in steps) {
+                if (step[1]) {
+                    out = step[0].forward_act(out, true);
+                } else {
+                    out = step[0].forward(out);
+                }
+            }
             return out;
         };
         this.parameters = fun() {

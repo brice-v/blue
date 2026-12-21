@@ -1,5 +1,3 @@
-//go:build !wasm
-
 package object
 
 import (
@@ -218,41 +216,32 @@ var DbBuiltins = []*Builtin{
 			for i := range colNames {
 				colPtrs[i] = &cols[i]
 			}
-			returnList := &List{
-				Elements: []Object{},
-			}
-			colTypes, err := rows.ColumnTypes()
+			colDbTypes, err := dbColumnKinds(rows)
 			if err != nil {
 				return newError("`db_query` error: %s", err.Error())
 			}
-			colDbTypes := make([]dbColumnKind, len(colTypes))
-			for index := range colTypes {
-				colDbTypes[index] = dbColumnTypeFor(colTypes, index)
+			returnList := &List{
+				Elements: make([]Object, 0, 16),
 			}
 			for rows.Next() {
 				err = rows.Scan(colPtrs...)
 				if err != nil {
 					return newError("`db_query` error: %s", err.Error())
 				}
-				rowList := &List{
-					Elements: make([]Object, len(cols)),
-				}
-				var rowMap *Map = nil
 				if isNamedCols {
-					rowMap = NewMapWithSize(len(cols))
-				}
-				for idx, e := range cols {
-					obj := createObjectFromDbInterface(e, colDbTypes[idx])
-					if !isNamedCols {
-						rowList.Elements[idx] = obj
-					} else {
-						rowMap.SetStrKey(colNames[idx], obj)
+					rowMap := NewMapWithSize(len(cols))
+					for idx, e := range cols {
+						rowMap.SetStrKey(colNames[idx], createObjectFromDbInterface(e, colDbTypes[idx]))
 					}
-				}
-				if !isNamedCols {
-					returnList.Elements = append(returnList.Elements, rowList)
-				} else {
 					returnList.Elements = append(returnList.Elements, rowMap)
+				} else {
+					rowList := &List{
+						Elements: make([]Object, len(cols)),
+					}
+					for idx, e := range cols {
+						rowList.Elements[idx] = createObjectFromDbInterface(e, colDbTypes[idx])
+					}
+					returnList.Elements = append(returnList.Elements, rowList)
 				}
 			}
 			if err := rows.Err(); err != nil {
@@ -318,24 +307,72 @@ const (
 )
 
 type dbColumnKind struct {
-	base       dbColumnType
-	name       string
-	elem       *dbColumnKind
-	fields     []string
-	fieldKinds []*dbColumnKind
-	key        *dbColumnKind
-	val        *dbColumnKind
+	base             dbColumnType
+	name             string
+	normalizedName   string
+	elem             *dbColumnKind
+	fields           []string
+	fieldKinds       []*dbColumnKind
+	sortedFields     []string
+	sortedFieldKinds []*dbColumnKind
+	key              *dbColumnKind
+	val              *dbColumnKind
 }
 
-func dbColumnTypeFor(colTypes []*sql.ColumnType, index int) dbColumnKind {
-	if index < 0 || index >= len(colTypes) {
-		return dbColumnKind{base: dbColUnknown}
+func (k *dbColumnKind) normalize() {
+	k.name = strings.TrimSpace(k.name)
+	k.normalizedName = strings.ToUpper(k.name)
+	if k.elem != nil {
+		k.elem.normalize()
 	}
-	k := parseDbColumnTypeName(colTypes[index].DatabaseTypeName())
-	if k.name == "" {
-		k.name = strings.TrimSpace(colTypes[index].DatabaseTypeName())
+	if k.key != nil {
+		k.key.normalize()
 	}
-	return k
+	if k.val != nil {
+		k.val.normalize()
+	}
+	for _, fk := range k.fieldKinds {
+		if fk != nil {
+			fk.normalize()
+		}
+	}
+	if len(k.fields) > 1 {
+		order := make([]int, len(k.fields))
+		for i := range order {
+			order[i] = i
+		}
+		sort.Slice(order, func(a, b int) bool {
+			return k.fields[order[a]] < k.fields[order[b]]
+		})
+		sortedFields := make([]string, len(k.fields))
+		sortedKinds := make([]*dbColumnKind, len(k.fields))
+		for i, idx := range order {
+			sortedFields[i] = k.fields[idx]
+			if idx < len(k.fieldKinds) {
+				sortedKinds[i] = k.fieldKinds[idx]
+			}
+		}
+		k.sortedFields = sortedFields
+		k.sortedFieldKinds = sortedKinds
+	}
+}
+
+func dbColumnKinds(rows *sql.Rows) ([]dbColumnKind, error) {
+	colTypes, err := rows.ColumnTypes()
+	if err != nil {
+		return nil, err
+	}
+	kinds := make([]dbColumnKind, len(colTypes))
+	for i, colType := range colTypes {
+		typeName := colType.DatabaseTypeName()
+		k := parseDbColumnTypeName(typeName)
+		if k.name == "" {
+			k.name = strings.TrimSpace(typeName)
+		}
+		k.normalize()
+		kinds[i] = k
+	}
+	return kinds, nil
 }
 
 func parseDbColumnTypeName(typeName string) dbColumnKind {
@@ -647,7 +684,10 @@ func createObjectFromDbInterface(input any, kind dbColumnKind) Object {
 			return NewString(string(b))
 		}
 		if t, ok := input.(time.Time); ok {
-			typeName := strings.ToUpper(strings.TrimSpace(kind.name))
+			typeName := kind.normalizedName
+			if typeName == "" {
+				typeName = strings.ToUpper(strings.TrimSpace(kind.name))
+			}
 			switch typeName {
 			case "TIME":
 				return NewString(carbon.CreateFromStdTime(t).ToTimeString())
@@ -720,9 +760,10 @@ func createObjectFromDbInterface(input any, kind dbColumnKind) Object {
 					kk := dbColumnKind{base: dbColUnknown}
 					fieldKinds[i] = &kk
 				}
-			}
-			// keep field order stable so struct equality is order independent
-			if len(fields) > 1 {
+			} else if kind.sortedFields != nil {
+				fields = kind.sortedFields
+				fieldKinds = kind.sortedFieldKinds
+			} else if len(fields) > 1 {
 				order := make([]int, len(fields))
 				for i := range order {
 					order[i] = i

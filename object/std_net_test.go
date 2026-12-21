@@ -1,6 +1,7 @@
 package object
 
 import (
+	"database/sql"
 	"log"
 	"net"
 	"strconv"
@@ -291,4 +292,294 @@ func TestUdpListenReadWriteClose(t *testing.T) {
 		{name: "port not string", args: []Object{&Stringo{Value: "tcp"}, &Stringo{Value: "h"}, in(1)}, err: "PositionalTypeError"},
 		{name: "four args", args: []Object{&Stringo{Value: "tcp"}, &Stringo{Value: "h"}, &Stringo{Value: "0"}, NULL}, err: "InvalidArgCountError"},
 	})
+}
+func netStreamBuiltinFn(t *testing.T, name string) BuiltinFunction {
+	t.Helper()
+	for _, b := range NetBuiltins {
+		if b.Name == name {
+			return b.Fun
+		}
+	}
+	t.Fatalf("net builtin %q not found", name)
+	return nil
+}
+
+func TestNetReadReusesBufferedData(t *testing.T) {
+	readFn := netStreamBuiltinFn(t, "_net_read")
+	writeFn := netStreamBuiltinFn(t, "_net_write")
+	closeFn := netStreamBuiltinFn(t, "_net_close")
+
+	server, client := net.Pipe()
+	defer func() { _ = client.Close() }()
+	deadline := time.Now().Add(5 * time.Second)
+	if err := server.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan Object, 1)
+	go func() {
+		done <- writeFn(NewGoObj(client), &Stringo{Value: "net"}, &Stringo{Value: "one\ntwo\nthree\n"})
+	}()
+	for _, want := range []string{"one", "two", "three"} {
+		res := readFn(NewGoObj(server), &Stringo{Value: "net"}, NULL, FALSE)
+		s, ok := res.(*Stringo)
+		if !ok || s.Value != want {
+			t.Fatalf("sequential net_read = %s, want %q", res.Inspect(), want)
+		}
+	}
+	if res := <-done; res != NULL {
+		t.Fatalf("net_write = %s, want NULL", res.Inspect())
+	}
+	if res := closeFn(NewGoObj(server), &Stringo{Value: "net"}); res != NULL {
+		t.Fatalf("net_close = %s, want NULL", res.Inspect())
+	}
+	netReaders.Lock()
+	_, exists := netReaders.m[server]
+	netReaders.Unlock()
+	if exists {
+		t.Error("net reader entry was not removed on close")
+	}
+}
+
+func TestNetReadLengthAfterLineUsesBufferedBytes(t *testing.T) {
+	readFn := netStreamBuiltinFn(t, "_net_read")
+	writeFn := netStreamBuiltinFn(t, "_net_write")
+
+	server, client := net.Pipe()
+	defer func() { _ = server.Close() }()
+	defer func() { _ = client.Close() }()
+	deadline := time.Now().Add(5 * time.Second)
+	if err := server.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		writeFn(NewGoObj(client), &Stringo{Value: "net"}, &Stringo{Value: "hi\nabcd"})
+	}()
+	line := readFn(NewGoObj(server), &Stringo{Value: "net"}, NULL, FALSE)
+	if s, ok := line.(*Stringo); !ok || s.Value != "hi" {
+		t.Fatalf("net_read line = %s, want 'hi'", line.Inspect())
+	}
+	rest := readFn(NewGoObj(server), &Stringo{Value: "net"}, in(4), TRUE)
+	if bs, ok := rest.(*Bytes); !ok || string(bs.Value) != "abcd" {
+		t.Fatalf("net_read buffered bytes = %s, want 'abcd'", rest.Inspect())
+	}
+}
+func TestDbColumnKindNormalizePrecomputesSortedFields(t *testing.T) {
+	raw := `STRUCT(z INTEGER, a VARCHAR, m DOUBLE)`
+	kind := parseDbColumnKind(raw)
+	kind.name = raw
+	kind.normalize()
+	if kind.normalizedName != "STRUCT(Z INTEGER, A VARCHAR, M DOUBLE)" {
+		t.Errorf("normalizedName = %q", kind.normalizedName)
+	}
+	if len(kind.sortedFields) != 3 || kind.sortedFields[0] != "a" || kind.sortedFields[1] != "m" || kind.sortedFields[2] != "z" {
+		t.Fatalf("sortedFields = %v, want [a m z]", kind.sortedFields)
+	}
+	input := map[string]any{
+		"z": int64(3),
+		"a": "hello",
+		"m": float64(1.5),
+	}
+	for range 2 {
+		obj := createObjectFromDbInterface(input, kind)
+		bs, ok := obj.(*BlueStruct)
+		if !ok {
+			t.Fatalf("struct conversion returned %T", obj)
+		}
+		want := []string{"a", "m", "z"}
+		if len(bs.Fields) != len(want) {
+			t.Fatalf("fields = %v, want %v", bs.Fields, want)
+		}
+		for i := range want {
+			if bs.Fields[i] != want[i] {
+				t.Fatalf("fields = %v, want %v", bs.Fields, want)
+			}
+		}
+	}
+}
+
+func TestDbNormalizedKindNameUsedForTimeFormatting(t *testing.T) {
+	ts := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
+	kind := dbColumnKind{base: dbColString, name: " timestamp "}
+	kind.normalize()
+	obj := createObjectFromDbInterface(ts, kind)
+	s, ok := obj.(*Stringo)
+	if !ok || s.Value != "2024-01-02 03:04:05" {
+		t.Fatalf("timestamp conversion = %s, want 2024-01-02 03:04:05", obj.Inspect())
+	}
+}
+func dbQueryTestBuiltinFn(t *testing.T, name string) BuiltinFunction {
+	t.Helper()
+	for _, b := range DbBuiltins {
+		if b.Name == name {
+			return b.Fun
+		}
+	}
+	t.Fatalf("db builtin %q not found", name)
+	return nil
+}
+
+func TestDbQueryNamedAndUnnamedRows(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			t.Errorf("failed to close db: %v", err)
+		}
+	}()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec("CREATE TABLE items (id INTEGER, name TEXT)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO items (id, name) VALUES (1, 'a'), (2, 'b')"); err != nil {
+		t.Fatal(err)
+	}
+	queryFn := dbQueryTestBuiltinFn(t, "_db_query")
+	emptyArgs := &List{Elements: []Object{}}
+
+	unnamedRes := queryFn(NewGoObj(db), &Stringo{Value: "SELECT id, name FROM items ORDER BY id"}, emptyArgs, FALSE)
+	unnamed, ok := unnamedRes.(*List)
+	if !ok || len(unnamed.Elements) != 2 {
+		t.Fatalf("unnamed db_query = %s", unnamedRes.Inspect())
+	}
+	firstRow, ok := unnamed.Elements[0].(*List)
+	if !ok || len(firstRow.Elements) != 2 {
+		t.Fatalf("first unnamed row = %s", unnamed.Elements[0].Inspect())
+	}
+	if id, ok := firstRow.Elements[0].(*Integer); !ok || id.Value != 1 {
+		t.Errorf("first id = %s, want integer 1", firstRow.Elements[0].Inspect())
+	}
+	if name, ok := firstRow.Elements[1].(*Stringo); !ok || name.Value != "a" {
+		t.Errorf("first name = %s, want 'a'", firstRow.Elements[1].Inspect())
+	}
+
+	namedRes := queryFn(NewGoObj(db), &Stringo{Value: "SELECT id, name FROM items ORDER BY id"}, emptyArgs, TRUE)
+	named, ok := namedRes.(*List)
+	if !ok || len(named.Elements) != 2 {
+		t.Fatalf("named db_query = %s", namedRes.Inspect())
+	}
+	secondMap, ok := named.Elements[1].(*Map)
+	if !ok {
+		t.Fatalf("named row is %T, want *Map", named.Elements[1])
+	}
+	if id, ok := mapGetString(t, secondMap, "id").(*Integer); !ok || id.Value != 2 {
+		t.Errorf("second id = %s, want integer 2", mapGetString(t, secondMap, "id").Inspect())
+	}
+	if name, ok := mapGetString(t, secondMap, "name").(*Stringo); !ok || name.Value != "b" {
+		t.Errorf("second name = %s, want 'b'", mapGetString(t, secondMap, "name").Inspect())
+	}
+}
+func psutilDirectBuiltinFn(t *testing.T, name string) BuiltinFunction {
+	t.Helper()
+	for _, b := range PsutilBuiltins {
+		if b.Name == name {
+			return b.Fun
+		}
+	}
+	t.Fatalf("psutil builtin %q not found", name)
+	return nil
+}
+
+func isNumericObject(obj Object) bool {
+	switch obj.Type() {
+	case INTEGER_OBJ, UINTEGER_OBJ, BIG_INTEGER_OBJ, FLOAT_OBJ, BIG_FLOAT_OBJ:
+		return true
+	}
+	return false
+}
+
+func TestPsutilBuiltinsReturnMapsDirectly(t *testing.T) {
+	memRes := psutilDirectBuiltinFn(t, "_mem_virt_info")()
+	memMap, ok := memRes.(*Map)
+	if !ok {
+		t.Fatalf("_mem_virt_info returned %T, want *Map", memRes)
+	}
+	for _, key := range []string{"total", "available", "used", "usedPercent", "free"} {
+		if !isNumericObject(mapGetString(t, memMap, key)) {
+			t.Errorf("mem key %q is %s, want numeric", key, mapGetString(t, memMap, key).Inspect())
+		}
+	}
+
+	swapMap, ok := psutilDirectBuiltinFn(t, "_mem_swap_info")().(*Map)
+	if !ok {
+		t.Fatal("_mem_swap_info did not return *Map")
+	}
+	for _, key := range []string{"total", "used", "free", "usedPercent"} {
+		if !isNumericObject(mapGetString(t, swapMap, key)) {
+			t.Errorf("swap key %q is %s, want numeric", key, mapGetString(t, swapMap, key).Inspect())
+		}
+	}
+
+	hostMap, ok := psutilDirectBuiltinFn(t, "_host_info")().(*Map)
+	if !ok {
+		t.Fatal("_host_info did not return *Map")
+	}
+	if _, ok := mapGetString(t, hostMap, "hostname").(*Stringo); !ok {
+		t.Errorf("hostname is not string: %s", mapGetString(t, hostMap, "hostname").Inspect())
+	}
+
+	cpuInfo, ok := psutilDirectBuiltinFn(t, "_cpu_info")().(*List)
+	if !ok || len(cpuInfo.Elements) == 0 {
+		t.Fatalf("_cpu_info = %s, want non-empty list", psutilDirectBuiltinFn(t, "_cpu_info")().Inspect())
+	}
+	firstCPU, ok := cpuInfo.Elements[0].(*Map)
+	if !ok {
+		t.Fatalf("cpu info entry is %T, want *Map", cpuInfo.Elements[0])
+	}
+	if _, ok := mapGetString(t, firstCPU, "cpu").(*Integer); !ok {
+		t.Errorf("cpu.cpu = %s, want integer", mapGetString(t, firstCPU, "cpu").Inspect())
+	}
+	if _, ok := mapGetString(t, firstCPU, "vendorId").(*Stringo); !ok {
+		t.Errorf("cpu.vendorId = %s, want string", mapGetString(t, firstCPU, "vendorId").Inspect())
+	}
+
+	timeInfo, ok := psutilDirectBuiltinFn(t, "_cpu_time_info")().(*List)
+	if !ok || len(timeInfo.Elements) == 0 {
+		t.Fatal("_cpu_time_info did not return non-empty list")
+	}
+	firstTime, ok := timeInfo.Elements[0].(*Map)
+	if !ok {
+		t.Fatalf("cpu time entry is %T, want *Map", timeInfo.Elements[0])
+	}
+	for _, key := range []string{"user", "system", "idle", "nice", "iowait", "irq", "softirq", "steal", "guest", "guestNice"} {
+		if _, ok := mapGetString(t, firstTime, key).(*Float); !ok {
+			t.Errorf("cpu time %q = %s, want float", key, mapGetString(t, firstTime, key).Inspect())
+		}
+	}
+
+	partitions, ok := psutilDirectBuiltinFn(t, "_disk_partitions")().(*List)
+	if !ok {
+		t.Fatal("_disk_partitions did not return *List")
+	}
+	if len(partitions.Elements) > 0 {
+		firstPart, ok := partitions.Elements[0].(*Map)
+		if !ok {
+			t.Fatalf("partition entry is %T, want *Map", partitions.Elements[0])
+		}
+		if _, ok := mapGetString(t, firstPart, "device").(*Stringo); !ok {
+			t.Errorf("partition device = %s, want string", mapGetString(t, firstPart, "device").Inspect())
+		}
+	}
+
+	dict := psutilDirectBuiltinFn(t, "_disk_io_info")().(*Map)
+	if dict.Pairs.Len() > 0 {
+		mp, _ := dict.Pairs.Get(dict.Pairs.Keys[0])
+		if _, ok := mp.Value.(*Map); !ok {
+			t.Errorf("disk io value is %T, want *Map", mp.Value)
+		}
+	}
+	usage, ok := psutilDirectBuiltinFn(t, "_disk_usage")(&Stringo{Value: "."}).(*Map)
+	if !ok {
+		t.Fatal("_disk_usage did not return *Map")
+	}
+	if _, ok := mapGetString(t, usage, "path").(*Stringo); !ok {
+		t.Errorf("disk usage path = %s, want string", mapGetString(t, usage, "path").Inspect())
+	}
 }

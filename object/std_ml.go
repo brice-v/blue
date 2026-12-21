@@ -10,10 +10,6 @@ import (
 )
 
 type tensorData struct {
-	// leaves are collected as float64 (which holds int64 exactly up to 2^53)
-	// and converted to the requested dtype when the tensor is built. The kind
-	// flags drive dtype inference when the caller does not name a dtype.
-	data     []float64
 	hasFloat bool
 	hasInt   bool
 	hasBool  bool
@@ -34,7 +30,7 @@ func inferShape(l *List) []int {
 	}
 }
 
-func appendToData(tdata *tensorData, l *List, shape []int) error {
+func validateTensorData(tdata *tensorData, l *List, shape []int) error {
 	if len(shape) == 0 {
 		return fmt.Errorf("unexpected extra list nesting, got a list where a float was expected")
 	}
@@ -47,26 +43,19 @@ func appendToData(tdata *tensorData, l *List, shape []int) error {
 			if len(shape) != 1 {
 				return fmt.Errorf("got a scalar where a list of length %d was expected", shape[1])
 			}
-			switch v := e.(type) {
+			switch e.(type) {
 			case *Float:
 				tdata.hasFloat = true
-				tdata.data = append(tdata.data, v.Value)
 			case *Integer:
 				tdata.hasInt = true
-				tdata.data = append(tdata.data, float64(v.Value))
 			case *Boolean:
 				tdata.hasBool = true
-				if v.Value {
-					tdata.data = append(tdata.data, 1)
-				} else {
-					tdata.data = append(tdata.data, 0)
-				}
 			}
 		case LIST_OBJ:
 			if len(shape) == 1 {
 				return fmt.Errorf("got a list where a scalar was expected")
 			}
-			if err := appendToData(tdata, e.(*List), shape[1:]); err != nil {
+			if err := validateTensorData(tdata, e.(*List), shape[1:]); err != nil {
 				return err
 			}
 		default:
@@ -92,43 +81,141 @@ func inferDType(tdata *tensorData) ml.DType {
 	}
 }
 
-// newTypedTensor builds a tensor of the requested dtype from collected leaves.
-func newTypedTensor(data []float64, shape []int, dtype ml.DType, device ml.Device) (*ml.Tensor, error) {
-	switch dtype {
-	case ml.Float32:
-		d := make([]float32, len(data))
-		for i, v := range data {
-			d[i] = float32(v)
+func eachTensorLeaf(root Object, shape []int, fn func(Object)) {
+	if len(shape) == 0 {
+		fn(root)
+		return
+	}
+	var walk func(*List, []int)
+	walk = func(l *List, shape []int) {
+		if len(shape) == 1 {
+			for _, e := range l.Elements {
+				fn(e)
+			}
+			return
 		}
-		return ml.NewTensor(d, shape, dtype, device)
-	case ml.Float64:
-		return ml.NewFloat64Tensor(data, shape, device)
-	case ml.Int32:
-		d := make([]int32, len(data))
-		for i, v := range data {
-			d[i] = int32(v)
+		for _, e := range l.Elements {
+			walk(e.(*List), shape[1:])
 		}
-		return ml.NewInt32Tensor(d, shape, device)
-	case ml.Int64:
-		d := make([]int64, len(data))
-		for i, v := range data {
-			d[i] = int64(v)
+	}
+	walk(root.(*List), shape)
+}
+
+func newTypedTensorFromObject(root Object, shape []int, dtype ml.DType, device ml.Device) (*ml.Tensor, error) {
+	return ml.NewTensorWithFill(shape, dtype, device, func(raw *ml.RawTensor) {
+		if raw.NumElements() == 0 {
+			return
 		}
-		return ml.NewInt64Tensor(d, shape, device)
-	case ml.Uint8:
-		d := make([]uint8, len(data))
-		for i, v := range data {
-			d[i] = uint8(v)
+		i := 0
+		switch raw.DType() {
+		case ml.Float32:
+			dst := raw.AsFloat32()
+			eachTensorLeaf(root, shape, func(e Object) {
+				switch v := e.(type) {
+				case *Float:
+					dst[i] = float32(v.Value)
+				case *Integer:
+					dst[i] = float32(float64(v.Value))
+				case *Boolean:
+					if v.Value {
+						dst[i] = 1
+					} else {
+						dst[i] = 0
+					}
+				}
+				i++
+			})
+		case ml.Float64:
+			dst := raw.AsFloat64()
+			eachTensorLeaf(root, shape, func(e Object) {
+				switch v := e.(type) {
+				case *Float:
+					dst[i] = v.Value
+				case *Integer:
+					dst[i] = float64(v.Value)
+				case *Boolean:
+					if v.Value {
+						dst[i] = 1
+					} else {
+						dst[i] = 0
+					}
+				}
+				i++
+			})
+		case ml.Int32:
+			dst := raw.AsInt32()
+			eachTensorLeaf(root, shape, func(e Object) {
+				switch v := e.(type) {
+				case *Float:
+					dst[i] = int32(v.Value)
+				case *Integer:
+					dst[i] = int32(v.Value)
+				case *Boolean:
+					if v.Value {
+						dst[i] = 1
+					} else {
+						dst[i] = 0
+					}
+				}
+				i++
+			})
+		case ml.Int64:
+			dst := raw.AsInt64()
+			eachTensorLeaf(root, shape, func(e Object) {
+				switch v := e.(type) {
+				case *Float:
+					dst[i] = int64(v.Value)
+				case *Integer:
+					dst[i] = v.Value
+				case *Boolean:
+					if v.Value {
+						dst[i] = 1
+					} else {
+						dst[i] = 0
+					}
+				}
+				i++
+			})
+		case ml.Uint8:
+			dst := raw.AsUint8()
+			eachTensorLeaf(root, shape, func(e Object) {
+				switch v := e.(type) {
+				case *Float:
+					dst[i] = uint8(v.Value)
+				case *Integer:
+					dst[i] = uint8(v.Value)
+				case *Boolean:
+					if v.Value {
+						dst[i] = 1
+					} else {
+						dst[i] = 0
+					}
+				}
+				i++
+			})
+		case ml.Bool:
+			dst := raw.AsBool()
+			eachTensorLeaf(root, shape, func(e Object) {
+				switch v := e.(type) {
+				case *Float:
+					dst[i] = v.Value != 0
+				case *Integer:
+					dst[i] = v.Value != 0
+				case *Boolean:
+					dst[i] = v.Value
+				}
+				i++
+			})
 		}
-		return ml.NewUint8Tensor(d, shape, device)
-	case ml.Bool:
-		d := make([]bool, len(data))
-		for i, v := range data {
-			d[i] = v != 0
-		}
-		return ml.NewBoolTensor(d, shape, device)
-	default:
-		return nil, fmt.Errorf("unsupported dtype %s", dtype)
+	})
+}
+
+func simpleBuiltinHelp(explanation, signature, example string) helpStrArgs {
+	return helpStrArgs{
+		explanation: explanation,
+		signature:   signature,
+		errors:      "InvalidArgCount,PositionalType,CustomError",
+		example:     example,
 	}
 }
 
@@ -144,29 +231,22 @@ var MlBuiltins = []*Builtin{
 				args[0].Type() != INTEGER_OBJ && args[0].Type() != BOOLEAN_OBJ {
 				return newPositionalTypeError("tensor", 1, "list or scalar", args[0].Type())
 			}
-			tdata := &tensorData{data: []float64{}}
+			tdata := &tensorData{}
 			var shape []int
 			switch v := args[0].(type) {
 			case *List:
 				shape = inferShape(v)
-				if err := appendToData(tdata, v, shape); err != nil {
+				if err := validateTensorData(tdata, v, shape); err != nil {
 					return newError("`tensor` error: %s", err.Error())
 				}
 			case *Float:
 				tdata.hasFloat = true
-				tdata.data = append(tdata.data, v.Value)
 				shape = []int{}
 			case *Integer:
 				tdata.hasInt = true
-				tdata.data = append(tdata.data, float64(v.Value))
 				shape = []int{}
 			case *Boolean:
 				tdata.hasBool = true
-				if v.Value {
-					tdata.data = append(tdata.data, 1)
-				} else {
-					tdata.data = append(tdata.data, 0)
-				}
 				shape = []int{}
 			}
 			var dtype ml.DType
@@ -197,7 +277,7 @@ var MlBuiltins = []*Builtin{
 				return newError("`tensor` error: %s", derr.Error())
 			}
 			requiresGrad := args[3].(*Boolean).Value
-			tt, terr := newTypedTensor(tdata.data, shape, dtype, device)
+			tt, terr := newTypedTensorFromObject(args[0], shape, dtype, device)
 			if terr != nil {
 				return newError("`tensor` error: %s", terr.Error())
 			}
@@ -291,11 +371,24 @@ var MlBuiltins = []*Builtin{
 			if !slices.Equal(a.Shape(), b.Shape()) || a.DType() != b.DType() {
 				return FALSE
 			}
-			ad, bd := a.ContiguousData(), b.ContiguousData()
-			for i := range ad {
-				if ad[i] != bd[i] {
-					return FALSE
-				}
+			ar, br := a.ContiguousRaw(), b.ContiguousRaw()
+			equal := false
+			switch ar.DType() {
+			case ml.Float32:
+				equal = slices.Equal(ar.AsFloat32(), br.AsFloat32())
+			case ml.Float64:
+				equal = slices.Equal(ar.AsFloat64(), br.AsFloat64())
+			case ml.Int32:
+				equal = slices.Equal(ar.AsInt32(), br.AsInt32())
+			case ml.Int64:
+				equal = slices.Equal(ar.AsInt64(), br.AsInt64())
+			case ml.Uint8:
+				equal = slices.Equal(ar.AsUint8(), br.AsUint8())
+			case ml.Bool:
+				equal = slices.Equal(ar.AsBool(), br.AsBool())
+			}
+			if !equal {
+				return FALSE
 			}
 			return TRUE
 		},
@@ -334,13 +427,8 @@ var MlBuiltins = []*Builtin{
 			if !slices.Equal(a.Shape(), b.Shape()) {
 				return FALSE
 			}
-			ad, bd := a.ContiguousData(), b.ContiguousData()
-			for i := range ad {
-				diff := math.Abs(float64(ad[i]) - float64(bd[i]))
-				limit := atol + rtol*math.Abs(float64(bd[i]))
-				if diff > limit {
-					return FALSE
-				}
+			if !allcloseRaw(a.ContiguousRaw(), b.ContiguousRaw(), rtol, atol) {
+				return FALSE
 			}
 			return TRUE
 		},
@@ -360,6 +448,27 @@ var MlBuiltins = []*Builtin{
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "softmax(tensor([[1.0, 2.0, 3.0]]), 1) => tensor([[0.0900, 0.2447, 0.6652]])",
 		},
+	},
+	{
+		Name: "_log_softmax",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("log_softmax", 2, args); err != nil {
+				return err
+			}
+			if err := checkArgType("log_softmax", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			d, ok := args[1].(*Integer)
+			if !ok {
+				return newPositionalTypeError("log_softmax", 2, INTEGER_OBJ, args[1].Type())
+			}
+			out, err := ml.LogSoftmax(args[0].(*Tensor).T, int(d.Value))
+			if err != nil {
+				return newError("`log_softmax` error: %s", err.Error())
+			}
+			return &Tensor{T: out}
+		},
+		help: simpleBuiltinHelp("`log_softmax` computes log softmax stably along a dim", "log_softmax(a: tensor, dim: int) -> tensor", "log_softmax(ml.tensor([[1.0, 2.0]]), 1) => tensor"),
 	},
 	{
 		Name: "_flatten",
@@ -1713,6 +1822,41 @@ var MlBuiltins = []*Builtin{
 		},
 	},
 	{
+		Name: "_dropout",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("dropout", 3, args); err != nil {
+				return err
+			}
+			if err := checkArgType("dropout", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			var p float64
+			switch v := args[1].(type) {
+			case *Float:
+				p = v.Value
+			case *Integer:
+				p = float64(v.Value)
+			default:
+				return newPositionalTypeError("dropout", 2, FLOAT_OBJ, args[1].Type())
+			}
+			training, ok := args[2].(*Boolean)
+			if !ok {
+				return newPositionalTypeError("dropout", 3, BOOLEAN_OBJ, args[2].Type())
+			}
+			out, err := ml.Dropout(args[0].(*Tensor).T, p, training.Value)
+			if err != nil {
+				return newError("`dropout` error: %s", err.Error())
+			}
+			return &Tensor{T: out}
+		},
+		help: helpStrArgs{
+			explanation: "`dropout` applies inverted dropout with probability p in one fused pass",
+			signature:   "dropout(a: tensor, p: float=0.5, training: bool=true) -> tensor",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "dropout(ml.tensor([1.0, 2.0]), 0.5) => tensor",
+		},
+	},
+	{
 		Name: "_randperm",
 		Fun: func(args ...Object) Object {
 			if err := checkArgCount("randperm", 2, args); err != nil {
@@ -2111,6 +2255,205 @@ var MlBuiltins = []*Builtin{
 			example:     "masked_select(ml.tensor([1.0, 2.0]), ml.tensor([0.0, 1.0])) => tensor([2.])",
 		},
 	},
+	{
+		Name: "_add",
+		Fun:  binaryBuiltin("add", ml.Add),
+		help: simpleBuiltinHelp("`add` performs the add tensor op", "add(a: tensor, b: tensor) -> tensor", "add(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_sub",
+		Fun:  binaryBuiltin("sub", ml.Sub),
+		help: simpleBuiltinHelp("`sub` performs the sub tensor op", "sub(a: tensor, b: tensor) -> tensor", "sub(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_mul",
+		Fun:  binaryBuiltin("mul", ml.Mul),
+		help: simpleBuiltinHelp("`mul` performs the mul tensor op", "mul(a: tensor, b: tensor) -> tensor", "mul(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_div",
+		Fun:  binaryBuiltin("div", ml.Div),
+		help: simpleBuiltinHelp("`div` performs the div tensor op", "div(a: tensor, b: tensor) -> tensor", "div(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_pow",
+		Fun:  binaryBuiltin("pow", ml.Pow),
+		help: simpleBuiltinHelp("`pow` performs the pow tensor op", "pow(a: tensor, b: tensor) -> tensor", "pow(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_matmul",
+		Fun:  binaryBuiltin("matmul", ml.MatMul),
+		help: simpleBuiltinHelp("`matmul` performs the matmul tensor op", "matmul(a: tensor, b: tensor) -> tensor", "matmul(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_bmm",
+		Fun:  binaryBuiltin("bmm", ml.BMM),
+		help: simpleBuiltinHelp("`bmm` performs the bmm tensor op", "bmm(a: tensor, b: tensor) -> tensor", "bmm(ml.tensor([1.0]), ml.tensor([2.0])) => tensor"),
+	},
+	{
+		Name: "_eq",
+		Fun:  binaryBuiltin("eq", ml.Eq),
+		help: simpleBuiltinHelp("`eq` compares two tensor operands", "eq(a: tensor, b: tensor) -> tensor", "eq(ml.tensor([1.0]), 0.0) => tensor"),
+	},
+	{
+		Name: "_ne",
+		Fun:  binaryBuiltin("ne", ml.Ne),
+		help: simpleBuiltinHelp("`ne` compares two tensor operands", "ne(a: tensor, b: tensor) -> tensor", "ne(ml.tensor([1.0]), 0.0) => tensor"),
+	},
+	{
+		Name: "_gt",
+		Fun:  binaryBuiltin("gt", ml.Gt),
+		help: simpleBuiltinHelp("`gt` compares two tensor operands", "gt(a: tensor, b: tensor) -> tensor", "gt(ml.tensor([1.0]), 0.0) => tensor"),
+	},
+	{
+		Name: "_ge",
+		Fun:  binaryBuiltin("ge", ml.Ge),
+		help: simpleBuiltinHelp("`ge` compares two tensor operands", "ge(a: tensor, b: tensor) -> tensor", "ge(ml.tensor([1.0]), 0.0) => tensor"),
+	},
+	{
+		Name: "_lt",
+		Fun:  binaryBuiltin("lt", ml.Lt),
+		help: simpleBuiltinHelp("`lt` compares two tensor operands", "lt(a: tensor, b: tensor) -> tensor", "lt(ml.tensor([1.0]), 0.0) => tensor"),
+	},
+	{
+		Name: "_le",
+		Fun:  binaryBuiltin("le", ml.Le),
+		help: simpleBuiltinHelp("`le` compares two tensor operands", "le(a: tensor, b: tensor) -> tensor", "le(ml.tensor([1.0]), 0.0) => tensor"),
+	},
+	{
+		Name: "_neg",
+		Fun:  unaryBuiltinImpl("neg", ml.Neg),
+		help: simpleBuiltinHelp("`neg` applies the unary tensor op", "neg(a: tensor) -> tensor", "neg(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_relu",
+		Fun:  unaryBuiltinImpl("relu", ml.Relu),
+		help: simpleBuiltinHelp("`relu` applies the unary tensor op", "relu(a: tensor) -> tensor", "relu(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_exp",
+		Fun:  unaryBuiltinImpl("exp", ml.Exp),
+		help: simpleBuiltinHelp("`exp` applies the unary tensor op", "exp(a: tensor) -> tensor", "exp(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_log",
+		Fun:  unaryBuiltinImpl("log", ml.Log),
+		help: simpleBuiltinHelp("`log` applies the unary tensor op", "log(a: tensor) -> tensor", "log(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_sqrt",
+		Fun:  unaryBuiltinImpl("sqrt", ml.Sqrt),
+		help: simpleBuiltinHelp("`sqrt` applies the unary tensor op", "sqrt(a: tensor) -> tensor", "sqrt(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_abs",
+		Fun:  unaryBuiltinImpl("abs", ml.Abs),
+		help: simpleBuiltinHelp("`abs` applies the unary tensor op", "abs(a: tensor) -> tensor", "abs(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_sigmoid",
+		Fun:  unaryBuiltinImpl("sigmoid", ml.Sigmoid),
+		help: simpleBuiltinHelp("`sigmoid` applies the unary tensor op", "sigmoid(a: tensor) -> tensor", "sigmoid(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_tanh",
+		Fun:  unaryBuiltinImpl("tanh", ml.Tanh),
+		help: simpleBuiltinHelp("`tanh` applies the unary tensor op", "tanh(a: tensor) -> tensor", "tanh(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_silu",
+		Fun:  unaryBuiltinImpl("silu", ml.Silu),
+		help: simpleBuiltinHelp("`silu` applies the unary tensor op", "silu(a: tensor) -> tensor", "silu(ml.tensor([1.0])) => tensor"),
+	},
+	{
+		Name: "_rsqrt",
+		Fun:  unaryBuiltinImpl("rsqrt", ml.Rsqrt),
+		help: simpleBuiltinHelp("`rsqrt` computes 1/sqrt(x) elementwise", "rsqrt(a: tensor) -> tensor", "rsqrt(ml.tensor([4.0])) => tensor([0.5])"),
+	},
+	{
+		Name: "_add_scalar",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("add_scalar", 2, args); err != nil {
+				return err
+			}
+			if err := checkArgType("add_scalar", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			v, ok := argFloat64(args[1])
+			if !ok {
+				return newPositionalTypeError("add_scalar", 2, FLOAT_OBJ, args[1].Type())
+			}
+			out, err := ml.AddScalar(args[0].(*Tensor).T, v)
+			if err != nil {
+				return newError("`add_scalar` error: %s", err.Error())
+			}
+			return &Tensor{T: out}
+		},
+		help: simpleBuiltinHelp("`add_scalar` adds a scalar to each tensor element", "add_scalar(a: tensor, value: float) -> tensor", "add_scalar(ml.tensor([1.0]), 2.0) => tensor([3.])"),
+	},
+	{
+		Name: "_sum",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("sum", 3, args); err != nil {
+				return err
+			}
+			if err := checkArgType("sum", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			return tensorReduction("sum", args[0].(*Tensor).T, args[1], args[2], ml.Sum)
+		},
+		help: simpleBuiltinHelp("`sum` reduces a tensor over the given dims", "sum(a: tensor, dim: int|list[int]|null, keepdim: bool) -> tensor", "sum(ml.tensor([1.0, 2.0]), null, false) => tensor([3.])"),
+	},
+	{
+		Name: "_mean",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("mean", 3, args); err != nil {
+				return err
+			}
+			if err := checkArgType("mean", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			return tensorReduction("mean", args[0].(*Tensor).T, args[1], args[2], ml.Mean)
+		},
+		help: simpleBuiltinHelp("`mean` reduces a tensor over the given dims", "mean(a: tensor, dim: int|list[int]|null, keepdim: bool) -> tensor", "mean(ml.tensor([1.0, 2.0]), null, false) => tensor([3.])"),
+	},
+	{
+		Name: "_max",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("max", 3, args); err != nil {
+				return err
+			}
+			if err := checkArgType("max", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			return tensorReduction("max", args[0].(*Tensor).T, args[1], args[2], ml.Max)
+		},
+		help: simpleBuiltinHelp("`max` reduces a tensor over the given dims", "max(a: tensor, dim: int|list[int]|null, keepdim: bool) -> tensor", "max(ml.tensor([1.0, 2.0]), null, false) => tensor([3.])"),
+	},
+	{
+		Name: "_min",
+		Fun: func(args ...Object) Object {
+			if err := checkArgCount("min", 3, args); err != nil {
+				return err
+			}
+			if err := checkArgType("min", 1, TENSOR_OBJ, args); err != nil {
+				return err
+			}
+			return tensorReduction("min", args[0].(*Tensor).T, args[1], args[2], ml.Min)
+		},
+		help: simpleBuiltinHelp("`min` reduces a tensor over the given dims", "min(a: tensor, dim: int|list[int]|null, keepdim: bool) -> tensor", "min(ml.tensor([1.0, 2.0]), null, false) => tensor([3.])"),
+	},
+	{
+		Name: "_argmax",
+		Fun:  argBuiltin("argmax", ml.ArgMax),
+		help: simpleBuiltinHelp("`argmax` returns the index of the extremum along dim", "argmax(a: tensor, dim: int) -> tensor", "argmax(ml.tensor([1.0, 3.0]), 0) => tensor([1])"),
+	},
+	{
+		Name: "_argmin",
+		Fun:  argBuiltin("argmin", ml.ArgMin),
+		help: simpleBuiltinHelp("`argmin` returns the index of the extremum along dim", "argmin(a: tensor, dim: int) -> tensor", "argmin(ml.tensor([1.0, 3.0]), 0) => tensor([1])"),
+	},
+
 	// Generic dispatchers. The named ml.* functions in lib/std/ml.b are thin
 	// wrappers over these, so one builtin covers a whole family instead of one
 	// builtin per op. New ops are added here, not as new entries.
@@ -2781,8 +3124,9 @@ var MlBuiltins = []*Builtin{
 			if !ok {
 				return newPositionalTypeErrorForGoObj("optim_state_dict", 1, "*ml.Optimizer", args[0])
 			}
-			out := NewMapWithSize(len(opt.Value.StateDict()))
-			for k, t := range opt.Value.StateDict() {
+			state := opt.Value.StateDict()
+			out := NewMapWithSize(len(state))
+			for k, t := range state {
 				out.SetStrKey(k, &Tensor{T: t})
 			}
 			return out
@@ -2909,30 +3253,21 @@ var MlBuiltins = []*Builtin{
 			if err := checkArgCount("from_matrix", 1, args); err != nil {
 				return err
 			}
-			var data []float32
-			var shape []int
+			var t *ml.Tensor
+			var err error
 			switch v := args[0].(type) {
 			case *GoObj[*NumMatrix]:
 				if v.Value == nil {
 					return newError("`from_matrix` error: nil matrix")
 				}
-				r, c := v.Value.Dims()
-				data = matrixToFloat32Data(v.Value)
-				shape = []int{r, c}
+				t, err = newFloat32TensorFromMatrix(v.Value, ml.CPU)
 			case *List:
-				m, err := listToMatrix(v)
-				if err != nil {
-					return newError("`from_matrix` error: %s", err.Error())
-				}
-				r, c := m.Dims()
-				data = matrixToFloat32Data(m)
-				shape = []int{r, c}
+				t, err = newTensorFromList2D(v, ml.Float32, ml.CPU)
 			case *Tensor:
 				return args[0] // already a tensor, nothing to do
 			default:
 				return newPositionalTypeError("from_matrix", 1, "MATRIX, LIST, or TENSOR", args[0].Type())
 			}
-			t, err := ml.NewTensor(data, shape, ml.Float32, ml.CPU)
 			if err != nil {
 				return newError("`from_matrix` error: %s", err.Error())
 			}
@@ -2955,15 +3290,21 @@ var MlBuiltins = []*Builtin{
 			if !ok {
 				return newPositionalTypeError("from_list", 1, LIST_OBJ, args[0].Type())
 			}
-			data := make([]float32, len(l.Elements))
-			for i, e := range l.Elements {
-				f, ok := objectToFloat64(e)
-				if !ok {
+			for _, e := range l.Elements {
+				if _, ok := objectToFloat64(e); !ok {
 					return newPositionalTypeError("from_list", 1, "LIST of numbers", e.Type())
 				}
-				data[i] = float32(f)
 			}
-			t, err := ml.NewTensor(data, []int{len(data)}, ml.Float32, ml.CPU)
+			t, err := ml.NewTensorWithFill([]int{len(l.Elements)}, ml.Float32, ml.CPU, func(raw *ml.RawTensor) {
+				if raw.NumElements() == 0 {
+					return
+				}
+				dst := raw.AsFloat32()
+				for i, e := range l.Elements {
+					f, _ := objectToFloat64(e)
+					dst[i] = float32(f)
+				}
+			})
 			if err != nil {
 				return newError("`from_list` error: %s", err.Error())
 			}
@@ -2982,28 +3323,19 @@ var MlBuiltins = []*Builtin{
 			if err := checkArgCount("from_matrix_f64", 1, args); err != nil {
 				return err
 			}
-			var data []float64
-			var shape []int
+			var t *ml.Tensor
+			var err error
 			switch v := args[0].(type) {
 			case *GoObj[*NumMatrix]:
 				if v.Value == nil {
 					return newError("`from_matrix_f64` error: nil matrix")
 				}
-				r, c := v.Value.Dims()
-				data = matrixToFloat64Data(v.Value)
-				shape = []int{r, c}
+				t, err = newFloat64TensorFromMatrix(v.Value, ml.CPU)
 			case *List:
-				m, err := listToMatrix(v)
-				if err != nil {
-					return newError("`from_matrix_f64` error: %s", err.Error())
-				}
-				r, c := m.Dims()
-				data = matrixToFloat64Data(m)
-				shape = []int{r, c}
+				t, err = newTensorFromList2D(v, ml.Float64, ml.CPU)
 			default:
 				return newPositionalTypeError("from_matrix_f64", 1, "MATRIX or LIST", args[0].Type())
 			}
-			t, err := ml.NewFloat64Tensor(data, shape, ml.CPU)
 			if err != nil {
 				return newError("`from_matrix_f64` error: %s", err.Error())
 			}
@@ -3016,6 +3348,72 @@ var MlBuiltins = []*Builtin{
 			example:     "from_matrix_f64(num.eye(2)) => Tensor{shape: [2 2]}",
 		},
 	},
+}
+
+func allcloseRaw(ar, br *ml.RawTensor, rtol, atol float64) bool {
+	n := ar.NumElements()
+	if ar.DType() == ml.Float32 && br.DType() == ml.Float32 {
+		ad, bd := ar.AsFloat32(), br.AsFloat32()
+		for i := range n {
+			diff := math.Abs(float64(ad[i]) - float64(bd[i]))
+			limit := atol + rtol*math.Abs(float64(bd[i]))
+			if diff > limit {
+				return false
+			}
+		}
+		return true
+	}
+	if ar.DType() == ml.Float64 && br.DType() == ml.Float64 {
+		ad, bd := ar.AsFloat64(), br.AsFloat64()
+		for i := range n {
+			diff := math.Abs(ad[i] - bd[i])
+			limit := atol + rtol*math.Abs(bd[i])
+			if diff > limit {
+				return false
+			}
+		}
+		return true
+	}
+	getA, getB := rawFloat64Getter(ar), rawFloat64Getter(br)
+	for i := range n {
+		av, bv := getA(i), getB(i)
+		diff := math.Abs(av - bv)
+		limit := atol + rtol*math.Abs(bv)
+		if diff > limit {
+			return false
+		}
+	}
+	return true
+}
+
+func rawFloat64Getter(raw *ml.RawTensor) func(int) float64 {
+	switch raw.DType() {
+	case ml.Float32:
+		d := raw.AsFloat32()
+		return func(i int) float64 { return float64(d[i]) }
+	case ml.Float64:
+		d := raw.AsFloat64()
+		return func(i int) float64 { return d[i] }
+	case ml.Int32:
+		d := raw.AsInt32()
+		return func(i int) float64 { return float64(d[i]) }
+	case ml.Int64:
+		d := raw.AsInt64()
+		return func(i int) float64 { return float64(d[i]) }
+	case ml.Uint8:
+		d := raw.AsUint8()
+		return func(i int) float64 { return float64(d[i]) }
+	case ml.Bool:
+		d := raw.AsBool()
+		return func(i int) float64 {
+			if d[i] {
+				return 1
+			}
+			return 0
+		}
+	default:
+		return func(int) float64 { return 0 }
+	}
 }
 
 // AsTensorArg accepts either a tensor or a scalar (int, float, or bool).
@@ -3363,6 +3761,47 @@ func creationBuiltin(name string, f func([]int, ml.DType, ml.Device) (*ml.Tensor
 		tt.SetRequiresGrad(args[3].(*Boolean).Value)
 		return &Tensor{T: tt}
 	}
+}
+
+func argFloat64(o Object) (float64, bool) {
+	switch v := o.(type) {
+	case *Float:
+		return v.Value, true
+	case *Integer:
+		return float64(v.Value), true
+	}
+	return 0, false
+}
+
+func binaryBuiltin(name string, f func(a, b *ml.Tensor) (*ml.Tensor, error)) func(...Object) Object {
+	return func(args ...Object) Object {
+		if err := checkArgCount(name, 2, args); err != nil {
+			return err
+		}
+		var reference *Tensor
+		if t, ok := args[0].(*Tensor); ok {
+			reference = t
+		} else if t, ok := args[1].(*Tensor); ok {
+			reference = t
+		}
+		a, ok := AsTensorArg(args[0], reference)
+		if !ok {
+			return newPositionalTypeError(name, 1, TENSOR_OBJ, args[0].Type())
+		}
+		b, ok := AsTensorArg(args[1], reference)
+		if !ok {
+			return newPositionalTypeError(name, 2, TENSOR_OBJ, args[1].Type())
+		}
+		out, err := f(a, b)
+		if err != nil {
+			return newError("`%s` error: %s", name, err.Error())
+		}
+		return &Tensor{T: out}
+	}
+}
+
+func unaryBuiltinImpl(name string, f func(a *ml.Tensor) (*ml.Tensor, error)) func(...Object) Object {
+	return tensorUnaryBuiltin(name, f)
 }
 
 // inPlaceBuiltin builds (tensor, tensor-or-scalar) -> null, mutating a.

@@ -951,21 +951,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_texture` draws the 2d texture on the canvas at (x,y) with given tint tint",
-			signature: "draw_texture(texture: GO_OBJ[rl.Texture2D], ...) -> null\n" +
-				"// Draw a Texture2D\n" +
-				"void DrawTexture(Texture2D texture, int posX, int posY, Color tint);\n" +
-				"// Draw a Texture2D with position defined as Vector2\n" +
-				"void DrawTextureV(Texture2D texture, Vector2 position, Color tint);\n" +
-				"// Draw a Texture2D with extended parameters\n" +
-				"void DrawTextureEx(Texture2D texture, Vector2 position, float rotation, float scale, Color tint);\n" +
-				"// Draw a part of a texture defined by a rectangle\n" +
-				"void DrawTextureRec(Texture2D texture, Rectangle source, Vector2 position, Color tint);\n" +
-				"// Draw a part of a texture defined by a rectangle with 'pro' parameters\n" +
-				"void DrawTexturePro(Texture2D texture, Rectangle source, Rectangle dest, Vector2 origin, float rotation, Color tint);\n" +
-				"// Draws a texture (or part of it) that stretches or shrinks nicely\n" +
-				"void DrawTextureNPatch(Texture2D texture, NPatchInfo nPatchInfo, Rectangle dest, Vector2 origin, float rotation, Color tint);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_texture(texture) => null",
+			signature:   "draw_texture(texture: GO_OBJ[rl.Texture2D], ...) -> null\n// Draw a Texture2D\nvoid DrawTexture(Texture2D texture, int posX, int posY, Color tint);\n// Draw a Texture2D with position defined as Vector2\nvoid DrawTextureV(Texture2D texture, Vector2 position, Color tint);\n// Draw a Texture2D with extended parameters\nvoid DrawTextureEx(Texture2D texture, Vector2 position, float rotation, float scale, Color tint);\n// Draw a part of a texture defined by a rectangle\nvoid DrawTextureRec(Texture2D texture, Rectangle source, Vector2 position, Color tint);\n// Draw a part of a texture defined by a rectangle with 'pro' parameters\nvoid DrawTexturePro(Texture2D texture, Rectangle source, Rectangle dest, Vector2 origin, float rotation, Color tint);\n// Draws a texture (or part of it) that stretches or shrinks nicely\nvoid DrawTextureNPatch(Texture2D texture, NPatchInfo nPatchInfo, Rectangle dest, Vector2 origin, float rotation, Color tint);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_texture(texture) => null",
 		},
 	},
 	{
@@ -1076,13 +1064,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_pixel` draw a pixel",
-			signature: "draw_pixel(pox_x: int, pos_y: int, color: color) -> null\n" +
-				"// Draw a pixel using geometry [Can be slow, use with care]\n" +
-				"void DrawPixel(int posX, int posY, Color color);\n" +
-				"// Draw a pixel using geometry (Vector version) [Can be slow, use with care]\n" +
-				"void DrawPixelV(Vector2 position, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_pixel(0, 0, color.red) => null",
+			signature:   "draw_pixel(pox_x: int, pos_y: int, color: color) -> null\n// Draw a pixel using geometry [Can be slow, use with care]\nvoid DrawPixel(int posX, int posY, Color color);\n// Draw a pixel using geometry (Vector version) [Can be slow, use with care]\nvoid DrawPixelV(Vector2 position, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_pixel(0, 0, color.red) => null",
 		},
 	},
 	{
@@ -1145,15 +1129,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_line` draw a line",
-			signature: "draw_line(start_pos_x: int, start_pos_y: int, end_pos_x: int, end_pos_y: int) -> null\n" +
-				"// Draw a line\n" +
-				"void DrawLine(int startPosX, int startPosY, int endPosX, int endPosY, Color color);\n" +
-				"// Draw a line (using gl lines)\n" +
-				"void DrawLineV(Vector2 startPos, Vector2 endPos, Color color);\n" +
-				"// Draw a line (using triangles/quads)\n" +
-				"void DrawLineEx(Vector2 startPos, Vector2 endPos, float thick, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_line() => (see signature for some signatures)=> null",
+			signature:   "draw_line(start_pos_x: int, start_pos_y: int, end_pos_x: int, end_pos_y: int) -> null\n// Draw a line\nvoid DrawLine(int startPosX, int startPosY, int endPosX, int endPosY, Color color);\n// Draw a line (using gl lines)\nvoid DrawLineV(Vector2 startPos, Vector2 endPos, Color color);\n// Draw a line (using triangles/quads)\nvoid DrawLineEx(Vector2 startPos, Vector2 endPos, float thick, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_line() => (see signature for some signatures)=> null",
 		},
 	},
 	{
@@ -1182,11 +1160,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_line_strip` draws a line sequence",
-			signature: "draw_line_strip(points: list[rl.Vector2], color: color) -> null\n" +
-				"// Draw lines sequence (using gl lines)\n" +
-				"void DrawLineStrip(const Vector2 *points, int pointCount, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_line_strip() => (see signature for some signatures)=> null",
+			signature:   "draw_line_strip(points: list[rl.Vector2], color: color) -> null\n// Draw lines sequence (using gl lines)\nvoid DrawLineStrip(const Vector2 *points, int pointCount, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_line_strip() => (see signature for some signatures)=> null",
 		},
 	},
 	{
@@ -1263,10 +1239,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_line_bezier` draws a line with cubic bezier curves in-out",
-			signature: "draw_line_bezier(start_pos: rl.Vector2, end_pos: rl.Vector2, thick: float, color: color) -> null\n" +
-				"Cubic and Quad also available",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_line_bezier() => (see signature for some signatures)=> null",
+			signature:   "draw_line_bezier(start_pos: rl.Vector2, end_pos: rl.Vector2, thick: float, color: color) -> null\nCubic and Quad also available",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_line_bezier() => (see signature for some signatures)=> null",
 		},
 	},
 	{
@@ -1327,15 +1302,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_circle` draws a colored fill circle",
-			signature: "draw_circle(center_x: int, center_y: int, radius: float, color: color) -> null\n" +
-				"// Draw a color-filled circle\n" +
-				"void DrawCircle(int centerX, int centerY, float radius, Color color);\n" +
-				"// Draw a gradient-filled circle\n" +
-				"void DrawCircleGradient(int centerX, int centerY, float radius, Color inner, Color outer);\n" +
-				"// Draw a color-filled circle (Vector version)\n" +
-				"void DrawCircleV(Vector2 center, float radius, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_circle() => (see signature for some signatures)=> null",
+			signature:   "draw_circle(center_x: int, center_y: int, radius: float, color: color) -> null\n// Draw a color-filled circle\nvoid DrawCircle(int centerX, int centerY, float radius, Color color);\n// Draw a gradient-filled circle\nvoid DrawCircleGradient(int centerX, int centerY, float radius, Color inner, Color outer);\n// Draw a color-filled circle (Vector version)\nvoid DrawCircleV(Vector2 center, float radius, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_circle() => (see signature for some signatures)=> null",
 		},
 	},
 	{
@@ -1376,13 +1345,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_circle_sector` draws a piece of a circle",
-			signature: "draw_circle_sector(center: GoObj[rl.Vector2], radius: float, start_angle: float, end_angle: float, segments: int, color: color, with_lines: bool=false) -> null\n" +
-				"// Draw a piece of a circle\n" +
-				"void DrawCircleSector(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color);\n" +
-				"// Draw circle sector outline\n" +
-				"void DrawCircleSectorLines(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_circle_sector() => (see signature for some signatures)=> null",
+			signature:   "draw_circle_sector(center: GoObj[rl.Vector2], radius: float, start_angle: float, end_angle: float, segments: int, color: color, with_lines: bool=false) -> null\n// Draw a piece of a circle\nvoid DrawCircleSector(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color);\n// Draw circle sector outline\nvoid DrawCircleSectorLines(Vector2 center, float radius, float startAngle, float endAngle, int segments, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_circle_sector() => (see signature for some signatures)=> null",
 		},
 	},
 	{
@@ -1409,11 +1374,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_circle_lines` draws circle outline",
-			signature: "draw_circle_lines(center_x: int, center_y: int, radius: float, color: color) -> null\n" +
-				"// Draw circle outline\n" +
-				"void DrawCircleLines(int centerX, int centerY, float radius, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_circle_lines() => (see signature for some signatures)=> null",
+			signature:   "draw_circle_lines(center_x: int, center_y: int, radius: float, color: color) -> null\n// Draw circle outline\nvoid DrawCircleLines(int centerX, int centerY, float radius, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_circle_lines() => (see signature for some signatures)=> null",
 		},
 	},
 	{
@@ -1492,18 +1455,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_rectangle` draws a rectangle at the given position with width and height\n" +
-				"// Draw a color-filled rectangle\n" +
-				"void DrawRectangle(int posX, int posY, int width, int height, Color color);\n" +
-				"// Draw a color-filled rectangle (Vector version)\n" +
-				"void DrawRectangleV(Vector2 position, Vector2 size, Color color);\n" +
-				"// Draw a color-filled rectangle\n" +
-				"void DrawRectangleRec(Rectangle rec, Color color);\n" +
-				"// Draw a color-filled rectangle with pro parameters\n" +
-				"void DrawRectanglePro(Rectangle rec, Vector2 origin, float rotation, Color color);",
-			signature: "draw_rectangle(posx: int, posy: int, width: int, height: int, color=color.black) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_rectangle() (used as Rectangle().draw(color))=> null",
+			explanation: "`draw_rectangle` draws a rectangle at the given position with width and height\n// Draw a color-filled rectangle\nvoid DrawRectangle(int posX, int posY, int width, int height, Color color);\n// Draw a color-filled rectangle (Vector version)\nvoid DrawRectangleV(Vector2 position, Vector2 size, Color color);\n// Draw a color-filled rectangle\nvoid DrawRectangleRec(Rectangle rec, Color color);\n// Draw a color-filled rectangle with pro parameters\nvoid DrawRectanglePro(Rectangle rec, Vector2 origin, float rotation, Color color);",
+			signature:   "draw_rectangle(posx: int, posy: int, width: int, height: int, color=color.black) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_rectangle() (used as Rectangle().draw(color))=> null",
 		},
 	},
 	{
@@ -1569,16 +1524,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_rectangle_gradient` draws a horizontal or vertical gradient filled rectangle or with custom vertex colors\n" +
-				"// Draw a vertical-gradient-filled rectangle\n" +
-				"void DrawRectangleGradientV(int posX, int posY, int width, int height, Color top, Color bottom);\n" +
-				"// Draw a horizontal-gradient-filled rectangle\n" +
-				"void DrawRectangleGradientH(int posX, int posY, int width, int height, Color left, Color right);\n" +
-				"// Draw a gradient-filled rectangle with custom vertex colors\n" +
-				"void DrawRectangleGradientEx(Rectangle rec, Color topLeft, Color bottomLeft, Color topRight, Color bottomRight);\n",
-			signature: "draw_rectangle_gradient(posx: int, posy: int, width: int, height: int, color_left_or_top: color, color_right_or_bottom: color) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_rectangle_gradient() (see explanation for some signatures)=> null",
+			explanation: "`draw_rectangle_gradient` draws a horizontal or vertical gradient filled rectangle or with custom vertex colors\n// Draw a vertical-gradient-filled rectangle\nvoid DrawRectangleGradientV(int posX, int posY, int width, int height, Color top, Color bottom);\n// Draw a horizontal-gradient-filled rectangle\nvoid DrawRectangleGradientH(int posX, int posY, int width, int height, Color left, Color right);\n// Draw a gradient-filled rectangle with custom vertex colors\nvoid DrawRectangleGradientEx(Rectangle rec, Color topLeft, Color bottomLeft, Color topRight, Color bottomRight);\n",
+			signature:   "draw_rectangle_gradient(posx: int, posy: int, width: int, height: int, color_left_or_top: color, color_right_or_bottom: color) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_rectangle_gradient() (see explanation for some signatures)=> null",
 		},
 	},
 	{
@@ -1622,14 +1571,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_rectangle_lines` draws a rectangle outline\n" +
-				"// Draw rectangle outline\n" +
-				"void DrawRectangleLines(int posX, int posY, int width, int height, Color color);\n" +
-				"// Draw rectangle outline with extended parameters\n" +
-				"void DrawRectangleLinesEx(Rectangle rec, float lineThick, Color color);",
-			signature: "draw_rectangle_lines(posx: int, posy: int, width: int, height: int, color: color) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_rectangle_lines() (see explanation for some signatures)=> null",
+			explanation: "`draw_rectangle_lines` draws a rectangle outline\n// Draw rectangle outline\nvoid DrawRectangleLines(int posX, int posY, int width, int height, Color color);\n// Draw rectangle outline with extended parameters\nvoid DrawRectangleLinesEx(Rectangle rec, float lineThick, Color color);",
+			signature:   "draw_rectangle_lines(posx: int, posy: int, width: int, height: int, color: color) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_rectangle_lines() (see explanation for some signatures)=> null",
 		},
 	},
 	{
@@ -1656,12 +1601,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_rectangle_rounded` draws a rectangle outline\n" +
-				"// Draw rectangle with rounded edges\n" +
-				"void DrawRectangleRounded(Rectangle rec, float roundness, int segments, Color color);",
-			signature: "draw_rectangle_rounded(rec: Rectangle, roundness: float, segments: int, color: color) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_rectangle_rounded() (see explanation for some signatures)=> null",
+			explanation: "`draw_rectangle_rounded` draws a rectangle outline\n// Draw rectangle with rounded edges\nvoid DrawRectangleRounded(Rectangle rec, float roundness, int segments, Color color);",
+			signature:   "draw_rectangle_rounded(rec: Rectangle, roundness: float, segments: int, color: color) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_rectangle_rounded() (see explanation for some signatures)=> null",
 		},
 	},
 	{
@@ -1691,12 +1634,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_rectangle_rounded_lines` draws a rectangle with rounded edge outline\n" +
-				"// Draw rectangle with rounded edges outline\n" +
-				"void DrawRectangleRoundedLinesEx(Rectangle rec, float roundness, int segments, float lineThick, Color color);",
-			signature: "draw_rectangle_rounded_lines(rec: Rectangle, roundness: float, segments: float, line_thick: float, color: color) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_rectangle_rounded_lines() (see explanation for some signatures)=> null",
+			explanation: "`draw_rectangle_rounded_lines` draws a rectangle with rounded edge outline\n// Draw rectangle with rounded edges outline\nvoid DrawRectangleRoundedLinesEx(Rectangle rec, float roundness, int segments, float lineThick, Color color);",
+			signature:   "draw_rectangle_rounded_lines(rec: Rectangle, roundness: float, segments: float, line_thick: float, color: color) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_rectangle_rounded_lines() (see explanation for some signatures)=> null",
 		},
 	},
 	{
@@ -1733,14 +1674,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_triangle` draws a triangle with lines if specified\n" +
-				"// Draw a color-filled triangle (vertex in counter-clockwise order!)\n" +
-				"void DrawTriangle(Vector2 v1, Vector2 v2, Vector2 v3, Color color);\n" +
-				"// Draw triangle outline (vertex in counter-clockwise order!)\n" +
-				"void DrawTriangleLines(Vector2 v1, Vector2 v2, Vector2 v3, Color color);",
-			signature: "draw_triangle(rec: Rectangle, roundness: float, segments: float, line_thick: float, color: color) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_triangle() (see explanation for some signatures)=> null",
+			explanation: "`draw_triangle` draws a triangle with lines if specified\n// Draw a color-filled triangle (vertex in counter-clockwise order!)\nvoid DrawTriangle(Vector2 v1, Vector2 v2, Vector2 v3, Color color);\n// Draw triangle outline (vertex in counter-clockwise order!)\nvoid DrawTriangleLines(Vector2 v1, Vector2 v2, Vector2 v3, Color color);",
+			signature:   "draw_triangle(rec: Rectangle, roundness: float, segments: float, line_thick: float, color: color) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_triangle() (see explanation for some signatures)=> null",
 		},
 	},
 	{
@@ -1851,16 +1788,10 @@ var GgBuiltins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`draw_poly` draws a polygon" +
-				"// Draw a regular polygon (Vector version)\n" +
-				"void DrawPoly(Vector2 center, int sides, float radius, float rotation, Color color);\n" +
-				"// Draw a polygon outline of n sides\n" +
-				"void DrawPolyLines(Vector2 center, int sides, float radius, float rotation, Color color);\n" +
-				"// Draw a polygon outline of n sides with extended parameters\n" +
-				"void DrawPolyLinesEx(Vector2 center, int sides, float radius, float rotation, float lineThick, Color color);",
-			signature: "draw_poly() (see explanation for some signatures) -> null",
-			errors:    "InvalidArgCount,PositionalType",
-			example:   "draw_poly() (see explanation for some signatures)=> null",
+			explanation: "`draw_poly` draws a polygon// Draw a regular polygon (Vector version)\nvoid DrawPoly(Vector2 center, int sides, float radius, float rotation, Color color);\n// Draw a polygon outline of n sides\nvoid DrawPolyLines(Vector2 center, int sides, float radius, float rotation, Color color);\n// Draw a polygon outline of n sides with extended parameters\nvoid DrawPolyLinesEx(Vector2 center, int sides, float radius, float rotation, float lineThick, Color color);",
+			signature:   "draw_poly() (see explanation for some signatures) -> null",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_poly() (see explanation for some signatures)=> null",
 		},
 	},
 	{
@@ -1886,11 +1817,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_line_3d` draws a line in 3d world space",
-			signature: "draw_line_3d(start_pos: vector3, end_pos: vector3, color: color)\n" +
-				"// Draw a line in 3D world space\n" +
-				"void DrawLine3D(Vector3 startPos, Vector3 endPos, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_line_3d()",
+			signature:   "draw_line_3d(start_pos: vector3, end_pos: vector3, color: color)\n// Draw a line in 3D world space\nvoid DrawLine3D(Vector3 startPos, Vector3 endPos, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_line_3d()",
 		},
 	},
 	{
@@ -1912,11 +1841,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_point_3d` draws a point in 3d world space",
-			signature: "draw_point_3d(pos: vector3, color: color)\n" +
-				"// Draw a point in 3D space, actually a small line\n" +
-				"void DrawPoint3D(Vector3 position, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_point_3d()",
+			signature:   "draw_point_3d(pos: vector3, color: color)\n// Draw a point in 3D space, actually a small line\nvoid DrawPoint3D(Vector3 position, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_point_3d()",
 		},
 	},
 	{
@@ -1950,11 +1877,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_circle_3d` draws a circle in 3d world space",
-			signature: "draw_circle_3d(center: vector3, radius: float, rotation_axis: vector3, rotation_angle: float, color: color)\n" +
-				"// Draw a circle in 3D world space\n" +
-				"void DrawCircle3D(Vector3 center, float radius, Vector3 rotationAxis, float rotationAngle, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_circle_3d()",
+			signature:   "draw_circle_3d(center: vector3, radius: float, rotation_axis: vector3, rotation_angle: float, color: color)\n// Draw a circle in 3D world space\nvoid DrawCircle3D(Vector3 center, float radius, Vector3 rotationAxis, float rotationAngle, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_circle_3d()",
 		},
 	},
 	{
@@ -2004,13 +1929,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_cube_wires` draws cube with wires",
-			signature: "draw_cube_wires(pos: vector3, width: float, height: float, length: float, color: color)\n" +
-				"// Draw cube wires\n" +
-				"void DrawCubeWires(Vector3 position, float width, float height, float length, Color color);\n" +
-				"// Draw cube wires (Vector version)\n" +
-				"void DrawCubeWiresV(Vector3 position, Vector3 size, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_cube_wires()",
+			signature:   "draw_cube_wires(pos: vector3, width: float, height: float, length: float, color: color)\n// Draw cube wires\nvoid DrawCubeWires(Vector3 position, float width, float height, float length, Color color);\n// Draw cube wires (Vector version)\nvoid DrawCubeWiresV(Vector3 position, Vector3 size, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_cube_wires()",
 		},
 	},
 	{
@@ -2060,13 +1981,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_cube` draws cube",
-			signature: "draw_cube(pos: vector3, width: float, height: float, length: float, color: color)\n" +
-				"// Draw cube\n" +
-				"void DrawCube(Vector3 position, float width, float height, float length, Color color);\n" +
-				"// Draw cube (Vector version)\n" +
-				"void DrawCubeV(Vector3 position, Vector3 size, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_cube()",
+			signature:   "draw_cube(pos: vector3, width: float, height: float, length: float, color: color)\n// Draw cube\nvoid DrawCube(Vector3 position, float width, float height, float length, Color color);\n// Draw cube (Vector version)\nvoid DrawCubeV(Vector3 position, Vector3 size, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_cube()",
 		},
 	},
 	{
@@ -2100,11 +2017,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_sphere_wires` draws sphere with wires",
-			signature: "draw_sphere_wires(center_pos: vector3, radius: float, rings: int, slices: int32, color: color)\n" +
-				"// Draw sphere wires\n" +
-				"void DrawSphereWires(Vector3 centerPos, float radius, int rings, int slices, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_sphere_wires()",
+			signature:   "draw_sphere_wires(center_pos: vector3, radius: float, rings: int, slices: int32, color: color)\n// Draw sphere wires\nvoid DrawSphereWires(Vector3 centerPos, float radius, int rings, int slices, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_sphere_wires()",
 		},
 	},
 	{
@@ -2154,13 +2069,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_sphere` draws sphere",
-			signature: "draw_sphere(center_pos: vector3, radius: float, color: color)\n" +
-				"// Draw sphere\n" +
-				"void DrawSphere(Vector3 centerPos, float radius, Color color);\n" +
-				"// Draw sphere with extended parameters\n" +
-				"void DrawSphereEx(Vector3 centerPos, float radius, int rings, int slices, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_sphere()",
+			signature:   "draw_sphere(center_pos: vector3, radius: float, color: color)\n// Draw sphere\nvoid DrawSphere(Vector3 centerPos, float radius, Color color);\n// Draw sphere with extended parameters\nvoid DrawSphereEx(Vector3 centerPos, float radius, int rings, int slices, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_sphere()",
 		},
 	},
 	{
@@ -2219,13 +2130,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_cylinder_wires` draws cylinder with wires",
-			signature: "draw_cylinder_wires(pos: vector3, radius_top: float, radius_bot: float, height: float, slices_sides: int, color: color)\n" +
-				"// Draw a cylinder/cone wires\n" +
-				"void DrawCylinderWires(Vector3 position, float radiusTop, float radiusBottom, float height, int slices, Color color);\n" +
-				"// Draw a cylinder wires with base at startPos and top at endPos\n" +
-				"void DrawCylinderWiresEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_cylinder_wires()",
+			signature:   "draw_cylinder_wires(pos: vector3, radius_top: float, radius_bot: float, height: float, slices_sides: int, color: color)\n// Draw a cylinder/cone wires\nvoid DrawCylinderWires(Vector3 position, float radiusTop, float radiusBottom, float height, int slices, Color color);\n// Draw a cylinder wires with base at startPos and top at endPos\nvoid DrawCylinderWiresEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_cylinder_wires()",
 		},
 	},
 	{
@@ -2284,13 +2191,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_cylinder` draws cylinder",
-			signature: "draw_cylinder(pos: vector3, radius_top: float, radius_bot: float, height: float, slices_sides: int, color: color)\n" +
-				"// Draw a cylinder/cone\n" +
-				"void DrawCylinder(Vector3 position, float radiusTop, float radiusBottom, float height, int slices, Color color);\n" +
-				"// Draw a cylinder with base at startPos and top at endPos\n" +
-				"void DrawCylinderEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_cylinder()",
+			signature:   "draw_cylinder(pos: vector3, radius_top: float, radius_bot: float, height: float, slices_sides: int, color: color)\n// Draw a cylinder/cone\nvoid DrawCylinder(Vector3 position, float radiusTop, float radiusBottom, float height, int slices, Color color);\n// Draw a cylinder with base at startPos and top at endPos\nvoid DrawCylinderEx(Vector3 startPos, Vector3 endPos, float startRadius, float endRadius, int sides, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_cylinder()",
 		},
 	},
 	{
@@ -2328,11 +2231,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_capsule_wires` draws capsule with wires",
-			signature: "draw_capsule_wires(start_pos: vector3, end_pos: vector3, radius: float, slices: int, rings: int, color: color)\n" +
-				"// Draw capsule wireframe with the center of its sphere caps at startPos and endPos\n" +
-				"void DrawCapsuleWires(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_capsule_wires()",
+			signature:   "draw_capsule_wires(start_pos: vector3, end_pos: vector3, radius: float, slices: int, rings: int, color: color)\n// Draw capsule wireframe with the center of its sphere caps at startPos and endPos\nvoid DrawCapsuleWires(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_capsule_wires()",
 		},
 	},
 	{
@@ -2370,11 +2271,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_capsule` draws capsule",
-			signature: "draw_capsule(start_pos: vector3, end_pos: vector3, radius: float, slices: int, rings: int, color: color)\n" +
-				"// Draw a capsule with the center of its sphere caps at startPos and endPos\n" +
-				"void DrawCapsule(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_capsule()",
+			signature:   "draw_capsule(start_pos: vector3, end_pos: vector3, radius: float, slices: int, rings: int, color: color)\n// Draw a capsule with the center of its sphere caps at startPos and endPos\nvoid DrawCapsule(Vector3 startPos, Vector3 endPos, float radius, int slices, int rings, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_capsule()",
 		},
 	},
 	{
@@ -2400,11 +2299,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_plane` draws a plane XZ",
-			signature: "draw_plane(center_pos: vector3, size: vector2, color: color)\n" +
-				"// Draw a plane XZ\n" +
-				"void DrawPlane(Vector3 centerPos, Vector2 size, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_plane()",
+			signature:   "draw_plane(center_pos: vector3, size: vector2, color: color)\n// Draw a plane XZ\nvoid DrawPlane(Vector3 centerPos, Vector2 size, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_plane()",
 		},
 	},
 	{
@@ -2426,11 +2323,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_ray` draws a ray line",
-			signature: "draw_ray(ray: ray, color: color)\n" +
-				"// Draw a ray line\n" +
-				"void DrawRay(Ray ray, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_ray()",
+			signature:   "draw_ray(ray: ray, color: color)\n// Draw a ray line\nvoid DrawRay(Ray ray, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_ray()",
 		},
 	},
 	{
@@ -2450,11 +2345,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_grid` draws a grid centered at 0,0,0",
-			signature: "draw_grid(slices: int, spacing: float)\n" +
-				"// Draw a grid (centered at (0, 0, 0))\n" +
-				"void DrawGrid(int slices, float spacing);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_grid()",
+			signature:   "draw_grid(slices: int, spacing: float)\n// Draw a grid (centered at (0, 0, 0))\nvoid DrawGrid(int slices, float spacing);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_grid()",
 		},
 	},
 	{
@@ -2905,10 +2798,11 @@ var GgBuiltins = []*Builtin{
 					s = strings.TrimLeft(s, "./")
 				}
 				fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
-				if err != nil {
+				if err == nil {
 					ext := filepath.Ext(s)
 					img := rl.LoadImageFromMemory(ext, fileData, int32(len(fileData)))
 					img1 := rl.LoadTextureFromImage(img)
+					rl.UnloadImage(img)
 					return NewGoObj(img1)
 				}
 			}
@@ -2953,19 +2847,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`load_image` loads an image from a filepath",
-			signature: "load_image(path: str) -> GoObj[*rl.Image]\n" +
-				"// Load image from file into CPU memory (RAM)\n" +
-				"Image LoadImage(const char *fileName);\n" +
-				"// Load image sequence from file (frames appended to image.data)\n" +
-				"Image LoadImageAnim(const char *fileName, int *frames);\n" +
-				"// Load image from memory buffer, fileType refers to extension: i.e. '.png'\n" +
-				"Image LoadImageFromMemory(const char *fileType, const unsigned char *fileData, int dataSize);\n" +
-				"// Load image from GPU texture data\n" +
-				"Image LoadImageFromTexture(Texture2D texture);\n" +
-				"// Load image from screen buffer and (screenshot)\n" +
-				"Image LoadImageFromScreen(void);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "load_image('image.png') => GoObj[*rl.Image]",
+			signature:   "load_image(path: str) -> GoObj[*rl.Image]\n// Load image from file into CPU memory (RAM)\nImage LoadImage(const char *fileName);\n// Load image sequence from file (frames appended to image.data)\nImage LoadImageAnim(const char *fileName, int *frames);\n// Load image from memory buffer, fileType refers to extension: i.e. '.png'\nImage LoadImageFromMemory(const char *fileType, const unsigned char *fileData, int dataSize);\n// Load image from GPU texture data\nImage LoadImageFromTexture(Texture2D texture);\n// Load image from screen buffer and (screenshot)\nImage LoadImageFromScreen(void);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "load_image('image.png') => GoObj[*rl.Image]",
 		},
 	},
 	{
@@ -3367,13 +3251,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`image_text` return image from text",
-			signature: "image_text() -> GoObj[*rl.Image] (seebelow)\n" +
-				"// Create an image from text (default font)\n" +
-				"Image ImageText(const char *text, int fontSize, Color color);\n" +
-				"// Create an image from text (custom sprite font)\n" +
-				"Image ImageTextEx(Font font, const char *text, float fontSize, float spacing, Color tint);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "image_text() => GoObj[*rl.Image]",
+			signature:   "image_text() -> GoObj[*rl.Image] (seebelow)\n// Create an image from text (default font)\nImage ImageText(const char *text, int fontSize, Color color);\n// Create an image from text (custom sprite font)\nImage ImageTextEx(Font font, const char *text, float fontSize, float spacing, Color tint);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "image_text() => GoObj[*rl.Image]",
 		},
 	},
 	{
@@ -4018,6 +3898,9 @@ var GgBuiltins = []*Builtin{
 				return newPositionalTypeErrorForGoObj("load_image_colors", 1, "rl.Image", args[0])
 			}
 			colors := rl.LoadImageColors(img.Value)
+			if len(colors) > 0 {
+				defer rl.UnloadImageColors(colors)
+			}
 			colorList := make([]Object, len(colors))
 			for i := range colors {
 				colorList[i] = NewGoObj(colors[i])
@@ -4807,31 +4690,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`check_collision` returns true if the objects collide",
-			signature: "check_collision() -> bool\n" +
-				"// Check collision between two rectangles\n" +
-				"bool CheckCollisionRecs(Rectangle rec1, Rectangle rec2);\n" +
-				"// Check collision between two circles\n" +
-				"bool CheckCollisionCircles(Vector2 center1, float radius1, Vector2 center2, float radius2);\n" +
-				"// Check collision between circle and rectangle\n" +
-				"bool CheckCollisionCircleRec(Vector2 center, float radius, Rectangle rec);\n" +
-				"// Check if circle collides with a line created betweeen two points [p1] and [p2\n" +
-				"bool CheckCollisionCircleLine(Vector2 center, float radius, Vector2 p1, Vector2 p2);\n" +
-				"// Check if point is inside rectangle\n" +
-				"bool CheckCollisionPointRec(Vector2 point, Rectangle rec);\n" +
-				"// Check if point is inside circle\n" +
-				"bool CheckCollisionPointCircle(Vector2 point, Vector2 center, float radius);\n" +
-				"// Check if point belongs to line created between two points [p1] and [p2] with\n" +
-				"bool CheckCollisionPointLine(Vector2 point, Vector2 p1, Vector2 p2, int threshold);\n" +
-				"// Check if point is within a polygon described by array of vertices\n" +
-				"bool CheckCollisionPointPoly(Vector2 point, const Vector2 *points, int pointCount);\n" +
-				"// Check collision between two spheres\n" +
-				"bool CheckCollisionSpheres(Vector3 center1, float radius1, Vector3 center2, float radius2);\n" +
-				"// Check collision between two bounding boxes\n" +
-				"bool CheckCollisionBoxes(BoundingBox box1, BoundingBox box2);\n" +
-				"// Check collision between box and sphere\n" +
-				"bool CheckCollisionBoxSphere(BoundingBox box, Vector3 center, float radius);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "check_collision() => (see signature for examples)=>true",
+			signature:   "check_collision() -> bool\n// Check collision between two rectangles\nbool CheckCollisionRecs(Rectangle rec1, Rectangle rec2);\n// Check collision between two circles\nbool CheckCollisionCircles(Vector2 center1, float radius1, Vector2 center2, float radius2);\n// Check collision between circle and rectangle\nbool CheckCollisionCircleRec(Vector2 center, float radius, Rectangle rec);\n// Check if circle collides with a line created betweeen two points [p1] and [p2\nbool CheckCollisionCircleLine(Vector2 center, float radius, Vector2 p1, Vector2 p2);\n// Check if point is inside rectangle\nbool CheckCollisionPointRec(Vector2 point, Rectangle rec);\n// Check if point is inside circle\nbool CheckCollisionPointCircle(Vector2 point, Vector2 center, float radius);\n// Check if point belongs to line created between two points [p1] and [p2] with\nbool CheckCollisionPointLine(Vector2 point, Vector2 p1, Vector2 p2, int threshold);\n// Check if point is within a polygon described by array of vertices\nbool CheckCollisionPointPoly(Vector2 point, const Vector2 *points, int pointCount);\n// Check collision between two spheres\nbool CheckCollisionSpheres(Vector3 center1, float radius1, Vector3 center2, float radius2);\n// Check collision between two bounding boxes\nbool CheckCollisionBoxes(BoundingBox box1, BoundingBox box2);\n// Check collision between box and sphere\nbool CheckCollisionBoxSphere(BoundingBox box, Vector3 center, float radius);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "check_collision() => (see signature for examples)=>true",
 		},
 	},
 	{
@@ -4912,21 +4773,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`get_collision` returns the collision rectangle or ray collision",
-			signature: "get_collision() -> rl.Rectangle|rl.RayCollision\n" +
-				"// Get collision rectangle for two rectangles collision\n" +
-				"Rectangle GetCollisionRec(Rectangle rec1, Rectangle rec2);\n" +
-				"// Get collision info between ray and sphere\n" +
-				"RayCollision GetRayCollisionSphere(Ray ray, Vector3 center, float radius);\n" +
-				"// Get collision info between ray and box\n" +
-				"RayCollision GetRayCollisionBox(Ray ray, BoundingBox box);\n" +
-				"// Get collision info between ray and mesh\n" +
-				"RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform);\n" +
-				"// Get collision info between ray and triangle\n" +
-				"RayCollision GetRayCollisionTriangle(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3);\n" +
-				"// Get collision info between ray and quad\n" +
-				"RayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "get_collision() => (see signature for examples)=>rl.Rectangle|rl.RayCollision",
+			signature:   "get_collision() -> rl.Rectangle|rl.RayCollision\n// Get collision rectangle for two rectangles collision\nRectangle GetCollisionRec(Rectangle rec1, Rectangle rec2);\n// Get collision info between ray and sphere\nRayCollision GetRayCollisionSphere(Ray ray, Vector3 center, float radius);\n// Get collision info between ray and box\nRayCollision GetRayCollisionBox(Ray ray, BoundingBox box);\n// Get collision info between ray and mesh\nRayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform);\n// Get collision info between ray and triangle\nRayCollision GetRayCollisionTriangle(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3);\n// Get collision info between ray and quad\nRayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "get_collision() => (see signature for examples)=>rl.Rectangle|rl.RayCollision",
 		},
 	},
 	{
@@ -5377,7 +5226,7 @@ var GgBuiltins = []*Builtin{
 					s = strings.TrimLeft(s, "./")
 				}
 				fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
-				if err != nil {
+				if err == nil {
 					ext := filepath.Ext(s)
 					music := rl.LoadMusicStreamFromMemory(ext, fileData, int32(len(fileData)))
 					return NewGoObj(music)
@@ -5524,10 +5373,11 @@ var GgBuiltins = []*Builtin{
 					s = strings.TrimLeft(s, "./")
 				}
 				fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
-				if err != nil {
+				if err == nil {
 					ext := filepath.Ext(s)
 					wav := rl.LoadWaveFromMemory(ext, fileData, int32(len(fileData)))
 					sound := rl.LoadSoundFromWave(wav)
+					rl.UnloadWave(wav)
 					return NewGoObj(sound)
 				}
 			}
@@ -5651,13 +5501,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`load_model` loads a model",
-			signature: "load_model(filename_or_mesh: str|rl.Mesh) -> rl.Model\n" +
-				"// Load model from files (meshes and materials)\n" +
-				"Model LoadModel(const char *fileName);\n" +
-				"// Load model from generated mesh (default material)\n" +
-				"Model LoadModelFromMesh(Mesh mesh);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "load_model()",
+			signature:   "load_model(filename_or_mesh: str|rl.Mesh) -> rl.Model\n// Load model from files (meshes and materials)\nModel LoadModel(const char *fileName);\n// Load model from generated mesh (default material)\nModel LoadModelFromMesh(Mesh mesh);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "load_model()",
 		},
 	},
 	{
@@ -5674,11 +5520,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`is_model_ready` returns true if the model is ready",
-			signature: "is_model_ready(model: rl.Model) -> bool\n" +
-				"// Check if a model is valid (loaded in GPU, VAO/VBOs)\n" +
-				"bool IsModelValid(Model model);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "is_model_ready()",
+			signature:   "is_model_ready(model: rl.Model) -> bool\n// Check if a model is valid (loaded in GPU, VAO/VBOs)\nbool IsModelValid(Model model);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "is_model_ready()",
 		},
 	},
 	{
@@ -5700,13 +5544,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`get_bounding_box` returns the model/mesh's bounding box",
-			signature: "get_bounding_box(model: rl.Model|rl.Mesh) -> rl.BoundingBox\n" +
-				"// Compute model bounding box limits (considers all meshes)\n" +
-				"BoundingBox GetModelBoundingBox(Model model);" +
-				"// Compute mesh bounding box limits\n" +
-				"BoundingBox GetMeshBoundingBox(Mesh mesh);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "get_bounding_box()",
+			signature:   "get_bounding_box(model: rl.Model|rl.Mesh) -> rl.BoundingBox\n// Compute model bounding box limits (considers all meshes)\nBoundingBox GetModelBoundingBox(Model model);// Compute mesh bounding box limits\nBoundingBox GetMeshBoundingBox(Mesh mesh);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "get_bounding_box()",
 		},
 	},
 	{
@@ -5766,17 +5606,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_model` draws the model",
-			signature: "draw_model(model: rl.Model) -> null\n" +
-				"// Draw a model (with texture if set)\n" +
-				"void DrawModel(Model model, Vector3 position, float scale, Color tint);\n" +
-				"// Draw a model with extended parameters\n" +
-				"void DrawModelEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint);\n" +
-				"// Draw a model wires (with texture if set)\n" +
-				"void DrawModelWires(Model model, Vector3 position, float scale, Color tint);\n" +
-				"// Draw a model wires (with texture if set) with extended parameters\n" +
-				"void DrawModelWiresEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_model()",
+			signature:   "draw_model(model: rl.Model) -> null\n// Draw a model (with texture if set)\nvoid DrawModel(Model model, Vector3 position, float scale, Color tint);\n// Draw a model with extended parameters\nvoid DrawModelEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint);\n// Draw a model wires (with texture if set)\nvoid DrawModelWires(Model model, Vector3 position, float scale, Color tint);\n// Draw a model wires (with texture if set) with extended parameters\nvoid DrawModelWiresEx(Model model, Vector3 position, Vector3 rotationAxis, float rotationAngle, Vector3 scale, Color tint);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_model()",
 		},
 	},
 	{
@@ -5798,11 +5630,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_bounding_box` draws a bounding box",
-			signature: "draw_bounding_box(bounding_box: rl.BoundingBox, color: color) -> null\n" +
-				"// Draw bounding box (wires)\n" +
-				"void DrawBoundingBox(BoundingBox box, Color color);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_bounding_box()",
+			signature:   "draw_bounding_box(bounding_box: rl.BoundingBox, color: color) -> null\n// Draw bounding box (wires)\nvoid DrawBoundingBox(BoundingBox box, Color color);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_bounding_box()",
 		},
 	},
 	{
@@ -5886,15 +5716,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_billboard` draws a bounding box",
-			signature: "draw_billboard(camera: rl.Camera, texture: rl.Texture2D, position: rl.Vector3, scale: float, tint: color) -> null\n" +
-				"// Draw a billboard texture\n" +
-				"void DrawBillboard(Camera camera, Texture2D texture, Vector3 position, float scale, Color tint);\n" +
-				"// Draw a billboard texture defined by source\n" +
-				"void DrawBillboardRec(Camera camera, Texture2D texture, Rectangle source, Vector3 position, Vector2 size, Color tint);\n" +
-				"// Draw a billboard texture defined by source and rotation\n" +
-				"void DrawBillboardPro(Camera camera, Texture2D texture, Rectangle source, Vector3 position, Vector3 up, Vector2 size, Vector2 origin, float rotation, Color tint);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_billboard()",
+			signature:   "draw_billboard(camera: rl.Camera, texture: rl.Texture2D, position: rl.Vector3, scale: float, tint: color) -> null\n// Draw a billboard texture\nvoid DrawBillboard(Camera camera, Texture2D texture, Vector3 position, float scale, Color tint);\n// Draw a billboard texture defined by source\nvoid DrawBillboardRec(Camera camera, Texture2D texture, Rectangle source, Vector3 position, Vector2 size, Color tint);\n// Draw a billboard texture defined by source and rotation\nvoid DrawBillboardPro(Camera camera, Texture2D texture, Rectangle source, Vector3 position, Vector3 up, Vector2 size, Vector2 origin, float rotation, Color tint);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_billboard()",
 		},
 	},
 	{
@@ -5917,11 +5741,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`upload_mesh` uploads mesh vertex data",
-			signature: "upload_mesh(mesh: rl.Mesh, dynamic: bool) -> null\n" +
-				"// Upload mesh vertex data in GPU and provide VAO/VBO ids\n" +
-				"void UploadMesh(Mesh *mesh, bool dynamic);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "upload_mesh()",
+			signature:   "upload_mesh(mesh: rl.Mesh, dynamic: bool) -> null\n// Upload mesh vertex data in GPU and provide VAO/VBO ids\nvoid UploadMesh(Mesh *mesh, bool dynamic);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "upload_mesh()",
 		},
 	},
 	{
@@ -5969,13 +5791,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`draw_mesh` draws the mesh or multiple mesh instances with material and different transforms",
-			signature: "draw_mesh(mesh: rl.Mesh, material: rl.Material, transform: rl.Matrix) -> null\n" +
-				"// Draw a 3d mesh with material and transform\n" +
-				"void DrawMesh(Mesh mesh, Material material, Matrix transform);\n" +
-				"// Draw multiple mesh instances with material and different transforms\n" +
-				"void DrawMeshInstanced(Mesh mesh, Material material, const Matrix *transforms, int instances);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "draw_mesh()",
+			signature:   "draw_mesh(mesh: rl.Mesh, material: rl.Material, transform: rl.Matrix) -> null\n// Draw a 3d mesh with material and transform\nvoid DrawMesh(Mesh mesh, Material material, Matrix transform);\n// Draw multiple mesh instances with material and different transforms\nvoid DrawMeshInstanced(Mesh mesh, Material material, const Matrix *transforms, int instances);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "draw_mesh()",
 		},
 	},
 	{
@@ -5998,11 +5816,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`export_mesh` exports the mesh as an obj file",
-			signature: "export_mesh(mesh: rl.Mesh, filename: str) -> null\n" +
-				"// Export mesh data to file, returns true on success\n" +
-				"bool ExportMesh(Mesh mesh, const char *fileName);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "export_mesh()",
+			signature:   "export_mesh(mesh: rl.Mesh, filename: str) -> null\n// Export mesh data to file, returns true on success\nbool ExportMesh(Mesh mesh, const char *fileName);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "export_mesh()",
 		},
 	},
 	{
@@ -6024,11 +5840,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_poly` generates poly mesh",
-			signature: "gen_mesh_poly(sides: int, radius: float) -> rl.Mesh\n" +
-				"// Generate polygonal mesh\n" +
-				"Mesh GenMeshPoly(int sides, float radius);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_poly()",
+			signature:   "gen_mesh_poly(sides: int, radius: float) -> rl.Mesh\n// Generate polygonal mesh\nMesh GenMeshPoly(int sides, float radius);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_poly()",
 		},
 	},
 	{
@@ -6058,11 +5872,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_plane` generates plane mesh",
-			signature: "gen_mesh_plane(width: float, height: float, res_x: int, res_z: int) -> rl.Mesh\n" +
-				"// Generate plane mesh (with subdivisions)\n" +
-				"Mesh GenMeshPlane(float width, float length, int resX, int resZ);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_plane()",
+			signature:   "gen_mesh_plane(width: float, height: float, res_x: int, res_z: int) -> rl.Mesh\n// Generate plane mesh (with subdivisions)\nMesh GenMeshPlane(float width, float length, int resX, int resZ);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_plane()",
 		},
 	},
 	{
@@ -6088,11 +5900,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_cube` generates cube mesh",
-			signature: "gen_mesh_cube(width: float, height: float, length: float) -> rl.Mesh\n" +
-				"// Generate cuboid mesh\n" +
-				"Mesh GenMeshCube(float width, float height, float length);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_cube()",
+			signature:   "gen_mesh_cube(width: float, height: float, length: float) -> rl.Mesh\n// Generate cuboid mesh\nMesh GenMeshCube(float width, float height, float length);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_cube()",
 		},
 	},
 	{
@@ -6118,11 +5928,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_sphere` generates sphere mesh",
-			signature: "gen_mesh_sphere(radius: float, rings: int, slices: int) -> rl.Mesh\n" +
-				"// Generate sphere mesh (standard sphere)\n" +
-				"Mesh GenMeshSphere(float radius, int rings, int slices);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_sphere()",
+			signature:   "gen_mesh_sphere(radius: float, rings: int, slices: int) -> rl.Mesh\n// Generate sphere mesh (standard sphere)\nMesh GenMeshSphere(float radius, int rings, int slices);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_sphere()",
 		},
 	},
 	{
@@ -6148,11 +5956,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_hemi_sphere` generates half-sphere mesh (no bottom)",
-			signature: "gen_mesh_hemi_sphere(radius: float, rings: int, slices: int) -> rl.Mesh\n" +
-				"// Generate half-sphere mesh (no bottom cap)\n" +
-				"Mesh GenMeshHemiSphere(float radius, int rings, int slices);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_hemi_sphere()",
+			signature:   "gen_mesh_hemi_sphere(radius: float, rings: int, slices: int) -> rl.Mesh\n// Generate half-sphere mesh (no bottom cap)\nMesh GenMeshHemiSphere(float radius, int rings, int slices);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_hemi_sphere()",
 		},
 	},
 	{
@@ -6178,11 +5984,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_cylinder` generates cylinder mesh",
-			signature: "gen_mesh_cylinder(radius: float, height: float, slices: int) -> rl.Mesh\n" +
-				"// Generate cylinder mesh\n" +
-				"Mesh GenMeshCylinder(float radius, float height, int slices);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_cylinder()",
+			signature:   "gen_mesh_cylinder(radius: float, height: float, slices: int) -> rl.Mesh\n// Generate cylinder mesh\nMesh GenMeshCylinder(float radius, float height, int slices);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_cylinder()",
 		},
 	},
 	{
@@ -6208,11 +6012,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_cone` generates cone/pyramid mesh",
-			signature: "gen_mesh_cone(radius: float, height: float, slices: int) -> rl.Mesh\n" +
-				"// Generate cone/pyramid mesh\n" +
-				"Mesh GenMeshCone(float radius, float height, int slices);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_cone()",
+			signature:   "gen_mesh_cone(radius: float, height: float, slices: int) -> rl.Mesh\n// Generate cone/pyramid mesh\nMesh GenMeshCone(float radius, float height, int slices);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_cone()",
 		},
 	},
 	{
@@ -6242,11 +6044,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_torus` generates torus mesh",
-			signature: "gen_mesh_torus(radius: float, size: float, rad_seg: int, sides: int) -> rl.Mesh\n" +
-				"// Generate torus mesh\n" +
-				"Mesh GenMeshTorus(float radius, float size, int radSeg, int sides);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_torus()",
+			signature:   "gen_mesh_torus(radius: float, size: float, rad_seg: int, sides: int) -> rl.Mesh\n// Generate torus mesh\nMesh GenMeshTorus(float radius, float size, int radSeg, int sides);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_torus()",
 		},
 	},
 	{
@@ -6276,11 +6076,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_knot` generates trefoil knot mesh",
-			signature: "gen_mesh_knot(radius: float, size: float, rad_seg: int, sides: int) -> rl.Mesh\n" +
-				"// Generate trefoil knot mesh\n" +
-				"Mesh GenMeshKnot(float radius, float size, int radSeg, int sides);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_knot()",
+			signature:   "gen_mesh_knot(radius: float, size: float, rad_seg: int, sides: int) -> rl.Mesh\n// Generate trefoil knot mesh\nMesh GenMeshKnot(float radius, float size, int radSeg, int sides);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_knot()",
 		},
 	},
 	{
@@ -6302,11 +6100,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_heightmap` generates heightmap mesh from image data",
-			signature: "gen_mesh_heightmap(heightmap: rl.Image, size: rl.Vector3) -> rl.Mesh\n" +
-				"// Generate heightmap mesh from image data\n" +
-				"Mesh GenMeshHeightmap(Image heightmap, Vector3 size);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_heightmap()",
+			signature:   "gen_mesh_heightmap(heightmap: rl.Image, size: rl.Vector3) -> rl.Mesh\n// Generate heightmap mesh from image data\nMesh GenMeshHeightmap(Image heightmap, Vector3 size);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_heightmap()",
 		},
 	},
 	{
@@ -6328,11 +6124,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`gen_mesh_cubicmap` generates cube based map mesh from image data",
-			signature: "gen_mesh_cubicmap(cubicmap: rl.Image, size: rl.Vector3) -> rl.Mesh\n" +
-				"// Generate cubes-based map mesh from image data\n" +
-				"Mesh GenMeshCubicmap(Image cubicmap, Vector3 cubeSize);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "gen_mesh_cubicmap()",
+			signature:   "gen_mesh_cubicmap(cubicmap: rl.Image, size: rl.Vector3) -> rl.Mesh\n// Generate cubes-based map mesh from image data\nMesh GenMeshCubicmap(Image cubicmap, Vector3 cubeSize);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "gen_mesh_cubicmap()",
 		},
 	},
 	{
@@ -6355,11 +6149,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`load_materials` loads materials from model file (.MTL)",
-			signature: "load_materials(filename: str) -> list[rl.Material]\n" +
-				"// Load materials from model file\n" +
-				"Material *LoadMaterials(const char *fileName, int *materialCount);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "load_materials()",
+			signature:   "load_materials(filename: str) -> list[rl.Material]\n// Load materials from model file\nMaterial *LoadMaterials(const char *fileName, int *materialCount);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "load_materials()",
 		},
 	},
 	{
@@ -6373,11 +6165,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`load_material_default` loads default material (supports: DIFFUSE, SPECULAR, NORMAL maps)",
-			signature: "load_material_default() -> rl.Material\n" +
-				"// Load default material (Supports: DIFFUSE, SPECULAR, NORMAL maps)\n" +
-				"Material LoadMaterialDefault(void);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "load_material_default()",
+			signature:   "load_material_default() -> rl.Material\n// Load default material (Supports: DIFFUSE, SPECULAR, NORMAL maps)\nMaterial LoadMaterialDefault(void);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "load_material_default()",
 		},
 	},
 	{
@@ -6424,11 +6214,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`set_material_texture` sets texture for a material map type",
-			signature: "set_material_texture(material: rl.Material, map_type: int, texture: rl.Texture2D) -> null\n" +
-				"// Set texture for a material map type (MATERIAL_MAP_DIFFUSE, MATERIAL_MAP_SPECULAR...)\n" +
-				"void SetMaterialTexture(Material *material, int mapType, Texture2D texture);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "set_material_texture()",
+			signature:   "set_material_texture(material: rl.Material, map_type: int, texture: rl.Texture2D) -> null\n// Set texture for a material map type (MATERIAL_MAP_DIFFUSE, MATERIAL_MAP_SPECULAR...)\nvoid SetMaterialTexture(Material *material, int mapType, Texture2D texture);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "set_material_texture()",
 		},
 	},
 	{
@@ -6455,11 +6243,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`set_model_mesh_material` sets material for mesh",
-			signature: "set_model_mesh_material(model: rl.Model, mesh_id: int, material_id: int) -> null\n" +
-				"// Set material for a mesh\n" +
-				"void SetModelMeshMaterial(Model *model, int meshId, int materialId);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "set_model_mesh_material()",
+			signature:   "set_model_mesh_material(model: rl.Model, mesh_id: int, material_id: int) -> null\n// Set material for a mesh\nvoid SetModelMeshMaterial(Model *model, int meshId, int materialId);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "set_model_mesh_material()",
 		},
 	},
 	{
@@ -6482,11 +6268,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`load_model_animations` loads model animations from file",
-			signature: "load_model_animations(filename: str) -> list[rl.ModelAnimation]\n" +
-				"// Load model animations from file\n" +
-				"ModelAnimation *LoadModelAnimations(const char *fileName, int *animCount);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "load_model_animations()",
+			signature:   "load_model_animations(filename: str) -> list[rl.ModelAnimation]\n// Load model animations from file\nModelAnimation *LoadModelAnimations(const char *fileName, int *animCount);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "load_model_animations()",
 		},
 	},
 	{
@@ -6513,11 +6297,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`update_model_animations` updates model animation pose",
-			signature: "update_model_animations(model: rl.Model, model_animation: rl.ModelAnimation, frame: int) -> null\n" +
-				"// Update model animation pose (CPU)\n" +
-				"void UpdateModelAnimation(Model model, ModelAnimation anim, int frame);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "update_model_animations()",
+			signature:   "update_model_animations(model: rl.Model, model_animation: rl.ModelAnimation, frame: int) -> null\n// Update model animation pose (CPU)\nvoid UpdateModelAnimation(Model model, ModelAnimation anim, int frame);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "update_model_animations()",
 		},
 	},
 	{
@@ -6539,11 +6321,9 @@ var GgBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`is_model_animation_valid` returns true if model animation skeleon matches",
-			signature: "is_model_animation_valid(model: rl.Model, model_animation: rl.ModelAnimation) -> bool\n" +
-				"// Check model animation skeleton match\n" +
-				"bool IsModelAnimationValid(Model model, ModelAnimation anim);",
-			errors:  "InvalidArgCount,PositionalType",
-			example: "is_model_animation_valid()",
+			signature:   "is_model_animation_valid(model: rl.Model, model_animation: rl.ModelAnimation) -> bool\n// Check model animation skeleton match\nbool IsModelAnimationValid(Model model, ModelAnimation anim);",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "is_model_animation_valid()",
 		},
 	},
 	{

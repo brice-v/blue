@@ -14,7 +14,7 @@ fun load_file(filepath) {
     ## INTEGER, STRING, ... depending on the file's top-level value)
     ##
     ## load_file(filepath: str) -> any(parsed json value)
-    __load_file(filepath).from_json()
+    __load_file(filepath, true)
 }
 
 val __dump_config = _dump_config;

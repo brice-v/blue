@@ -49,7 +49,53 @@ var (
 	interruptOnce sync.Once
 	shutdownMu    sync.Mutex
 	shutdownApps  = map[*fiber.App]struct{}{}
+
+	htmlToMarkdownOnce sync.Once
+	htmlToMarkdownConv *converter.Converter
+
+	sanitizePolicyOnce  sync.Once
+	sanitizePolicy      *bluemonday.Policy
+	sanitizeCodeClassRe *regexp.Regexp
+
+	htmlMinifierOnce sync.Once
+	htmlMinifier     *minify.M
 )
+
+func sharedHtmlToMarkdownConverter() *converter.Converter {
+	htmlToMarkdownOnce.Do(func() {
+		htmlToMarkdownConv = converter.NewConverter(
+			converter.WithPlugins(
+				base.NewBasePlugin(),
+				commonmark.NewCommonmarkPlugin(),
+				table.NewTablePlugin(),
+				strikethrough.NewStrikethroughPlugin(),
+			),
+		)
+	})
+	return htmlToMarkdownConv
+}
+
+func sharedSanitizePolicy() *bluemonday.Policy {
+	sanitizePolicyOnce.Do(func() {
+		sanitizeCodeClassRe = regexp.MustCompile("^language-[a-zA-Z0-9]+$")
+		p := bluemonday.UGCPolicy()
+		p.AllowAttrs("class").Matching(sanitizeCodeClassRe).OnElements("code")
+		sanitizePolicy = p
+	})
+	return sanitizePolicy
+}
+
+func sharedHtmlMinifier() *minify.M {
+	htmlMinifierOnce.Do(func() {
+		m := minify.New()
+		m.Add("text/html", &html.Minifier{
+			KeepWhitespace:   true,
+			KeepDocumentTags: true,
+		})
+		htmlMinifier = m
+	})
+	return htmlMinifier
+}
 
 func listenForInterrupts() {
 	interruptOnce.Do(func() {
@@ -156,7 +202,7 @@ func sendObject(obj, value Object) Object {
 }
 
 func getMapValueByString(m *Map, key string) (Object, bool) {
-	pair, ok := m.Pairs.Get(HashKey{Type: STRING_OBJ, Value: HashObject(&Stringo{Value: key})})
+	pair, ok := m.GetStrKey(key)
 	if !ok {
 		return nil, false
 	}
@@ -1235,14 +1281,7 @@ var HttpBuiltins = []*Builtin{
 			}
 			htmlString := args[0].(*Stringo).Value
 			domain := args[1].(*Stringo).Value
-			conv := converter.NewConverter(
-				converter.WithPlugins(
-					base.NewBasePlugin(),
-					commonmark.NewCommonmarkPlugin(),
-					table.NewTablePlugin(),
-					strikethrough.NewStrikethroughPlugin(),
-				),
-			)
+			conv := sharedHtmlToMarkdownConverter()
 			var markdown string
 			if domain == "" {
 				m, err := conv.ConvertString(htmlString)
@@ -1286,18 +1325,10 @@ var HttpBuiltins = []*Builtin{
 			shouldMinify := args[2].(*Boolean).Value
 			htmlContent := bs
 			if shouldSanitize {
-				p := bluemonday.UGCPolicy()
-				// allow code to still get syntax highlighting
-				p.AllowAttrs("class").Matching(regexp.MustCompile("^language-[a-zA-Z0-9]+$")).OnElements("code")
-				htmlContent = p.SanitizeBytes(htmlContent)
+				htmlContent = sharedSanitizePolicy().SanitizeBytes(htmlContent)
 			}
 			if shouldMinify {
-				m := minify.New()
-				m.Add("text/html", &html.Minifier{
-					KeepWhitespace:   true,
-					KeepDocumentTags: true,
-				})
-				htmlContent1, err := m.Bytes("text/html", htmlContent)
+				htmlContent1, err := sharedHtmlMinifier().Bytes("text/html", htmlContent)
 				if err != nil {
 					return newError("`sanitize_and_minify` error: %s", err.Error())
 				}

@@ -35,8 +35,7 @@ val __plot_contour = _plot_contour;
 val __plot_align = _plot_align;
 val __plot_time_x = _plot_time_x;
 val __plot_function = _plot_function;
-
-from ui import { window, row, canvas_image }
+val __plot_render_to_ui = _plot_render_to_ui;
 
 fun new() {
     ##std:this,__plot_new
@@ -155,7 +154,7 @@ fun new() {
     };
     this.render_to_ui = fun(format='png', width=6.0, height=4.0) {
         val rendered = __plot_render(this._figure, format, width, height);
-        window(content=row([canvas_image(rendered)]));
+        __plot_render_to_ui(rendered);
     };
     this.save = fun(path, width=6.0, height=4.0) {
         ##std:this,__plot_save

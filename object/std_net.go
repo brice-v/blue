@@ -2,10 +2,114 @@ package object
 
 import (
 	"bufio"
-	"bytes"
 	"net"
 	"strings"
+	"sync"
+	"unsafe"
 )
+
+type netConnReader struct {
+	mu sync.Mutex
+	r  *bufio.Reader
+}
+
+var netReaders = struct {
+	sync.Mutex
+	m map[net.Conn]*netConnReader
+}{m: make(map[net.Conn]*netConnReader)}
+
+func netReaderFor(conn net.Conn) *netConnReader {
+	netReaders.Lock()
+	defer netReaders.Unlock()
+	r := netReaders.m[conn]
+	if r == nil {
+		r = &netConnReader{r: bufio.NewReader(conn)}
+		netReaders.m[conn] = r
+	}
+	return r
+}
+
+func removeNetReader(conn net.Conn) {
+	netReaders.Lock()
+	delete(netReaders.m, conn)
+	netReaders.Unlock()
+}
+
+func readNetBytes(r *bufio.Reader, buf []byte) (int, error) {
+	n := r.Buffered()
+	if n == 0 {
+		return r.Read(buf)
+	}
+	if n > len(buf) {
+		n = len(buf)
+	}
+	read, _ := r.Read(buf[:n])
+	if read == len(buf) {
+		return read, nil
+	}
+	rest, err := r.Read(buf[read:])
+	return read + rest, err
+}
+
+func stringBytesNoCopy(s string) []byte {
+	if len(s) == 0 {
+		return nil
+	}
+	return unsafe.Slice(unsafe.StringData(s), len(s))
+}
+
+func writeNetWithEnd(conn net.Conn, payload []byte, appendByte byte) Object {
+	var end [1]byte
+	end[0] = appendByte
+	if len(payload) == 0 {
+		n, err := conn.Write(end[:])
+		if err != nil {
+			return newError("`net_write` error: %s", err.Error())
+		}
+		if n != 1 {
+			return newError("`net_write` error: did not write the entire length got=%d, want=%d", n, 1)
+		}
+		return NULL
+	}
+	want := len(payload) + 1
+	bufs := net.Buffers{payload, end[:]}
+	n, err := bufs.WriteTo(conn)
+	if err != nil {
+		return newError("`net_write` error: %s", err.Error())
+	}
+	if n != int64(want) {
+		return newError("`net_write` error: did not write the entire length got=%d, want=%d", n, want)
+	}
+	return NULL
+}
+
+func writeNetValue(conn net.Conn, value Object, appendByte byte, hasAppendByte bool) Object {
+	if hasAppendByte {
+		if s, ok := value.(*Stringo); ok {
+			return writeNetWithEnd(conn, stringBytesNoCopy(s.Value), appendByte)
+		}
+		return writeNetWithEnd(conn, value.(*Bytes).Value, appendByte)
+	}
+	if s, ok := value.(*Stringo); ok {
+		n, err := conn.Write(stringBytesNoCopy(s.Value))
+		if err != nil {
+			return newError("`net_write` error: %s", err.Error())
+		}
+		if n != len(s.Value) {
+			return newError("`net_write` error: did not write the entire length got=%d, want=%d", n, len(s.Value))
+		}
+		return NULL
+	}
+	bs := value.(*Bytes).Value
+	n, err := conn.Write(bs)
+	if err != nil {
+		return newError("`net_write` error: %s", err.Error())
+	}
+	if n != len(bs) {
+		return newError("`net_write` error: did not write the entire length got=%d, want=%d", n, len(bs))
+	}
+	return NULL
+}
 
 var NetBuiltins = []*Builtin{
 	{
@@ -35,10 +139,9 @@ var NetBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`connect` connects to the given transport://addr:port",
-			signature: `connect(transport: str('tcp'|'tcp4'|'tcp6'|'udp'|'udp4'|'udp6'|'ip'|'ip4'|'ip6'|'unix'|'unixgram'|'unixpacket')='tcp',
-		addr: str='localhost', port: str='18650') -> {t: 'net', v: GoObj[net.Conn]}`,
-			errors:  "InvalidArgCount,PositionalType,CustomError",
-			example: "connect() => {t: 'net', v: GoObj[net.Conn]}",
+			signature:   "connect(transport: str('tcp'|'tcp4'|'tcp6'|'udp'|'udp4'|'udp6'|'ip'|'ip4'|'ip6'|'unix'|'unixgram'|'unixpacket')='tcp',\n\t\taddr: str='localhost', port: str='18650') -> {t: 'net', v: GoObj[net.Conn]}",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "connect() => {t: 'net', v: GoObj[net.Conn]}",
 		},
 	},
 	{
@@ -79,10 +182,9 @@ var NetBuiltins = []*Builtin{
 		},
 		help: helpStrArgs{
 			explanation: "`listen` listens for connections on the given transport://addr:port",
-			signature: `listen(transport: str('tcp'|'tcp4'|'tcp6'|'udp'|'udp4'|'udp6'|'ip'|'ip4'|'ip6'|'unix'|'unixgram'|'unixpacket')='tcp',
-		addr: str='localhost', port: str='18650') -> {t: 'net/tcp'|'net/udp', v: GoObj[net.Listener]|GoObj[*net.UDPConn]}`,
-			errors:  "InvalidArgCount,PositionalType,CustomError",
-			example: "listen() => {t: 'net/tcp', v: GoObj[net.Listener]}",
+			signature:   "listen(transport: str('tcp'|'tcp4'|'tcp6'|'udp'|'udp4'|'udp6'|'ip'|'ip4'|'ip6'|'unix'|'unixgram'|'unixpacket')='tcp',\n\t\taddr: str='localhost', port: str='18650') -> {t: 'net/tcp'|'net/udp', v: GoObj[net.Listener]|GoObj[*net.UDPConn]}",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "listen() => {t: 'net/tcp', v: GoObj[net.Listener]}",
 		},
 	},
 	{
@@ -130,6 +232,7 @@ var NetBuiltins = []*Builtin{
 				if !ok {
 					return newPositionalTypeErrorForGoObj("net_close", 1, "*net.UDPConn", args[0])
 				}
+				removeNetReader(c.Value)
 				err := c.Value.Close()
 				if err != nil {
 					return newError("`net_close` error: %s", err.Error())
@@ -148,6 +251,7 @@ var NetBuiltins = []*Builtin{
 				if !ok {
 					return newPositionalTypeErrorForGoObj("net_close", 1, "net.Conn", args[0])
 				}
+				removeNetReader(conn.Value)
 				err := conn.Value.Close()
 				if err != nil {
 					return newError("`net_close` error: %s", err.Error())
@@ -204,7 +308,10 @@ var NetBuiltins = []*Builtin{
 					return newError("`net_read` error: len must not be 0")
 				}
 				buf := make([]byte, bufLen)
-				readLen, err := bufio.NewReader(conn).Read(buf)
+				r := netReaderFor(conn)
+				r.mu.Lock()
+				readLen, err := readNetBytes(r.r, buf)
+				r.mu.Unlock()
 				if err != nil {
 					return newError("`net_read` error: %s", err.Error())
 				}
@@ -225,9 +332,12 @@ var NetBuiltins = []*Builtin{
 				if len(endByteString) != 1 {
 					return newError("`net_read` error: end byte given was not length 1, got=%d", len(endByteString))
 				}
-				endByte = []byte(endByteString)[0]
+				endByte = endByteString[0]
 			}
-			s, err := bufio.NewReader(conn).ReadString(endByte)
+			r := netReaderFor(conn)
+			r.mu.Lock()
+			s, err := r.r.ReadString(endByte)
+			r.mu.Unlock()
 			if err != nil {
 				return newError("`net_read` error: %s", err.Error())
 			}
@@ -273,49 +383,17 @@ var NetBuiltins = []*Builtin{
 				}
 				conn = c.Value
 			}
-			var appendByte *byte = nil
+			var appendByte byte
+			hasAppendByte := false
 			if len(args) == 4 && args[3].Type() == STRING_OBJ {
 				endByteString := args[3].(*Stringo).Value
 				if len(endByteString) != 1 {
 					return newError("`net_read` error: end byte given was not length 1, got=%d", len(endByteString))
 				}
-				appendByte = &[]byte(endByteString)[0]
+				appendByte = endByteString[0]
+				hasAppendByte = true
 			}
-			buf := bytes.Buffer{}
-			if args[2].Type() == STRING_OBJ {
-				s := args[2].(*Stringo).Value
-				n, err := buf.WriteString(s)
-				if err != nil {
-					return newError("`net_write` error: failed writing to internal buffer. %s", err.Error())
-				}
-				if n != len(s) {
-					return newError("`net_write` error: failed writing string of len %d to internal buffer, wrote=%d", len(s), n)
-				}
-			} else {
-				bs := args[2].(*Bytes).Value
-				n, err := buf.Write(bs)
-				if err != nil {
-					return newError("`net_write` error: failed writing to internal buffer. %s", err.Error())
-				}
-				if n != len(bs) {
-					return newError("`net_write` error: failed writing bytes of len %d to internal buffer, wrote=%d", len(bs), n)
-				}
-			}
-			if appendByte != nil {
-				err := buf.WriteByte(*appendByte)
-				if err != nil {
-					return newError("`net_write` error: failed writing end byte %#+v to internal buffer. %s", *appendByte, err.Error())
-				}
-			}
-			bs := buf.Bytes()
-			n, err := conn.Write(bs)
-			if err != nil {
-				return newError("`net_write` error: %s", err.Error())
-			}
-			if n != len(bs) {
-				return newError("`net_write` error: did not write the entire length got=%d, want=%d", n, len(bs))
-			}
-			return NULL
+			return writeNetValue(conn, args[2], appendByte, hasAppendByte)
 		},
 		help: helpStrArgs{
 			explanation: "`net_write` writes the string/bytes on the given connection in full or to the end_byte (default null)",

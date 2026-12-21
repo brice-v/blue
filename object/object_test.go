@@ -1,17 +1,19 @@
 package object
 
 import (
+	"blue/ml"
+	"blue/object/wazm"
+	"bytes"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"math"
 	"math/big"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"unsafe"
-
-	"blue/ml"
-
-	"github.com/shopspring/decimal"
 )
 
 func TestStringHashKey(t *testing.T) {
@@ -312,7 +314,218 @@ func TestHashObjectBooleanNull(t *testing.T) {
 		t.Fatalf("NULL hash = %d, want 2", got)
 	}
 }
+func TestCsvDumpFormatsPrimitiveCells(t *testing.T) {
+	dumpFn := csvStreamBuiltinFn(t, "_dump")
+	rows := &List{Elements: []Object{
+		&List{Elements: []Object{
+			&Stringo{Value: "a"},
+			in(42),
+			fl(1.5),
+			fl(2.0),
+			TRUE,
+			NULL,
+			&UInteger{Value: 7},
+		}},
+	}}
+	res := dumpFn(rows, &Stringo{Value: ","}, FALSE)
+	s, ok := res.(*Stringo)
+	if !ok {
+		t.Fatalf("_dump returned %T", res)
+	}
+	want := "a,42,1.5,2.0,true,null,7\n"
+	if s.Value != want {
+		t.Fatalf("_dump = %q, want %q", s.Value, want)
+	}
+}
 
+func TestCsvParseNamedHeaderReusesHashesAndHandlesDuplicates(t *testing.T) {
+	parseFn := csvStreamBuiltinFn(t, "_parse")
+	input := "id,id,name\n1,2,alice\n"
+	res := parseFn(&Stringo{Value: input}, &Stringo{Value: ","}, TRUE, NULL, FALSE, FALSE)
+	list, ok := res.(*List)
+	if !ok || len(list.Elements) != 1 {
+		t.Fatalf("named parse = %s", res.Inspect())
+	}
+	row, ok := list.Elements[0].(*Map)
+	if !ok {
+		t.Fatalf("row is %T, want *Map", list.Elements[0])
+	}
+	if row.Pairs.Len() != 2 {
+		t.Fatalf("duplicate header produced %d pairs, want 2", row.Pairs.Len())
+	}
+	if got := mapGetString(t, row, "id").Inspect(); got != "2" {
+		t.Errorf("duplicate header id = %s, want 2", got)
+	}
+	if got := mapGetString(t, row, "name").Inspect(); got != "alice" {
+		t.Errorf("name = %s, want alice", got)
+	}
+	keys := row.Pairs.Keys
+	if len(keys) != 2 || keys[0].Type != STRING_OBJ {
+		t.Fatalf("unexpected keys %#v", keys)
+	}
+}
+
+func TestCsvDumpLargeMapRowsUseStoreLookup(t *testing.T) {
+	dumpFn := csvStreamBuiltinFn(t, "_dump")
+	row1 := NewMapWithSize(12)
+	row2 := NewMapWithSize(12)
+	for i := range 12 {
+		key := string(rune('a' + i))
+		row1.SetStrKey(key, in(int64(i)))
+		row2.SetStrKey(key, in(int64(i+100)))
+	}
+	rows := &List{Elements: []Object{row1, row2}}
+	res := dumpFn(rows, &Stringo{Value: ","}, FALSE)
+	s, ok := res.(*Stringo)
+	if !ok {
+		t.Fatalf("_dump returned %T", res)
+	}
+	want := "a,b,c,d,e,f,g,h,i,j,k,l\n0,1,2,3,4,5,6,7,8,9,10,11\n100,101,102,103,104,105,106,107,108,109,110,111\n"
+	if s.Value != want {
+		t.Fatalf("_dump large maps = %q, want %q", s.Value, want)
+	}
+}
+func csvStreamBuiltinFn(t *testing.T, name string) BuiltinFunction {
+	t.Helper()
+	for _, b := range CsvBuiltins {
+		if b.Name == name {
+			return b.Fun
+		}
+	}
+	t.Fatalf("csv builtin %q not found", name)
+	return nil
+}
+
+func TestCsvStreamingParseDumpRoundTrip(t *testing.T) {
+	parseFn := csvStreamBuiltinFn(t, "_parse")
+	dumpFn := csvStreamBuiltinFn(t, "_dump")
+	input := "id,name\n1,alice\n2,bob\n3,carol\n"
+	rows := parseFn(&Stringo{Value: input}, &Stringo{Value: ","}, FALSE, NULL, FALSE, FALSE)
+	list, ok := rows.(*List)
+	if !ok || len(list.Elements) != 4 {
+		t.Fatalf("csv parse returned %s", rows.Inspect())
+	}
+	named := parseFn(&Stringo{Value: input}, &Stringo{Value: ","}, TRUE, NULL, FALSE, FALSE)
+	namedList, ok := named.(*List)
+	if !ok || len(namedList.Elements) != 3 {
+		t.Fatalf("named csv parse returned %s", named.Inspect())
+	}
+	for i, want := range []string{"alice", "bob", "carol"} {
+		row, ok := namedList.Elements[i].(*Map)
+		if !ok {
+			t.Fatalf("named row %d is %T", i, namedList.Elements[i])
+		}
+		name, ok := mapGetString(t, row, "name").(*Stringo)
+		if !ok || name.Value != want {
+			t.Fatalf("named row %d name = %s, want %q", i, mapGetString(t, row, "name").Inspect(), want)
+		}
+	}
+	dumped := dumpFn(named, &Stringo{Value: ","}, FALSE)
+	out, ok := dumped.(*Stringo)
+	if !ok || out.Value != input {
+		t.Fatalf("csv dump = %s, want %q", dumped.Inspect(), input)
+	}
+	bad := parseFn(&Stringo{Value: "a,b\n1\n"}, &Stringo{Value: ","}, TRUE, NULL, FALSE, FALSE)
+	if errObj, ok := bad.(*Error); !ok || !strings.Contains(errObj.Message, "parse error") {
+		t.Fatalf("row length mismatch = %s, want error", bad.Inspect())
+	}
+}
+
+func TestCsvParseReadsFileAndDumpValidatesRows(t *testing.T) {
+	parseFn := csvStreamBuiltinFn(t, "_parse")
+	dumpFn := csvStreamBuiltinFn(t, "_dump")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "data.csv")
+	if err := os.WriteFile(path, []byte("a,b\n1,2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res := parseFn(&Stringo{Value: path}, &Stringo{Value: ","}, FALSE, NULL, FALSE, FALSE)
+	list, ok := res.(*List)
+	if !ok || len(list.Elements) != 2 {
+		t.Fatalf("csv parse from file returned %s", res.Inspect())
+	}
+	badRows := &List{Elements: []Object{
+		&List{Elements: []Object{&Stringo{Value: "a"}}},
+		&Stringo{Value: "not a row"},
+	}}
+	badDump := dumpFn(badRows, &Stringo{Value: ","}, FALSE)
+	if _, ok := badDump.(*Error); !ok {
+		t.Fatalf("csv dump invalid rows = %s, want error", badDump.Inspect())
+	}
+}
+func TestReadWasmBytesReadsFileAndErrorsMissing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "module.wasm")
+	content := []byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0xff}
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := readWasmBytes(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(data, content) {
+		t.Fatalf("readWasmBytes = %v, want %v", data, content)
+	}
+	if _, err := readWasmBytes(filepath.Join(dir, "missing.wasm")); err == nil {
+		t.Fatal("readWasmBytes missing path should error")
+	}
+	emptyPath := filepath.Join(dir, "empty.wasm")
+	if err := os.WriteFile(emptyPath, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	empty, err := readWasmBytes(emptyPath)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("readWasmBytes empty = %v, %v", empty, err)
+	}
+}
+func TestWazmCachesExportedFunctionNamesAndHandles(t *testing.T) {
+	path := filepath.Join("..", "b_test_programs", "wasm_test_files", "add.wasm")
+	data, err := readWasmBytes(path)
+	if err != nil {
+		t.Skipf("wasm test module unavailable: %v", err)
+	}
+	wm, err := wazm.WazmInit(wazm.Config{WasmExe: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if closeErr := wm.Runtime.Close(wm.Ctx); closeErr != nil {
+			t.Errorf("close runtime: %v", closeErr)
+		}
+	}()
+
+	names := wazm.GetFunctions(wm)
+	if !slices.IsSorted(names) || len(names) == 0 {
+		t.Fatalf("GetFunctions = %v, want non-empty sorted names", names)
+	}
+	names2 := wazm.GetFunctions(wm)
+	if !slices.Equal(names, names2) {
+		t.Fatalf("GetFunctions changed between calls: %v vs %v", names, names2)
+	}
+	if !wazm.HasExportedFunction(wm, "add") {
+		t.Fatal("HasExportedFunction(add) = false")
+	}
+	if wazm.HasExportedFunction(wm, "does_not_exist") {
+		t.Fatal("HasExportedFunction(does_not_exist) = true")
+	}
+
+	wm, _, err = wazm.WazmRun(wm)
+	if err != nil {
+		t.Fatalf("WazmRun: %v", err)
+	}
+	fn1 := wazm.GetExportedFunction(wm, "add")
+	fn2 := wazm.GetExportedFunction(wm, "add")
+	if fn1 == nil {
+		t.Fatal("GetExportedFunction(add) = nil")
+	}
+	if fn1 != fn2 {
+		t.Fatal("GetExportedFunction(add) did not return the cached handle")
+	}
+	if wazm.GetExportedFunction(wm, "does_not_exist") != nil {
+		t.Fatal("GetExportedFunction(does_not_exist) should be nil")
+	}
+}
 func TestRuneByteSpanAt(t *testing.T) {
 	s := "aé🙂z"
 	cases := []struct {
@@ -442,7 +655,6 @@ func TestToJSONPrettyDirectFormatting(t *testing.T) {
 		t.Fatalf("empty pretty map = %q", empty.Inspect())
 	}
 }
-
 func TestHashObjectPrimitiveFastPaths(t *testing.T) {
 	if HashObject(&Integer{Value: 42}) != HashObject(NewInteger(42)) {
 		t.Fatal("equal integers hashed differently")
@@ -485,6 +697,47 @@ func TestHashObjectPrimitiveFastPaths(t *testing.T) {
 	pair, ok = m.Get(negZero)
 	if !ok || pair.Value.Inspect() != "updated" {
 		t.Fatalf("updated zero key lookup = %v, %v", pair, ok)
+	}
+}
+
+func TestGetStringUsesSingleRuneWalk(t *testing.T) {
+	get := coreBuiltinFn(t, "_get_")
+	got := get(&Stringo{Value: "aé🙂z"}, NewInteger(2), FALSE)
+	if s, ok := got.(*Stringo); !ok || s.Value != "🙂" {
+		t.Fatalf("_get_ unicode index = %v", got)
+	}
+	for _, idx := range []int64{-1, 4} {
+		out := get(&Stringo{Value: "aé🙂z"}, NewInteger(idx), FALSE)
+		if out.Type() != ERROR_OBJ || !strings.Contains(out.Inspect(), "`_get_` index") {
+			t.Fatalf("_get_ index %d = %v", idx, out)
+		}
+	}
+	withIndex := get(&Stringo{Value: "az"}, NewInteger(1), TRUE)
+	if list, ok := withIndex.(*List); !ok || len(list.Elements) != 2 || list.Elements[0].Inspect() != "1" || list.Elements[1].Inspect() != "z" {
+		t.Fatalf("_get_ with index = %v", withIndex)
+	}
+	getFn := coreBuiltinFn(t, "get")
+	if out := getFn(&Stringo{Value: "aé🙂z"}, NewInteger(-1)); out.Inspect() != "z" {
+		t.Fatalf("get(-1) = %v", out)
+	}
+	if out := getFn(&Stringo{Value: "aé🙂z"}, NewInteger(9), NewString("d")); out.Inspect() != "d" {
+		t.Fatalf("get out of bounds default = %v", out)
+	}
+}
+
+func TestMatchesCachesStringPatterns(t *testing.T) {
+	matches := coreBuiltinFn(t, "matches")
+	for i := range 3 {
+		out := matches(NewString("hello"), NewString("^he"))
+		if out != TRUE {
+			t.Fatalf("matches iteration %d = %v", i, out)
+		}
+	}
+	if out := matches(NewString("hello"), NewString("^ll")); out != FALSE {
+		t.Fatalf("non-match = %v", out)
+	}
+	if out := matches(NewString("hello"), NewString("(")); out.Type() != ERROR_OBJ || !strings.Contains(out.Inspect(), "`matches` error") {
+		t.Fatalf("invalid pattern = %v", out)
 	}
 }
 
@@ -721,45 +974,176 @@ func TestClearSpecialFunctionParameters(t *testing.T) {
 		t.Fatal("special function parameter was not cleared")
 	}
 }
-
-func TestGetStringUsesSingleRuneWalk(t *testing.T) {
-	get := coreBuiltinFn(t, "_get_")
-	got := get(&Stringo{Value: "aé🙂z"}, NewInteger(2), FALSE)
-	if s, ok := got.(*Stringo); !ok || s.Value != "🙂" {
-		t.Fatalf("_get_ unicode index = %v", got)
-	}
-	for _, idx := range []int64{-1, 4} {
-		out := get(&Stringo{Value: "aé🙂z"}, NewInteger(idx), FALSE)
-		if out.Type() != ERROR_OBJ || !strings.Contains(out.Inspect(), "`_get_` index") {
-			t.Fatalf("_get_ index %d = %v", idx, out)
+func findMlBuiltin(t *testing.T, name string) *Builtin {
+	t.Helper()
+	for _, b := range MlBuiltins {
+		if b.Name == name {
+			return b
 		}
 	}
-	withIndex := get(&Stringo{Value: "az"}, NewInteger(1), TRUE)
-	if list, ok := withIndex.(*List); !ok || len(list.Elements) != 2 || list.Elements[0].Inspect() != "1" || list.Elements[1].Inspect() != "z" {
-		t.Fatalf("_get_ with index = %v", withIndex)
-	}
-	getFn := coreBuiltinFn(t, "get")
-	if out := getFn(&Stringo{Value: "aé🙂z"}, NewInteger(-1)); out.Inspect() != "z" {
-		t.Fatalf("get(-1) = %v", out)
-	}
-	if out := getFn(&Stringo{Value: "aé🙂z"}, NewInteger(9), NewString("d")); out.Inspect() != "d" {
-		t.Fatalf("get out of bounds default = %v", out)
+	t.Fatalf("builtin %q not found", name)
+	return nil
+}
+
+func tensorArg(t *testing.T, vals []float32, shape []int, dtype ml.DType) *Tensor {
+	t.Helper()
+	switch dtype {
+	case ml.Float32:
+		return &Tensor{T: newTensorForTest(t, vals, shape)}
+	case ml.Float64:
+		data := make([]float64, len(vals))
+		for i, v := range vals {
+			data[i] = float64(v)
+		}
+		tt, err := ml.NewFloat64Tensor(data, shape, ml.CPU)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Tensor{T: tt}
+	case ml.Int32:
+		data := make([]int32, len(vals))
+		for i, v := range vals {
+			data[i] = int32(v)
+		}
+		tt, err := ml.NewInt32Tensor(data, shape, ml.CPU)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Tensor{T: tt}
+	case ml.Int64:
+		data := make([]int64, len(vals))
+		for i, v := range vals {
+			data[i] = int64(v)
+		}
+		tt, err := ml.NewInt64Tensor(data, shape, ml.CPU)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Tensor{T: tt}
+	case ml.Uint8:
+		data := make([]uint8, len(vals))
+		for i, v := range vals {
+			data[i] = uint8(v)
+		}
+		tt, err := ml.NewUint8Tensor(data, shape, ml.CPU)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Tensor{T: tt}
+	case ml.Bool:
+		data := make([]bool, len(vals))
+		for i, v := range vals {
+			data[i] = v != 0
+		}
+		tt, err := ml.NewBoolTensor(data, shape, ml.CPU)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Tensor{T: tt}
+	default:
+		t.Fatalf("unsupported dtype %s", dtype)
+		return nil
 	}
 }
 
-func TestMatchesCachesStringPatterns(t *testing.T) {
-	matches := coreBuiltinFn(t, "matches")
-	for i := range 3 {
-		out := matches(NewString("hello"), NewString("^he"))
-		if out != TRUE {
-			t.Fatalf("matches iteration %d = %v", i, out)
+func TestTensorBuiltinBuildsAllDTypes(t *testing.T) {
+	tensorBuiltin := findMlBuiltin(t, "_tensor")
+	cases := []struct {
+		name  string
+		data  Object
+		dtype Object
+		want  ml.DType
+	}{
+		{name: "inferred int", data: &List{Elements: []Object{NewInteger(1), NewInteger(2), NewInteger(3), NewInteger(4)}}, dtype: NULL, want: ml.Int64},
+		{name: "inferred bool", data: &List{Elements: []Object{TRUE, FALSE, TRUE, TRUE}}, dtype: NULL, want: ml.Bool},
+		{name: "inferred float", data: &List{Elements: []Object{&Float{Value: 1}, &Integer{Value: 2}, &Float{Value: 3}, &Float{Value: 4}}}, dtype: NULL, want: ml.Float32},
+		{name: "float64", data: &List{Elements: []Object{NewInteger(1), NewInteger(2), NewInteger(3), NewInteger(4)}}, dtype: &Stringo{Value: "float64"}, want: ml.Float64},
+		{name: "int32", data: &List{Elements: []Object{NewInteger(1), NewInteger(2), NewInteger(3), NewInteger(4)}}, dtype: &Stringo{Value: "int32"}, want: ml.Int32},
+		{name: "uint8", data: &List{Elements: []Object{NewInteger(1), NewInteger(2), NewInteger(3), NewInteger(4)}}, dtype: &Stringo{Value: "uint8"}, want: ml.Uint8},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out := tensorBuiltin.Fun(tc.data, tc.dtype, &Stringo{Value: "cpu"}, FALSE)
+			if out.Type() == ERROR_OBJ {
+				t.Fatalf("tensor error: %s", out.Inspect())
+			}
+			got, ok := out.(*Tensor)
+			if !ok {
+				t.Fatalf("got %T, want *Tensor", out)
+			}
+			if got.T.DType() != tc.want {
+				t.Fatalf("dtype = %s, want %s", got.T.DType(), tc.want)
+			}
+			if !slices.Equal(got.T.Shape(), []int{4}) {
+				t.Fatalf("shape = %v, want [4]", got.T.Shape())
+			}
+			switch tc.want {
+			case ml.Bool:
+				if !slices.Equal(got.T.Raw().AsBool(), []bool{true, false, true, true}) {
+					t.Fatalf("bool values = %v", got.T.Raw().AsBool())
+				}
+			case ml.Float64:
+				if !slices.Equal(got.T.Raw().AsFloat64(), []float64{1, 2, 3, 4}) {
+					t.Fatalf("float64 values = %v", got.T.Raw().AsFloat64())
+				}
+			case ml.Int64:
+				if !slices.Equal(got.T.Raw().AsInt64(), []int64{1, 2, 3, 4}) {
+					t.Fatalf("int64 values = %v", got.T.Raw().AsInt64())
+				}
+			}
+		})
+	}
+
+	ragged := tensorBuiltin.Fun(&List{Elements: []Object{
+		&List{Elements: []Object{NewInteger(1)}},
+		&List{Elements: []Object{NewInteger(2), NewInteger(3)}},
+	}}, NULL, &Stringo{Value: "cpu"}, FALSE)
+	if ragged.Type() != ERROR_OBJ {
+		t.Fatalf("ragged list returned %s, want error", ragged.Type())
+	}
+	mixed := tensorBuiltin.Fun(&List{Elements: []Object{NewInteger(1), &List{Elements: []Object{NewInteger(2)}}}}, NULL, &Stringo{Value: "cpu"}, FALSE)
+	if mixed.Type() != ERROR_OBJ {
+		t.Fatalf("mixed nesting returned %s, want error", mixed.Type())
+	}
+}
+
+func TestTensorToListRawDtypes(t *testing.T) {
+	cases := []*Tensor{
+		tensorArg(t, []float32{1, 2}, []int{2}, ml.Bool),
+		tensorArg(t, []float32{1, 2}, []int{2}, ml.Int32),
+		tensorArg(t, []float32{1, 2}, []int{2}, ml.Int64),
+		tensorArg(t, []float32{1, 2}, []int{2}, ml.Uint8),
+		tensorArg(t, []float32{1, 2}, []int{2}, ml.Float32),
+		tensorArg(t, []float32{1, 2}, []int{2}, ml.Float64),
+	}
+	for _, obj := range cases {
+		l, ok := obj.ToList().(*List)
+		if !ok || len(l.Elements) != 2 {
+			t.Fatalf("ToList on %s = %s", obj.T.DType(), obj.Inspect())
 		}
 	}
-	if out := matches(NewString("hello"), NewString("^ll")); out != FALSE {
-		t.Fatalf("non-match = %v", out)
+	big, err := ml.NewInt64Tensor([]int64{1 << 60}, []int{1}, ml.CPU)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if out := matches(NewString("hello"), NewString("(")); out.Type() != ERROR_OBJ || !strings.Contains(out.Inspect(), "`matches` error") {
-		t.Fatalf("invalid pattern = %v", out)
+	l, ok := (&Tensor{T: big}).ToList().(*List)
+	if !ok || len(l.Elements) != 1 {
+		t.Fatal("big int ToList shape mismatch")
+	}
+	f, ok := l.Elements[0].(*Float)
+	if !ok || f.Value != float64(int64(1)<<60) {
+		t.Fatalf("big int ToList = %v, want exact float64", l.Elements[0])
+	}
+	f64, err := ml.NewFloat64Tensor([]float64{math.Pi}, []int{1}, ml.CPU)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fl, ok := (&Tensor{T: f64}).ToList().(*List)
+	if !ok {
+		t.Fatal("float64 ToList not a list")
+	}
+	if got, ok := fl.Elements[0].(*Float); !ok || got.Value != math.Pi {
+		t.Fatalf("float64 ToList = %v, want pi", fl.Elements[0])
 	}
 }
 
@@ -817,5 +1201,71 @@ func TestTensorPropertyAndMethodCache(t *testing.T) {
 	out := sizeProp.(*Builtin).Fun()
 	if got := intListValues(t, out); !slices.Equal(got, []int64{6}) {
 		t.Fatalf("size() after shape change = %v", got)
+	}
+}
+
+func TestNumRawConversionsAndEqual(t *testing.T) {
+	boolT := tensorArg(t, []float32{1, 0, 1}, []int{3}, ml.Bool)
+	if got := tensorToFloat64(boolT.T); !slices.Equal(got, []float64{1, 0, 1}) {
+		t.Fatalf("bool tensorToFloat64 = %v", got)
+	}
+	f64, err := ml.NewFloat64Tensor([]float64{1.25, -2.5}, []int{2}, ml.CPU)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tensorToFloat64(f64); !slices.Equal(got, []float64{1.25, -2.5}) {
+		t.Fatalf("float64 tensorToFloat64 = %v", got)
+	}
+	m := testDense(t, [][]float64{{1, 2}, {3, 4}})
+	mt, err := newTensorFromList2D(&List{Elements: []Object{
+		&List{Elements: []Object{&Float{Value: 1}, &Float{Value: 2}}},
+		&List{Elements: []Object{&Float{Value: 3}, &Float{Value: 4}}},
+	}}, ml.Float32, ml.CPU)
+	if err != nil {
+		t.Fatalf("newTensorFromList2D: %v", err)
+	}
+	if !slices.Equal(mt.Raw().AsFloat32(), []float32{1, 2, 3, 4}) {
+		t.Fatalf("list tensor values = %v", mt.Raw().AsFloat32())
+	}
+	f64m, err := newTensorFromList2D(&List{Elements: []Object{
+		&List{Elements: []Object{&Float{Value: 1}, &Float{Value: 2}}},
+		&List{Elements: []Object{&Float{Value: 3}, &Float{Value: 4}}},
+	}}, ml.Float64, ml.CPU)
+	if err != nil || !slices.Equal(f64m.Raw().AsFloat64(), []float64{1, 2, 3, 4}) {
+		t.Fatalf("list f64 tensor = %v, err %v", f64m, err)
+	}
+	fromM, err := newFloat32TensorFromMatrix(m, ml.CPU)
+	if err != nil || !slices.Equal(fromM.Raw().AsFloat32(), []float32{1, 2, 3, 4}) {
+		t.Fatalf("matrix tensor = %v, err %v", fromM, err)
+	}
+	fromM64, err := newFloat64TensorFromMatrix(m, ml.CPU)
+	if err != nil || !slices.Equal(fromM64.Raw().AsFloat64(), []float64{1, 2, 3, 4}) {
+		t.Fatalf("matrix f64 tensor = %v, err %v", fromM64, err)
+	}
+	fromMatrix := findMlBuiltin(t, "_from_matrix")
+	out := fromMatrix.Fun(&List{Elements: []Object{
+		&List{Elements: []Object{&Float{Value: 1}, &Float{Value: 2}}},
+		&List{Elements: []Object{&Float{Value: 3}, &Float{Value: 4}}},
+	}})
+	if out.Type() == ERROR_OBJ {
+		t.Fatalf("_from_matrix error: %s", out.Inspect())
+	}
+	if got := out.(*Tensor).T.Raw().AsFloat32(); !slices.Equal(got, []float32{1, 2, 3, 4}) {
+		t.Fatalf("_from_matrix values = %v", got)
+	}
+	equal := findMlBuiltin(t, "_equal")
+	a64, _ := ml.NewInt64Tensor([]int64{16777217}, []int{1}, ml.CPU)
+	b64, _ := ml.NewInt64Tensor([]int64{16777216}, []int{1}, ml.CPU)
+	if got := equal.Fun(&Tensor{T: a64}, &Tensor{T: b64}); got != FALSE {
+		t.Fatalf("_equal widened int64 values: got %v", got)
+	}
+	allclose := findMlBuiltin(t, "_allclose")
+	ca, _ := ml.NewFloat64Tensor([]float64{1.0}, []int{1}, ml.CPU)
+	cb, _ := ml.NewFloat64Tensor([]float64{1.0 + 1e-6}, []int{1}, ml.CPU)
+	if got := allclose.Fun(&Tensor{T: ca}, &Tensor{T: cb}, &Float{Value: 1e-9}, &Float{Value: 0}); got != FALSE {
+		t.Fatalf("_allclose ignored float64 difference: got %v", got)
+	}
+	if got := allclose.Fun(&Tensor{T: ca}, &Tensor{T: cb}, &Float{Value: 1e-4}, &Float{Value: 0}); got != TRUE {
+		t.Fatalf("_allclose rejected within tolerance: got %v", got)
 	}
 }

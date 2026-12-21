@@ -2,6 +2,8 @@ package object
 
 import (
 	"compress/gzip"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/sse"
 	"io"
 	"log"
 	"net/http"
@@ -9,11 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
-
-	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/sse"
 )
 
 func httpBuiltinFn(t *testing.T, name string) BuiltinFunction {
@@ -627,4 +627,75 @@ func TestWsAndMiscTypeErrors(t *testing.T) {
 		{name: "not a string", args: []Object{in(1)}, err: "PositionalTypeError"},
 		{name: "no args", args: []Object{}, err: "InvalidArgCountError"},
 	})
+}
+func TestGetMapValueByStringSmallAndLargeMaps(t *testing.T) {
+	small := NewMapWithSize(2)
+	small.SetStrKey("t", &Stringo{Value: "sse"})
+	small.SetStrKey("v", in(7))
+	if got, ok := getMapValueByString(small, "t"); !ok || got.Inspect() != "sse" {
+		t.Fatalf("small map t = %v %v", got, ok)
+	}
+	if got, ok := getMapValueByString(small, "v"); !ok || got.Inspect() != "7" {
+		t.Fatalf("small map v = %v %v", got, ok)
+	}
+	if _, ok := getMapValueByString(small, "missing"); ok {
+		t.Fatal("small map missing key should not resolve")
+	}
+
+	large := NewMapWithSize(16)
+	for i := range 12 {
+		large.SetStrKey("k"+string(rune('a'+i)), in(int64(i)))
+	}
+	if got, ok := getMapValueByString(large, "kb"); !ok || got.Inspect() != "1" {
+		t.Fatalf("large map kb = %v %v", got, ok)
+	}
+	if _, ok := getMapValueByString(large, "nope"); ok {
+		t.Fatal("large map missing key should not resolve")
+	}
+}
+func httpSharedBuiltinFn(t *testing.T, name string) BuiltinFunction {
+	t.Helper()
+	for _, b := range HttpBuiltins {
+		if b.Name == name {
+			return b.Fun
+		}
+	}
+	t.Fatalf("http builtin %q not found", name)
+	return nil
+}
+
+func TestHttpSharedHelpersAreReusedConcurrently(t *testing.T) {
+	convA := sharedHtmlToMarkdownConverter()
+	convB := sharedHtmlToMarkdownConverter()
+	if convA != convB {
+		t.Fatal("html_to_md converter was not reused")
+	}
+	policyA := sharedSanitizePolicy()
+	policyB := sharedSanitizePolicy()
+	if policyA != policyB {
+		t.Fatal("sanitize policy was not reused")
+	}
+	minifierA := sharedHtmlMinifier()
+	minifierB := sharedHtmlMinifier()
+	if minifierA != minifierB {
+		t.Fatal("html minifier was not reused")
+	}
+	toMdFn := httpSharedBuiltinFn(t, "_html_to_md")
+	sanitizeFn := httpSharedBuiltinFn(t, "_sanitize_and_minify")
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 20 {
+				mdRes := toMdFn(&Stringo{Value: "<h1>Hello</h1>"}, &Stringo{Value: ""})
+				if s, ok := mdRes.(*Stringo); !ok || s.Value != "# Hello" {
+					t.Errorf("html_to_md = %s, want '# Hello'", mdRes.Inspect())
+				}
+				sanRes := sanitizeFn(&Stringo{Value: "<p>hi<script>x</script></p>"}, TRUE, FALSE)
+				if s, ok := sanRes.(*Stringo); !ok || strings.Contains(s.Value, "script") || !strings.Contains(s.Value, "hi") {
+					t.Errorf("sanitize_and_minify = %s, want sanitized content", sanRes.Inspect())
+				}
+			}
+		})
+	}
+	wg.Wait()
 }

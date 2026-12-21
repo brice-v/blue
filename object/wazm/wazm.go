@@ -8,9 +8,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tetratelabs/wazero"
@@ -48,6 +50,11 @@ type Module struct {
 
 	IsInstantiated bool
 	ApiMod         api.Module
+
+	funcMu            sync.Mutex
+	exportedNames     []string
+	exportedFuncNames map[string]struct{}
+	functionHandles   map[string]api.Function
 }
 
 // args is a slice of strings to be passed to the wasm binary
@@ -169,15 +176,56 @@ func validateListens(listens []string) (config sock.Config, err error) {
 	return
 }
 
-func GetFunctions(wm *Module) []string {
-	result := make([]string, len(wm.Module.ExportedFunctions()))
-	i := 0
-	for k := range wm.Module.ExportedFunctions() {
-		result[i] = k
-		i++
+func (wm *Module) ensureExportCacheLocked() {
+	if wm.exportedNames != nil && wm.exportedFuncNames != nil {
+		return
 	}
-	sort.Strings(result)
-	return result
+	funcs := wm.Module.ExportedFunctions()
+	names := make([]string, 0, len(funcs))
+	lookup := make(map[string]struct{}, len(funcs))
+	for k := range funcs {
+		names = append(names, k)
+		lookup[k] = struct{}{}
+	}
+	sort.Strings(names)
+	wm.exportedNames = names
+	wm.exportedFuncNames = lookup
+}
+
+func GetFunctions(wm *Module) []string {
+	wm.funcMu.Lock()
+	defer wm.funcMu.Unlock()
+	wm.ensureExportCacheLocked()
+	return slices.Clone(wm.exportedNames)
+}
+
+func HasExportedFunction(wm *Module, name string) bool {
+	wm.funcMu.Lock()
+	defer wm.funcMu.Unlock()
+	wm.ensureExportCacheLocked()
+	_, ok := wm.exportedFuncNames[name]
+	return ok
+}
+
+func GetExportedFunction(wm *Module, name string) api.Function {
+	wm.funcMu.Lock()
+	defer wm.funcMu.Unlock()
+	if wm.ApiMod == nil {
+		return nil
+	}
+	if wm.functionHandles != nil {
+		if fn, ok := wm.functionHandles[name]; ok {
+			return fn
+		}
+	}
+	fn := wm.ApiMod.ExportedFunction(name)
+	if fn != nil {
+		if wm.functionHandles == nil {
+			wm.functionHandles = make(map[string]api.Function)
+		}
+		wm.functionHandles[name] = fn
+	}
+	return fn
 }
 
 func wazmInstantiate(wm *Module) (apiMod api.Module, err error) {
@@ -202,9 +250,16 @@ func wazmInstantiate(wm *Module) (apiMod api.Module, err error) {
 }
 
 func WazmRun(wm *Module) (*Module, int, error) {
+	wm.funcMu.Lock()
 	wm.IsInstantiated = true
+	wm.ApiMod = nil
+	wm.functionHandles = nil
+	wm.funcMu.Unlock()
 	apiMod, err := wazmInstantiate(wm)
+	wm.funcMu.Lock()
 	wm.ApiMod = apiMod
+	wm.functionHandles = nil
+	wm.funcMu.Unlock()
 	if err != nil {
 		if exitErr, ok := err.(*sys.ExitError); ok {
 			exitCode := exitErr.ExitCode()

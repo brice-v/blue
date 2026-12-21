@@ -578,3 +578,64 @@ func TestNumFFTParsevalSanity(t *testing.T) {
 		}
 	}
 }
+func TestDenseKernelsHandleStridedInputs(t *testing.T) {
+	base := mat.NewDense(3, 3, []float64{
+		1, 2, 3,
+		4, 5, 6,
+		7, 8, 9,
+	})
+	a := base.Slice(1, 3, 1, 3).(*mat.Dense)
+	b := mat.NewDense(2, 2, []float64{10, 20, 30, 40})
+
+	add, err := denseAdd(a, b, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := add.At(0, 0); got != 15 {
+		t.Errorf("add(0,0) = %v, want 15", got)
+	}
+	if got := add.At(1, 1); got != 49 {
+		t.Errorf("add(1,1) = %v, want 49", got)
+	}
+	sub, err := denseAdd(a, b, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sub.At(0, 1); got != -14 {
+		t.Errorf("sub(0,1) = %v, want -14", got)
+	}
+	mul, err := denseElemMul(a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mul.At(1, 0); got != 240 {
+		t.Errorf("mul(1,0) = %v, want 240", got)
+	}
+	scaled := denseScale(a, 2)
+	if got := scaled.At(1, 1); got != 18 {
+		t.Errorf("scale(1,1) = %v, want 18", got)
+	}
+	if _, err := denseAdd(a, mat.NewDense(1, 1, []float64{1}), 1); err == nil {
+		t.Fatal("denseAdd should reject shape mismatch")
+	}
+}
+
+func TestDenseCholeskyAndObjectConversions(t *testing.T) {
+	m := mat.NewDense(2, 2, []float64{4, 2, 2, 3})
+	chol, err := denseCholesky(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(chol.At(0, 0)-2) > 1e-12 || math.Abs(chol.At(1, 1)-math.Sqrt(2)) > 1e-12 {
+		t.Fatalf("unexpected cholesky factor %v", mat.Formatted(chol))
+	}
+	list := float64ObjectMatrix(m)
+	rows, ok := list.(*List)
+	if !ok || len(rows.Elements) != 2 {
+		t.Fatalf("float64ObjectMatrix = %s", list.Inspect())
+	}
+	vec, errObj := numVectorArg("test", 1, &GoObj[*NumMatrix]{Value: mat.NewDense(2, 1, []float64{3, 4})})
+	if errObj != nil || len(vec) != 2 || vec[0] != 3 || vec[1] != 4 {
+		t.Fatalf("numVectorArg column = %v, %v", vec, errObj)
+	}
+}

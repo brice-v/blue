@@ -46,12 +46,7 @@ fun psutil_cpu_info_json_to_map() {
     ## `cpu.info`: `psutil_cpu_info_json_to_map` returns the mapped version of cpu_info json
     ## 
     ## cpu.info -> list[map[str:any]]
-    var __result = [];
-    val ___data = __cpu_info();
-    for (__e in ___data) {
-        __result << __e.from_json();
-    }
-    return __result;
+    return __cpu_info();
 }
 
 fun psutil_cpu_time_info_json_to_map() {
@@ -59,12 +54,7 @@ fun psutil_cpu_time_info_json_to_map() {
     ## `cpu.time_info`: `psutil_cpu_time_info_json_to_map` returns the mapped version of cpu_time_info json
     ## 
     ## cpu.time_info -> list[map[str:any]]
-    var __result = [];
-    val ___data = __cpu_time_info();
-    for (__e in ___data) {
-        __result << __e.from_json();
-    }
-    return __result;
+    return __cpu_time_info();
 }
 
 fun psutil_mem_info_to_map() {
@@ -72,7 +62,7 @@ fun psutil_mem_info_to_map() {
     ## `mem.virtual()`: `psutil_mem_info_to_map` returns the mapped version of mem_virt_info json
     ## 
     ## mem.virtual() -> map[str:int]
-    __mem_virt_info().from_json()
+    __mem_virt_info()
 }
 
 fun psutil_mem_swap_to_map() {
@@ -80,7 +70,7 @@ fun psutil_mem_swap_to_map() {
     ## `mem.swap()`: `psutil_mem_swap_to_map` returns the mapped version of mem_swap_info json
     ## 
     ## mem.swap() -> map[str:int|float]
-    __mem_swap_info().from_json()
+    __mem_swap_info()
 }
 
 fun psutil_host_info_to_map() {
@@ -88,7 +78,7 @@ fun psutil_host_info_to_map() {
     ## `host.info`: `psutil_host_info_to_map` returns the mapped version of host_info json
     ## 
     ## host.info -> map[str:any]
-    __host_info().from_json()
+    __host_info()
 }
 
 fun psutil_host_temps_info_to_map() {
@@ -96,12 +86,7 @@ fun psutil_host_temps_info_to_map() {
     ## `host.temps()`: `psutil_host_temps_info_to_map` returns the mapped version of host_temps_info json
     ## 
     ## host.temps() -> list[map[str:any]]
-    var __result = [];
-    val ___data = __host_temps_info();
-    for (__e in ___data) {
-        __result << __e.from_json();
-    }
-    return __result;
+    return __host_temps_info();
 }
 
 fun psutil_net_connections_to_map(option="all") {
@@ -113,12 +98,7 @@ fun psutil_net_connections_to_map(option="all") {
     if (option notin __valid_options) {
         return error("expected a valid option: #{__valid_options}");
     }
-    val ___conns = __net_connections(option);
-    var __result = [];
-    for (__e in ___conns) {
-        __result << __e.from_json();
-    }
-    return __result;
+    return __net_connections(option);
 }
 
 fun psutil_net_io_info_to_map() {
@@ -126,12 +106,7 @@ fun psutil_net_io_info_to_map() {
     ## `net.io_info()`: `psutil_net_io_info_to_map` returns the mapped version of net_io_info json
     ## 
     ## net.io_info() -> list[map[str:any]]
-    var __result = [];
-    val ___data = __net_io_info();
-    for (__e in ___data) {
-        __result << __e.from_json();
-    }
-    return __result;
+    return __net_io_info();
 }
 
 fun psutil_disk_partions_to_map() {
@@ -139,12 +114,7 @@ fun psutil_disk_partions_to_map() {
     ## `disk.partitions`: `psutil_disk_partions_to_map` returns the mapped version of disk_partitions json
     ## 
     ## disk.partitions -> list[map[str:any]]
-    var __result = [];
-    val ___data = __disk_partitions();
-    for (__e in ___data) {
-        __result << __e.from_json();
-    }
-    return __result;
+    return __disk_partitions();
 }
 
 fun psutil_disk_io_info_to_map() {
@@ -152,12 +122,7 @@ fun psutil_disk_io_info_to_map() {
     ## `disk.io_info()`: `psutil_disk_io_info_to_map` returns the mapped version of disk_io_info json
     ## 
     ## disk.io_info() -> map[str:any]
-    var __result = {};
-    val ___data = __disk_io_info();
-    for ([__k,__e] in ___data) {
-        __result[__k] = __e.from_json();
-    }
-    return __result;
+    return __disk_io_info();
 }
 
 fun psutil_disk_usage_to_map(path) {
@@ -165,13 +130,13 @@ fun psutil_disk_usage_to_map(path) {
     ## `disk.usage(path)`: `psutil_disk_usage_to_map` returns the mapped version of disk_usage json
     ## 
     ## disk.usage(path: str) -> map[str:any]
-    __disk_usage(path).from_json()
+    __disk_usage(path)
 }
 
 val cpu = {
     percent: _cpu_usage_percent,
-    info: psutil_cpu_info_json_to_map(),
-    time_info: psutil_cpu_time_info_json_to_map(),
+    info: __cpu_info(),
+    time_info: __cpu_time_info(),
     count: _cpu_count(),
 };
 
@@ -181,7 +146,7 @@ val mem = {
 };
 
 val host = {
-    info: psutil_host_info_to_map(),
+    info: __host_info(),
     temps: psutil_host_temps_info_to_map,
 };
 
@@ -191,7 +156,7 @@ val net = {
 };
 
 val disk = {
-    partitions: psutil_disk_partions_to_map(),
+    partitions: __disk_partitions(),
     io_info: psutil_disk_io_info_to_map,
     usage: psutil_disk_usage_to_map,
 };

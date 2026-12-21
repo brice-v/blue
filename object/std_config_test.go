@@ -175,3 +175,85 @@ func TestDumpConfigBuiltin(t *testing.T) {
 	}
 	runBuiltinTestsFor(t, ConfigBuiltins, "_dump_config", tests)
 }
+func configDirectBuiltinFn(t *testing.T, name string) BuiltinFunction {
+	t.Helper()
+	for _, b := range ConfigBuiltins {
+		if b.Name == name {
+			return b.Fun
+		}
+	}
+	t.Fatalf("config builtin %q not found", name)
+	return nil
+}
+
+func TestConfigLoadFileBlueObjectDirect(t *testing.T) {
+	dir := t.TempDir()
+	path := writeTempFile(t, dir, "direct.json", `{"a":1,"name":"blue","flag":true,"nested":{"x":2.5},"arr":[1,"two"]}`)
+	loadFn := configDirectBuiltinFn(t, "_load_file")
+	res := loadFn(&Stringo{Value: path}, TRUE)
+	m, ok := res.(*Map)
+	if !ok {
+		t.Fatalf("_load_file(..., true) returned %T %s", res, res.Inspect())
+	}
+	if v, ok := mapGetString(t, m, "a").(*Integer); !ok || v.Value != 1 {
+		t.Errorf("a = %s, want integer 1", mapGetString(t, m, "a").Inspect())
+	}
+	if v, ok := mapGetString(t, m, "name").(*Stringo); !ok || v.Value != "blue" {
+		t.Errorf("name = %s, want 'blue'", mapGetString(t, m, "name").Inspect())
+	}
+	if v, ok := mapGetString(t, m, "flag").(*Boolean); !ok || !v.Value {
+		t.Errorf("flag = %s, want true", mapGetString(t, m, "flag").Inspect())
+	}
+	nested, ok := mapGetString(t, m, "nested").(*Map)
+	if !ok {
+		t.Fatal("nested is not a map")
+	}
+	if v, ok := mapGetString(t, nested, "x").(*Float); !ok || v.Value != 2.5 {
+		t.Errorf("nested.x = %s, want 2.5", mapGetString(t, nested, "x").Inspect())
+	}
+	arr, ok := mapGetString(t, m, "arr").(*List)
+	if !ok || len(arr.Elements) != 2 {
+		t.Fatal("arr is not a two element list")
+	}
+	if _, ok := arr.Elements[0].(*Integer); !ok {
+		t.Errorf("arr[0] = %s, want integer", arr.Elements[0].Inspect())
+	}
+	if s, ok := arr.Elements[1].(*Stringo); !ok || s.Value != "two" {
+		t.Errorf("arr[1] = %s, want 'two'", arr.Elements[1].Inspect())
+	}
+
+	jsonRes, ok := loadFn(&Stringo{Value: path}).(*Stringo)
+	if !ok || jsonRes.Value == "" {
+		t.Fatalf("_load_file default should remain JSON string, got %s", loadFn(&Stringo{Value: path}).Inspect())
+	}
+
+	envPath := writeTempFile(t, dir, "direct.env", "BLUE_DIRECT_ENV=1\n")
+	envRes, ok := loadFn(&Stringo{Value: envPath}, TRUE).(*Map)
+	if !ok || envRes.Pairs.Len() != 0 {
+		t.Errorf("_load_file env with object result should be empty map, got %s", loadFn(&Stringo{Value: envPath}, TRUE).Inspect())
+	}
+}
+
+func TestConfigDumpJsonDirect(t *testing.T) {
+	dir := t.TempDir()
+	dumpFn := configDirectBuiltinFn(t, "_dump_config")
+	outPath := filepath.Join(dir, "out.json")
+	input := `{"a": 1, "name": "blue"}`
+	res := dumpFn(&Stringo{Value: input}, &Stringo{Value: outPath}, &Stringo{Value: "JSON"})
+	if res != NULL {
+		t.Fatalf("_dump_config JSON = %s, want NULL", res.Inspect())
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != input+"\n" {
+		t.Errorf("JSON dump = %q, want %q", data, input+"\n")
+	}
+	if res := dumpFn(&Stringo{Value: `[1,2]`}, &Stringo{Value: filepath.Join(dir, "arr.json")}, &Stringo{Value: "JSON"}); res == NULL {
+		t.Error("JSON dump should reject non-object input")
+	}
+	if res := dumpFn(&Stringo{Value: `{"a":`}, &Stringo{Value: filepath.Join(dir, "bad.json")}, &Stringo{Value: "JSON"}); res == NULL {
+		t.Error("JSON dump should reject invalid input")
+	}
+}
