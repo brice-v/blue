@@ -7,15 +7,13 @@ import (
 	"blue/token"
 	"bytes"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"io"
 	"log"
 	"math"
 	"math/big"
-	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/shopspring/decimal"
 )
 
 const (
@@ -384,14 +382,13 @@ func (p *Parser) PrintParserErrors(out io.Writer) {
 type Parser struct {
 	l *lexer.Lexer
 
+	tokenStream []token.Token
+	tokenIndex  int
+
 	curToken  token.Token
 	peekToken token.Token
 
 	errors []parserError
-
-	prefixParseFuns map[token.Type]prefixParseFun
-	infixParseFuns  map[token.Type]infixParseFun
-	// postfixParseFuns map[token.Type]postfixParseFun
 
 	// StopAfterFirstError causes the parser to stop immediately after
 	// the first error is encountered, preventing cascade errors.
@@ -407,96 +404,112 @@ const maxParseDepth = 512
 
 // helper functions at bottom
 type (
-	prefixParseFun func() ast.Expression
-	infixParseFun  func(ast.Expression) ast.Expression
+	prefixParseFun func(*Parser) ast.Expression
+	infixParseFun  func(*Parser, ast.Expression) ast.Expression
 )
+
+var prefixParseFuns map[token.Type]prefixParseFun
+
+var infixParseFuns map[token.Type]infixParseFun
+
+func init() {
+	prefixParseFuns = map[token.Type]prefixParseFun{
+		token.IDENT:                    (*Parser).parseIdentifier,
+		token.INT:                      (*Parser).parseIntegerLiteral,
+		token.FLOAT:                    (*Parser).parseFloatLiteral,
+		token.HEX:                      (*Parser).parseHexLiteral,
+		token.OCTAL:                    (*Parser).parseOctalLiteral,
+		token.BINARY:                   (*Parser).parseBinaryLiteral,
+		token.UINT:                     (*Parser).parseUIntegerLiteral,
+		token.BIGINT:                   (*Parser).parseBigIntegerLiteral,
+		token.BIGFLOAT:                 (*Parser).parseBigFloatLiteral,
+		token.NOT:                      (*Parser).parsePrefixExpression,
+		token.MINUS:                    (*Parser).parsePrefixExpression,
+		token.TILDE:                    (*Parser).parsePrefixExpression,
+		token.TRUE:                     (*Parser).parseBoolean,
+		token.FALSE:                    (*Parser).parseBoolean,
+		token.LPAREN:                   (*Parser).parseParenGroupExpresion,
+		token.IF:                       (*Parser).parseIfExpression,
+		token.FUNCTION:                 (*Parser).parseFunctionLiteral,
+		token.PIPE:                     (*Parser).parseLambdaLiteral,
+		token.OR:                       (*Parser).parseLambdaLiteralWithEmptyArgs,
+		token.STRING_DOUBLE_QUOTE:      (*Parser).parseStringLiteral,
+		token.STRING_SINGLE_QUOTE:      (*Parser).parseStringLiteral,
+		token.RAW_STRING:               (*Parser).parseRawStringLiteral,
+		token.BACKTICK:                 (*Parser).parseExecStringLiteral,
+		token.LBRACKET:                 (*Parser).parseListLiteral,
+		token.LBRACE:                   (*Parser).parseMapOrSetLiteral,
+		token.ATLBRACE:                 (*Parser).parseStructLiteral,
+		token.MATCH:                    (*Parser).parseMatchExpression,
+		token.NULL_KW:                  (*Parser).parseNullKeyword,
+		token.EVAL:                     (*Parser).parseEvalExpression,
+		token.SPAWN:                    (*Parser).parseSpawnExpression,
+		token.DEFER:                    (*Parser).parseDeferExpression,
+		token.SELF:                     (*Parser).parseSelfExpression,
+		token.LSHIFT:                   (*Parser).parsePrefixExpression,
+		token.REGEX:                    (*Parser).parseRegexLiteral,
+		token.BYTE_STRING_SINGLE_QUOTE: (*Parser).parseByteStringLiteral,
+		token.BYTE_STRING_DOUBLE_QUOTE: (*Parser).parseByteStringLiteral,
+	}
+	infixParseFuns = map[token.Type]infixParseFun{
+		token.PLUS:        (*Parser).parseInfixExpression,
+		token.MINUS:       (*Parser).parseInfixExpression,
+		token.FSLASH:      (*Parser).parseInfixExpression,
+		token.FDIV:        (*Parser).parseInfixExpression,
+		token.STAR:        (*Parser).parseInfixExpression,
+		token.ATSIGN:      (*Parser).parseInfixExpression,
+		token.LT:          (*Parser).parseInfixExpression,
+		token.GT:          (*Parser).parseInfixExpression,
+		token.LTEQ:        (*Parser).parseInfixExpression,
+		token.GTEQ:        (*Parser).parseInfixExpression,
+		token.HAT:         (*Parser).parseInfixExpression,
+		token.AMPERSAND:   (*Parser).parseInfixExpression,
+		token.PIPE:        (*Parser).parseInfixExpression,
+		token.AND:         (*Parser).parseInfixExpression,
+		token.OR:          (*Parser).parseInfixExpression,
+		token.NEQ:         (*Parser).parseInfixExpression,
+		token.EQ:          (*Parser).parseInfixExpression,
+		token.PERCENT:     (*Parser).parseInfixExpression,
+		token.RANGE:       (*Parser).parseInfixExpression,
+		token.NONINCRANGE: (*Parser).parseInfixExpression,
+		token.IN:          (*Parser).parseInfixExpression,
+		token.NOTIN:       (*Parser).parseInfixExpression,
+		token.LPAREN:      (*Parser).parseCallExpression,
+		token.LBRACKET:    (*Parser).parseIndexExpression,
+		token.DOT:         (*Parser).parseMemberAccessExpression,
+		token.POW:         (*Parser).parseInfixExpression,
+		token.LSHIFT:      (*Parser).parseInfixExpression,
+		token.RSHIFT:      (*Parser).parseInfixExpression,
+		token.ASSIGN:      (*Parser).parseAssignmentExpression,
+		token.PLUSEQ:      (*Parser).parseAssignmentExpression,
+		token.MINUSEQ:     (*Parser).parseAssignmentExpression,
+		token.MULEQ:       (*Parser).parseAssignmentExpression,
+		token.DIVEQ:       (*Parser).parseAssignmentExpression,
+		token.FDIVEQ:      (*Parser).parseAssignmentExpression,
+		token.POWEQ:       (*Parser).parseAssignmentExpression,
+		token.ANDEQ:       (*Parser).parseAssignmentExpression,
+		token.OREQ:        (*Parser).parseAssignmentExpression,
+		token.ANDANDEQ:    (*Parser).parseAssignmentExpression,
+		token.OROREQ:      (*Parser).parseAssignmentExpression,
+		token.PERCENTEQ:   (*Parser).parseAssignmentExpression,
+		token.LSHIFTEQ:    (*Parser).parseAssignmentExpression,
+		token.RSHIFTEQ:    (*Parser).parseAssignmentExpression,
+		token.XOREQ:       (*Parser).parseAssignmentExpression,
+		token.ATSIGNEQ:    (*Parser).parseAssignmentExpression,
+	}
+}
 
 // New takes a lexer and returns a Parser object
 func New(l *lexer.Lexer) *Parser {
-	p := &Parser{l: l, errors: []parserError{}}
+	return newParser(l, nil, false)
+}
 
-	p.prefixParseFuns = make(map[token.Type]prefixParseFun)
-	p.registerPrefix(token.IDENT, p.parseIdentifier)
-	p.registerPrefix(token.INT, p.parseIntegerLiteral)
-	p.registerPrefix(token.FLOAT, p.parseFloatLiteral)
-	p.registerPrefix(token.HEX, p.parseHexLiteral)
-	p.registerPrefix(token.OCTAL, p.parseOctalLiteral)
-	p.registerPrefix(token.BINARY, p.parseBinaryLiteral)
-	p.registerPrefix(token.UINT, p.parseUIntegerLiteral)
-	p.registerPrefix(token.BIGINT, p.parseBigIntegerLiteral)
-	p.registerPrefix(token.BIGFLOAT, p.parseBigFloatLiteral)
-	p.registerPrefix(token.NOT, p.parsePrefixExpression)
-	p.registerPrefix(token.MINUS, p.parsePrefixExpression)
-	p.registerPrefix(token.TILDE, p.parsePrefixExpression)
-	p.registerPrefix(token.TRUE, p.parseBoolean)
-	p.registerPrefix(token.FALSE, p.parseBoolean)
-	p.registerPrefix(token.LPAREN, p.parseParenGroupExpresion)
-	p.registerPrefix(token.IF, p.parseIfExpression)
-	p.registerPrefix(token.FUNCTION, p.parseFunctionLiteral)
-	p.registerPrefix(token.PIPE, p.parseLambdaLiteral)
-	p.registerPrefix(token.OR, p.parseLambdaLiteralWithEmptyArgs)
-	p.registerPrefix(token.STRING_DOUBLE_QUOTE, p.parseStringLiteral)
-	p.registerPrefix(token.STRING_SINGLE_QUOTE, p.parseStringLiteral)
-	p.registerPrefix(token.RAW_STRING, p.parseRawStringLiteral)
-	p.registerPrefix(token.BACKTICK, p.parseExecStringLiteral)
-	p.registerPrefix(token.LBRACKET, p.parseListLiteral)
-	p.registerPrefix(token.LBRACE, p.parseMapOrSetLiteral)
-	p.registerPrefix(token.ATLBRACE, p.parseStructLiteral)
-	p.registerPrefix(token.MATCH, p.parseMatchExpression)
-	p.registerPrefix(token.NULL_KW, p.parseNullKeyword)
-	p.registerPrefix(token.EVAL, p.parseEvalExpression)
-	p.registerPrefix(token.SPAWN, p.parseSpawnExpression)
-	p.registerPrefix(token.DEFER, p.parseDeferExpression)
-	p.registerPrefix(token.SELF, p.parseSelfExpression)
-	p.registerPrefix(token.LSHIFT, p.parsePrefixExpression)
-	p.registerPrefix(token.REGEX, p.parseRegexLiteral)
-	p.registerPrefix(token.BYTE_STRING_SINGLE_QUOTE, p.parseByteStringLiteral)
-	p.registerPrefix(token.BYTE_STRING_DOUBLE_QUOTE, p.parseByteStringLiteral)
-	p.infixParseFuns = make(map[token.Type]infixParseFun)
-	p.registerInfix(token.PLUS, p.parseInfixExpression)
-	p.registerInfix(token.MINUS, p.parseInfixExpression)
-	p.registerInfix(token.FSLASH, p.parseInfixExpression)
-	p.registerInfix(token.FDIV, p.parseInfixExpression)
-	p.registerInfix(token.STAR, p.parseInfixExpression)
-	p.registerInfix(token.ATSIGN, p.parseInfixExpression)
-	p.registerInfix(token.LT, p.parseInfixExpression)
-	p.registerInfix(token.GT, p.parseInfixExpression)
-	p.registerInfix(token.LTEQ, p.parseInfixExpression)
-	p.registerInfix(token.GTEQ, p.parseInfixExpression)
-	p.registerInfix(token.HAT, p.parseInfixExpression)
-	p.registerInfix(token.AMPERSAND, p.parseInfixExpression)
-	p.registerInfix(token.PIPE, p.parseInfixExpression)
-	p.registerInfix(token.AND, p.parseInfixExpression)
-	p.registerInfix(token.OR, p.parseInfixExpression)
-	p.registerInfix(token.NEQ, p.parseInfixExpression)
-	p.registerInfix(token.EQ, p.parseInfixExpression)
-	p.registerInfix(token.PERCENT, p.parseInfixExpression)
-	p.registerInfix(token.RANGE, p.parseInfixExpression)
-	p.registerInfix(token.NONINCRANGE, p.parseInfixExpression)
-	p.registerInfix(token.IN, p.parseInfixExpression)
-	p.registerInfix(token.NOTIN, p.parseInfixExpression)
-	p.registerInfix(token.LPAREN, p.parseCallExpression)
-	p.registerInfix(token.LBRACKET, p.parseIndexExpression)
-	p.registerInfix(token.DOT, p.parseMemberAccessExpression)
-	p.registerInfix(token.POW, p.parseInfixExpression)
-	p.registerInfix(token.LSHIFT, p.parseInfixExpression)
-	p.registerInfix(token.RSHIFT, p.parseInfixExpression)
-	p.registerInfix(token.ASSIGN, p.parseAssignmentExpression)
-	p.registerInfix(token.PLUSEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.MINUSEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.MULEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.DIVEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.FDIVEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.POWEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.ANDEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.OREQ, p.parseAssignmentExpression)
-	p.registerInfix(token.ANDANDEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.OROREQ, p.parseAssignmentExpression)
-	p.registerInfix(token.PERCENTEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.LSHIFTEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.RSHIFTEQ, p.parseAssignmentExpression)
-	p.registerInfix(token.XOREQ, p.parseAssignmentExpression)
-	p.registerInfix(token.ATSIGNEQ, p.parseAssignmentExpression)
+func newParserFromTokens(tokens []token.Token) *Parser {
+	return newParser(nil, tokens, false)
+}
+
+func newParser(l *lexer.Lexer, tokens []token.Token, stopAfterFirst bool) *Parser {
+	p := &Parser{l: l, tokenStream: tokens, errors: []parserError{}, StopAfterFirstError: stopAfterFirst}
 
 	// Read two tokens to give values to curToken and peekToken
 	p.nextToken()
@@ -508,9 +521,7 @@ func New(l *lexer.Lexer) *Parser {
 // NewWithStopAfterFirst creates a Parser that stops immediately after
 // the first error is encountered, preventing cascade errors.
 func NewWithStopAfterFirst(l *lexer.Lexer) *Parser {
-	p := New(l)
-	p.StopAfterFirstError = true
-	return p
+	return newParser(l, nil, true)
 }
 
 // Errors returns a list of all the parser errors
@@ -547,17 +558,31 @@ func (p *Parser) error(msg string, tokenContext token.Token) {
 
 // nextToken is a helper function to advance the tokens
 func (p *Parser) nextToken() {
+	next := func() token.Token {
+		if p.tokenStream == nil {
+			return p.l.NextToken()
+		}
+		if p.tokenIndex >= len(p.tokenStream) {
+			return token.Token{Type: token.EOF}
+		}
+		tok := p.tokenStream[p.tokenIndex]
+		p.tokenIndex++
+		return tok
+	}
 	p.curToken = p.peekToken
 	if p.curToken.Type == token.HASH || p.curToken.Type == token.MULTLINE_COMMENT {
 		for p.curToken.Type == token.HASH || p.curToken.Type == token.MULTLINE_COMMENT {
-			p.curToken = p.l.NextToken()
+			p.curToken = next()
 		}
 	}
-	p.peekToken = p.l.NextToken()
+	p.peekToken = next()
 	if p.peekToken.Type == token.HASH || p.peekToken.Type == token.MULTLINE_COMMENT {
 		for p.peekToken.Type == token.HASH || p.peekToken.Type == token.MULTLINE_COMMENT {
-			p.peekToken = p.l.NextToken()
+			p.peekToken = next()
 		}
+	}
+	if p.tokenStream == nil && p.peekToken.Type == token.ILLEGAL {
+		p.error(fmt.Sprintf("%s token encountered. got=%q", p.peekToken.Type, p.peekToken.Literal), p.peekToken)
 	}
 }
 
@@ -568,20 +593,6 @@ func (p *Parser) ParseProgram() *ast.Program {
 	program := &ast.Program{}
 	program.Statements = []ast.Statement{}
 	program.HelpStrTokens = []string{}
-
-	// First validate that there are no illegal tokens
-	// We make a copy as to not disrupt the state
-	lcpy := *p.l
-	var tok token.Token
-	for {
-		tok = lcpy.NextToken()
-		if tok.Type == token.ILLEGAL {
-			p.error(fmt.Sprintf("%s token encountered. got=%q", tok.Type, tok.Literal), tok)
-		}
-		if tok.Type == token.EOF {
-			break
-		}
-	}
 
 	for !p.curTokenIs(token.EOF) {
 		if p.stopParsing {
@@ -842,26 +853,25 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 		return nil
 	}
 	p.depth++
-	defer func() {
-		p.depth--
-	}()
-	prefix := p.prefixParseFuns[p.curToken.Type]
+	prefix := prefixParseFuns[p.curToken.Type]
 	if prefix == nil {
 		p.error(fmt.Sprintf("unexpected %s", p.curToken.Literal), p.curToken)
+		p.depth--
 		return nil
 	}
-	leftExp := prefix()
+	leftExp := prefix(p)
 
 	// TODO: I think if we want mandatory semicolons this is where wed put it
 	for !p.peekTokenIs(token.SEMICOLON) && precedence < p.peekPrecedence() {
-		infix := p.infixParseFuns[p.peekToken.Type]
+		infix := infixParseFuns[p.peekToken.Type]
 		if infix == nil {
-			return leftExp
+			break
 		}
 
 		p.nextToken()
-		leftExp = infix(leftExp)
+		leftExp = infix(p, leftExp)
 	}
+	p.depth--
 	return leftExp
 }
 
@@ -885,7 +895,7 @@ func (p *Parser) parseIdentifier() ast.Expression {
 // parseIntegerLiteral will return the integer literal ast node
 func (p *Parser) parseIntegerLiteral() ast.Expression {
 	lit := &ast.IntegerLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	value, err := strconv.ParseInt(tokenLiteral, 0, 64)
 	if err != nil {
 		bigInt := new(big.Int)
@@ -905,12 +915,25 @@ func (p *Parser) parseIntegerLiteral() ast.Expression {
 // ExactFloat64 uses decimal package to convert both numbers simultaneously to see if they
 // are equal when rounded by default
 func ExactFloat64(s string) (float64, bool, *decimal.Decimal) {
-	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if i, err := strconv.ParseInt(s, 10, 64); err == nil && (i != 0 || !strings.HasPrefix(s, "-")) {
+		if i >= -(1<<53) && i <= 1<<53 {
+			return float64(i), true, nil
+		}
+	}
+	trimmed := strings.TrimSpace(s)
+	f, err := strconv.ParseFloat(trimmed, 64)
 	if err != nil {
 		return 0, false, nil
 	}
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return f, true, nil
+	}
+	if s == trimmed && !strings.ContainsRune(s, '_') {
+		if inNeg, inDigits, inExp, inOk := canonicalDecimal(s); inOk {
+			if fNeg, fDigits, fExp, fOk := canonicalDecimal(strconv.FormatFloat(f, 'g', -1, 64)); fOk && inNeg == fNeg && inDigits == fDigits && inExp == fExp {
+				return f, true, nil
+			}
+		}
 	}
 	fromPotentiallyRoundedFloat := decimal.NewFromFloat(f)
 	fromString, err := decimal.NewFromString(s)
@@ -927,7 +950,7 @@ func ExactFloat64(s string) (float64, bool, *decimal.Decimal) {
 // parseFloatLiteral will return the float literal ast node
 func (p *Parser) parseFloatLiteral() ast.Expression {
 	lit := &ast.FloatLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	exactF, ok, maybeDecimal := ExactFloat64(tokenLiteral)
 	if ok {
 		lit.Value = exactF
@@ -945,7 +968,7 @@ func (p *Parser) parseFloatLiteral() ast.Expression {
 // parseHexLiteral will return the Hex literal ast node
 func (p *Parser) parseHexLiteral() ast.Expression {
 	lit := &ast.HexLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	tokenLiteral = strings.ReplaceAll(tokenLiteral, "0x", "")
 	value, err := strconv.ParseUint(tokenLiteral, 16, 64)
 	if err != nil {
@@ -959,7 +982,7 @@ func (p *Parser) parseHexLiteral() ast.Expression {
 // parseOctalLiteral will return the Octal literal ast node
 func (p *Parser) parseOctalLiteral() ast.Expression {
 	lit := &ast.OctalLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	tokenLiteral = strings.ReplaceAll(tokenLiteral, "0o", "")
 	value, err := strconv.ParseUint(tokenLiteral, 8, 64)
 	if err != nil {
@@ -973,7 +996,7 @@ func (p *Parser) parseOctalLiteral() ast.Expression {
 // parseBinaryLiteral will return the Binary literal ast node
 func (p *Parser) parseBinaryLiteral() ast.Expression {
 	lit := &ast.BinaryLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	tokenLiteral = strings.ReplaceAll(tokenLiteral, "0b", "")
 	value, err := strconv.ParseUint(tokenLiteral, 2, 64)
 	if err != nil {
@@ -987,7 +1010,7 @@ func (p *Parser) parseBinaryLiteral() ast.Expression {
 // parseUIntegerLiteral will return the UInteger literal ast node
 func (p *Parser) parseUIntegerLiteral() ast.Expression {
 	lit := &ast.UIntegerLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	tokenLiteral = strings.ReplaceAll(tokenLiteral, "0u", "")
 	value, err := strconv.ParseUint(tokenLiteral, 10, 64)
 	if err != nil {
@@ -1001,7 +1024,7 @@ func (p *Parser) parseUIntegerLiteral() ast.Expression {
 // parseBigIntegerLiteral will return the BigInteger literal ast node
 func (p *Parser) parseBigIntegerLiteral() ast.Expression {
 	lit := &ast.BigIntegerLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	tokenLiteral = strings.ReplaceAll(tokenLiteral, "n", "")
 	bi := new(big.Int)
 	value, ok := bi.SetString(tokenLiteral, 10)
@@ -1016,7 +1039,7 @@ func (p *Parser) parseBigIntegerLiteral() ast.Expression {
 // parseBigFloatLiteral will return the BigFloat literal ast node
 func (p *Parser) parseBigFloatLiteral() ast.Expression {
 	lit := &ast.BigFloatLiteral{Token: p.curToken}
-	tokenLiteral := strings.ReplaceAll(p.curToken.Literal, "_", "")
+	tokenLiteral := stripNumericUnderscores(p.curToken.Literal)
 	tokenLiteral = strings.ReplaceAll(tokenLiteral, "n", "")
 	value, err := decimal.NewFromString(tokenLiteral)
 	if err != nil {
@@ -1493,8 +1516,9 @@ func (p *Parser) parseStringLiteral() ast.Expression {
 		Token: p.curToken,
 		Value: p.curToken.Literal,
 	}
-
-	exp.InterpolationValues, exp.OriginalInterpolationString = p.parseStringInterpolationValues(p.curToken.Literal)
+	if strings.Contains(exp.Value, "#{") {
+		exp.InterpolationValues, exp.OriginalInterpolationString = p.parseStringInterpolationValues(exp.Value)
+	}
 	return exp
 }
 
@@ -1926,7 +1950,7 @@ func (p *Parser) parseTryCatchBlock() *ast.TryCatchStatement {
 // comprehension node directly instead of wrapping it in a list literal.
 func (p *Parser) parseExpressionList(end token.Type) ([]ast.Expression, map[string]ast.Expression, bool) {
 	list := []ast.Expression{}
-	defaultArgs := make(map[string]ast.Expression)
+	var defaultArgs map[string]ast.Expression
 
 	if p.peekTokenIs(end) {
 		p.nextToken()
@@ -1937,6 +1961,9 @@ func (p *Parser) parseExpressionList(end token.Type) ([]ast.Expression, map[stri
 	val := p.parseExpression(LOWEST)
 	assignmentExpression, ok := val.(*ast.AssignmentExpression)
 	if ok {
+		if defaultArgs == nil {
+			defaultArgs = make(map[string]ast.Expression)
+		}
 		identString := assignmentExpression.Left.String()
 		defaultArgs[identString] = assignmentExpression.Value
 	} else {
@@ -1957,6 +1984,9 @@ func (p *Parser) parseExpressionList(end token.Type) ([]ast.Expression, map[stri
 		val := p.parseExpression(LOWEST)
 		assignmentExpression, ok := val.(*ast.AssignmentExpression)
 		if ok {
+			if defaultArgs == nil {
+				defaultArgs = make(map[string]ast.Expression)
+			}
 			identString := assignmentExpression.Left.String()
 			defaultArgs[identString] = assignmentExpression.Value
 		} else {
@@ -1975,8 +2005,24 @@ func (p *Parser) parseExpressionList(end token.Type) ([]ast.Expression, map[stri
 }
 
 type comprehensionClause struct {
-	condStr string
-	ifCond  ast.Expression
+	condStr        string
+	ifCond         ast.Expression
+	condition      ast.Expression
+	initializer    *ast.VarStatement
+	postExpression ast.Expression
+}
+
+func astCompClauses(clauses []comprehensionClause) []ast.CompClause {
+	result := make([]ast.CompClause, len(clauses))
+	for i, c := range clauses {
+		result[i] = ast.CompClause{
+			Condition:      c.condition,
+			Initializer:    c.initializer,
+			PostExpression: c.postExpression,
+			IfCondition:    c.ifCond,
+		}
+	}
+	return result
 }
 
 // comprehensionSource rebuilds the for/if part of a comprehension as source. An
@@ -2013,6 +2059,9 @@ func (p *Parser) parseListComprehension(valueToBind ast.Expression) []ast.Expres
 		skipLparen := p.curTokenIs(token.LPAREN) && p.peekTokenIs(token.VAR)
 		parseNewFor := p.curTokenIs(token.VAR) || skipLparen
 		condStr := ""
+		var condition ast.Expression
+		var initializer *ast.VarStatement
+		var postExpression ast.Expression
 		if parseNewFor {
 			if skipLparen {
 				p.nextToken()
@@ -2034,12 +2083,16 @@ func (p *Parser) parseListComprehension(valueToBind ast.Expression) []ast.Expres
 			p.nextToken()
 			postExp := p.parseExpression(LOWEST)
 			condStr = fmt.Sprintf("(%s; %s; %s)", varStmt, cond, postExp)
+			condition = cond
+			initializer = varStmt
+			postExpression = postExp
 			if skipLparen {
 				p.nextToken()
 			}
 		} else {
 			expCond := p.parseExpression(LOWEST)
 			condStr = expCond.String()
+			condition = expCond
 		}
 		if shouldExpectRPAREN && !p.curTokenIs(token.RPAREN) {
 			p.error(fmt.Sprintf("expected %s got %s instead", token.RPAREN.UserFriendlyName(), p.curToken.Type.UserFriendlyName()), p.curToken)
@@ -2057,30 +2110,28 @@ func (p *Parser) parseListComprehension(valueToBind ast.Expression) []ast.Expres
 			p.nextToken()
 			ifCond = p.parseExpression(LOWEST)
 		}
-		clauses = append(clauses, comprehensionClause{condStr, ifCond})
+		clauses = append(clauses, comprehensionClause{
+			condStr:        condStr,
+			ifCond:         ifCond,
+			condition:      condition,
+			initializer:    initializer,
+			postExpression: postExpression,
+		})
 		if p.peekTokenIs(token.FOR) {
 			p.nextToken()
 			continue
 		}
 		break
 	}
-
-	body := fmt.Sprintf("__internal__ << %s;", valueToBind.String())
-	for _, c := range slices.Backward(clauses) {
-
-		if c.ifCond != nil {
-			body = fmt.Sprintf("if (!!(%s)) { %s }", c.ifCond.String(), body)
-		}
-		body = fmt.Sprintf("for %s { %s }", c.condStr, body)
-	}
-	program := fmt.Sprintf("var __internal__ = []; %s", body)
-
+	source := comprehensionSource("["+valueToBind.String(), clauses, "]")
 	if !p.expectPeekIs(token.RBRACKET) {
 		return nil
 	}
 	return []ast.Expression{&ast.ListCompLiteral{
-		NonEvaluatedProgram: program,
-		Source:              comprehensionSource("["+valueToBind.String(), clauses, "]"),
+		NonEvaluatedProgram: source,
+		Source:              source,
+		Clauses:             astCompClauses(clauses),
+		Body:                valueToBind,
 	}}
 }
 
@@ -2099,6 +2150,9 @@ func (p *Parser) parseMapComprehension(tok token.Token, key, value ast.Expressio
 		skipLparen := p.curTokenIs(token.LPAREN) && p.peekTokenIs(token.VAR)
 		parseNewFor := p.curTokenIs(token.VAR) || skipLparen
 		condStr := ""
+		var condition ast.Expression
+		var initializer *ast.VarStatement
+		var postExpression ast.Expression
 		if parseNewFor {
 			if skipLparen {
 				p.nextToken()
@@ -2120,12 +2174,16 @@ func (p *Parser) parseMapComprehension(tok token.Token, key, value ast.Expressio
 			p.nextToken()
 			postExp := p.parseExpression(LOWEST)
 			condStr = fmt.Sprintf("(%s; %s; %s)", varStmt, cond, postExp)
+			condition = cond
+			initializer = varStmt
+			postExpression = postExp
 			if skipLparen {
 				p.nextToken()
 			}
 		} else {
 			expCond := p.parseExpression(LOWEST)
 			condStr = expCond.String()
+			condition = expCond
 		}
 		if shouldExpectRPAREN && !p.curTokenIs(token.RPAREN) {
 			p.error(fmt.Sprintf("expected %s got %s instead", token.RPAREN.UserFriendlyName(), p.curToken.Type.UserFriendlyName()), p.curToken)
@@ -2143,29 +2201,30 @@ func (p *Parser) parseMapComprehension(tok token.Token, key, value ast.Expressio
 			p.nextToken()
 			ifCond = p.parseExpression(LOWEST)
 		}
-		clauses = append(clauses, comprehensionClause{condStr, ifCond})
+		clauses = append(clauses, comprehensionClause{
+			condStr:        condStr,
+			ifCond:         ifCond,
+			condition:      condition,
+			initializer:    initializer,
+			postExpression: postExpression,
+		})
 		if p.peekTokenIs(token.FOR) {
 			p.nextToken()
 			continue
 		}
 		break
 	}
-	body := fmt.Sprintf("__internal__[%s] = %s", key.String(), value.String())
-	for _, c := range slices.Backward(clauses) {
-
-		if c.ifCond != nil {
-			body = fmt.Sprintf("if (!!(%s)) { %s }", c.ifCond.String(), body)
-		}
-		body = fmt.Sprintf("for %s { %s }", c.condStr, body)
-	}
-	program := fmt.Sprintf("var __internal__ = {}; %s;", body)
+	source := comprehensionSource("{"+key.String()+": "+value.String(), clauses, "}")
 	if !p.expectPeekIs(token.RBRACE) {
 		return nil
 	}
 	return &ast.MapCompLiteral{
 		Token:               tok,
-		NonEvaluatedProgram: program,
-		Source:              comprehensionSource("{"+key.String()+": "+value.String(), clauses, "}"),
+		NonEvaluatedProgram: source,
+		Source:              source,
+		Clauses:             astCompClauses(clauses),
+		Key:                 key,
+		Value:               value,
 	}
 }
 
@@ -2184,6 +2243,9 @@ func (p *Parser) parseSetComprehension(tok token.Token, value ast.Expression) as
 		skipLparen := p.curTokenIs(token.LPAREN) && p.peekTokenIs(token.VAR)
 		parseNewFor := p.curTokenIs(token.VAR) || skipLparen
 		condStr := ""
+		var condition ast.Expression
+		var initializer *ast.VarStatement
+		var postExpression ast.Expression
 		if parseNewFor {
 			if skipLparen {
 				p.nextToken()
@@ -2205,12 +2267,16 @@ func (p *Parser) parseSetComprehension(tok token.Token, value ast.Expression) as
 			p.nextToken()
 			postExp := p.parseExpression(LOWEST)
 			condStr = fmt.Sprintf("(%s; %s; %s)", varStmt, cond, postExp)
+			condition = cond
+			initializer = varStmt
+			postExpression = postExp
 			if skipLparen {
 				p.nextToken()
 			}
 		} else {
 			expCond := p.parseExpression(LOWEST)
 			condStr = expCond.String()
+			condition = expCond
 		}
 		if shouldExpectRPAREN && !p.curTokenIs(token.RPAREN) {
 			p.error(fmt.Sprintf("expected %s got %s instead", token.RPAREN.UserFriendlyName(), p.curToken.Type.UserFriendlyName()), p.curToken)
@@ -2228,118 +2294,76 @@ func (p *Parser) parseSetComprehension(tok token.Token, value ast.Expression) as
 			p.nextToken()
 			ifCond = p.parseExpression(LOWEST)
 		}
-		clauses = append(clauses, comprehensionClause{condStr, ifCond})
+		clauses = append(clauses, comprehensionClause{
+			condStr:        condStr,
+			ifCond:         ifCond,
+			condition:      condition,
+			initializer:    initializer,
+			postExpression: postExpression,
+		})
 		if p.peekTokenIs(token.FOR) {
 			p.nextToken()
 			continue
 		}
 		break
 	}
-	body := fmt.Sprintf("__internal__ << %s", value.String())
-	for _, c := range slices.Backward(clauses) {
-
-		if c.ifCond != nil {
-			body = fmt.Sprintf("if (!!(%s)) { %s }", c.ifCond.String(), body)
-		}
-		body = fmt.Sprintf("for %s { %s }", c.condStr, body)
-	}
-	program := fmt.Sprintf("var __internal__ = []; %s; __internal__ = set(__internal__);", body)
+	source := comprehensionSource("{"+value.String(), clauses, "}")
 	if !p.expectPeekIs(token.RBRACE) {
 		return nil
 	}
 	return &ast.SetCompLiteral{
 		Token:               tok,
-		NonEvaluatedProgram: program,
-		Source:              comprehensionSource("{"+value.String(), clauses, "}"),
+		NonEvaluatedProgram: source,
+		Source:              source,
+		Clauses:             astCompClauses(clauses),
+		Value:               value,
 	}
 }
 
-// stringLexer is used to parse string interpolation values
-type stringLexer struct {
-	input        string
-	runeInput    []rune
-	position     int  // current pos. in input (points to current char)
-	readPosition int  // current reading pos. in input (after current char)
-	ch           rune // current char under examination
-}
-
-// newStringLexer takes an input and returns a *stringLexer
-func newStringLexer(input string) *stringLexer {
-	sl := &stringLexer{input: input, runeInput: []rune(input)}
-	sl.readStringChar()
-	return sl
-}
-
-// readStringChar reads the next char in the input and advances
-// the read position
-func (sl *stringLexer) readStringChar() {
-	if sl.readPosition >= len(sl.runeInput) {
-		sl.ch = 0
-	} else {
-		sl.ch = sl.runeInput[sl.readPosition]
+func (p *Parser) tokenizeInterpolation(src string) []token.Token {
+	l := lexer.New(src, "<internal:StringInterpolation>")
+	tokens := make([]token.Token, 0, 4)
+	for {
+		tok := l.NextToken()
+		if tok.Type == token.ILLEGAL {
+			p.error(fmt.Sprintf("%s token encountered. got=%q", tok.Type, tok.Literal), tok)
+		}
+		tokens = append(tokens, tok)
+		if tok.Type == token.EOF {
+			break
+		}
 	}
-	sl.position = sl.readPosition
-	sl.readPosition++
-}
-
-// peekChar checks the next readPosition char and returns the byte
-// without advancing the position
-func (sl *stringLexer) peekChar() rune {
-	if sl.readPosition >= len(sl.runeInput) {
-		return 0
-	}
-	return sl.runeInput[sl.readPosition]
+	return tokens
 }
 
 // parseStringInterpolationValues helps with parsing string interpolation values
-// it makes a new lexer for itself just to quickly parse the internal string
-// interpolation expressions
 func (p *Parser) parseStringInterpolationValues(value string) ([]ast.Expression, []string) {
 	interps := []ast.Expression{}
 	origStrings := []string{}
-
-	sl := newStringLexer(value)
-	for sl.ch != 0 {
-		toLex := &strings.Builder{}
-		if sl.ch == '#' && sl.peekChar() == '{' {
-			sl.readStringChar()
-			sl.readStringChar()
-			// TODO: Bug here, if we hit a } in a string or something it will close interpolation string early
-			for sl.ch != '}' && sl.ch != 0 {
-				toLex.WriteRune(sl.ch)
-				sl.readStringChar()
-			}
-			if sl.ch == 0 {
-				p.error("unterminated string interpolation, expected }", p.curToken)
-				break
-			}
-		}
-		if sl.ch == '}' {
-			l := lexer.New(toLex.String(), "<internal:StringInterpolation>")
-			lcpy := *l
-			var tok token.Token
-			for {
-				tok = lcpy.NextToken()
-				if tok.Type == token.ILLEGAL {
-					p.error(fmt.Sprintf("%s token encountered. got=%q", tok.Type, tok.Literal), tok)
-				}
-				if tok.Type == token.EOF {
-					break
-				}
-			}
-			origStrings = append(origStrings, fmt.Sprintf("#{%s}", toLex.String()))
-			parseString := New(l)
-			parsedExp := parseString.parseExpression(LOWEST)
-			if parsedExp == nil {
-				// If the Interpolation is empty #{} we want to replace with empty string for the evaluator to use
-				interps = append(interps, &ast.StringLiteral{Value: ""})
-			} else {
-				interps = append(interps, parsedExp)
-			}
-		} else if sl.peekChar() == 0 {
+	searchFrom := 0
+	for {
+		rel := strings.Index(value[searchFrom:], "#{")
+		if rel == -1 {
 			break
 		}
-		sl.readStringChar()
+		start := searchFrom + rel
+		exprStart := start + 2
+		closeRel := strings.IndexByte(value[exprStart:], '}')
+		if closeRel == -1 {
+			p.error("unterminated string interpolation, expected }", p.curToken)
+			break
+		}
+		exprEnd := exprStart + closeRel
+		tokens := p.tokenizeInterpolation(value[exprStart:exprEnd])
+		origStrings = append(origStrings, value[start:exprEnd+1])
+		parseString := newParserFromTokens(tokens)
+		parsedExp := parseString.parseExpression(LOWEST)
+		if parsedExp == nil {
+			interps = append(interps, &ast.StringLiteral{Value: ""})
+		} else {
+			interps = append(interps, parsedExp)
+		}
+		searchFrom = exprEnd + 1
 	}
 	return interps, origStrings
 }
@@ -2396,16 +2420,6 @@ func (p *Parser) peekTokenIsAssignmentToken() bool {
 		p.peekTokenIs(token.XOREQ)
 }
 
-// registerPrefix associates a token with a prefix parsing function
-func (p *Parser) registerPrefix(tokenType token.Type, fun prefixParseFun) {
-	p.prefixParseFuns[tokenType] = fun
-}
-
-// registerInfix associates a token with an infix parsing function
-func (p *Parser) registerInfix(tokenType token.Type, fun infixParseFun) {
-	p.infixParseFuns[tokenType] = fun
-}
-
 // Not using so commenting out
 // // registerPostfix associates a token with a postfix parsing function
 // func (p *Parser) registerPostfix(tokenType token.Type, fun postfixParseFun) {
@@ -2428,4 +2442,253 @@ func (p *Parser) curPrecedence() int {
 		return p
 	}
 	return LOWEST
+}
+func stripNumericUnderscores(s string) string {
+	if strings.IndexByte(s, '_') < 0 {
+		return s
+	}
+	return strings.ReplaceAll(s, "_", "")
+}
+
+func canonicalDecimal(s string) (neg bool, digits string, exp int64, ok bool) {
+	if s == "" {
+		return false, "", 0, false
+	}
+	i := 0
+	switch s[0] {
+	case '+':
+		i++
+	case '-':
+		neg = true
+		i++
+	}
+	intStart := i
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	intPart := s[intStart:i]
+	fracPart := ""
+	if i < len(s) && s[i] == '.' {
+		i++
+		fracStart := i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		fracPart = s[fracStart:i]
+	}
+	if len(intPart) == 0 && len(fracPart) == 0 {
+		return false, "", 0, false
+	}
+	var expPart int64
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		i++
+		expSign := int64(1)
+		if i < len(s) && (s[i] == '+' || s[i] == '-') {
+			if s[i] == '-' {
+				expSign = -1
+			}
+			i++
+		}
+		expStart := i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		if expStart == i {
+			return false, "", 0, false
+		}
+		parsed, err := strconv.ParseInt(s[expStart:i], 10, 64)
+		if err != nil {
+			return false, "", 0, false
+		}
+		expPart = expSign * parsed
+	}
+	if i != len(s) {
+		return false, "", 0, false
+	}
+	buf := make([]byte, 0, len(intPart)+len(fracPart))
+	buf = append(buf, intPart...)
+	buf = append(buf, fracPart...)
+	start := 0
+	for start < len(buf) && buf[start] == '0' {
+		start++
+	}
+	if start == len(buf) {
+		return neg, "0", 0, true
+	}
+	buf = buf[start:]
+	trailing := 0
+	end := len(buf)
+	for end > 0 && buf[end-1] == '0' {
+		end--
+		trailing++
+	}
+	buf = buf[:end]
+	exp = int64(trailing-len(fracPart)) + expPart
+	return neg, string(buf), exp, true
+}
+
+func digitInBase(c byte, base int) bool {
+	switch base {
+	case 2:
+		return c == '0' || c == '1'
+	case 8:
+		return c >= '0' && c <= '7'
+	case 10:
+		return c >= '0' && c <= '9'
+	case 16:
+		return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+	}
+	return false
+}
+
+func validUnderscoredDigits(s string, base int) bool {
+	if s == "" {
+		return false
+	}
+	prevDigit := false
+	hasDigit := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '_' {
+			if !prevDigit || i+1 >= len(s) || !digitInBase(s[i+1], base) {
+				return false
+			}
+			prevDigit = false
+			continue
+		}
+		if !digitInBase(c, base) {
+			return false
+		}
+		hasDigit = true
+		prevDigit = true
+	}
+	return hasDigit && prevDigit
+}
+
+func ParseNumberLiteral(src string) (ast.Expression, bool) {
+	if len(src) == 0 {
+		return nil, false
+	}
+	if len(src) >= 2 && src[0] == '0' {
+		switch src[1] {
+		case 'x':
+			if len(src) < 3 || !validUnderscoredDigits(src[2:], 16) {
+				return nil, false
+			}
+			value, err := strconv.ParseUint(stripNumericUnderscores(src[2:]), 16, 64)
+			if err != nil {
+				return nil, false
+			}
+			return &ast.HexLiteral{Value: value}, true
+		case 'o':
+			if len(src) < 3 || !validUnderscoredDigits(src[2:], 8) {
+				return nil, false
+			}
+			value, err := strconv.ParseUint(stripNumericUnderscores(src[2:]), 8, 64)
+			if err != nil {
+				return nil, false
+			}
+			return &ast.OctalLiteral{Value: value}, true
+		case 'b':
+			if len(src) < 3 || !validUnderscoredDigits(src[2:], 2) {
+				return nil, false
+			}
+			value, err := strconv.ParseUint(stripNumericUnderscores(src[2:]), 2, 64)
+			if err != nil {
+				return nil, false
+			}
+			return &ast.BinaryLiteral{Value: value}, true
+		case 'u':
+			if len(src) < 3 || !validUnderscoredDigits(src[2:], 10) {
+				return nil, false
+			}
+			value, err := strconv.ParseUint(stripNumericUnderscores(src[2:]), 10, 64)
+			if err != nil {
+				return nil, false
+			}
+			return &ast.UIntegerLiteral{Value: value}, true
+		}
+	}
+	if src[0] < '0' || src[0] > '9' {
+		return nil, false
+	}
+	i := 0
+	for i < len(src) && ((src[i] >= '0' && src[i] <= '9') || src[i] == '_') {
+		i++
+	}
+	intPart := src[:i]
+	if !validUnderscoredDigits(intPart, 10) {
+		return nil, false
+	}
+	hasDot := false
+	if i < len(src) && src[i] == '.' {
+		hasDot = true
+		i++
+		fracStart := i
+		for i < len(src) && ((src[i] >= '0' && src[i] <= '9') || src[i] == '_') {
+			i++
+		}
+		fracPart := src[fracStart:i]
+		if fracPart != "" && !validUnderscoredDigits(fracPart, 10) {
+			return nil, false
+		}
+	}
+	hasExp := false
+	if i < len(src) && (src[i] == 'e' || src[i] == 'E') {
+		hasExp = true
+		i++
+		if i < len(src) && (src[i] == '+' || src[i] == '-') {
+			i++
+		}
+		expStart := i
+		for i < len(src) && ((src[i] >= '0' && src[i] <= '9') || src[i] == '_') {
+			i++
+		}
+		if !validUnderscoredDigits(src[expStart:i], 10) {
+			return nil, false
+		}
+	}
+	isBig := false
+	if i < len(src) && src[i] == 'n' {
+		isBig = true
+		i++
+	}
+	if i != len(src) {
+		return nil, false
+	}
+	clean := stripNumericUnderscores(src)
+	if isBig {
+		clean = clean[:len(clean)-1]
+	}
+	if hasDot || hasExp {
+		if isBig {
+			value, err := decimal.NewFromString(clean)
+			if err != nil {
+				return nil, false
+			}
+			return &ast.BigFloatLiteral{Value: value}, true
+		}
+		exactF, ok, maybeDecimal := ExactFloat64(clean)
+		if ok {
+			return &ast.FloatLiteral{Value: exactF}, true
+		}
+		if maybeDecimal != nil {
+			return &ast.BigFloatLiteral{Value: *maybeDecimal}, true
+		}
+		return nil, false
+	}
+	if isBig {
+		value, ok := new(big.Int).SetString(clean, 10)
+		if !ok {
+			return nil, false
+		}
+		return &ast.BigIntegerLiteral{Value: value}, true
+	}
+	if value, err := strconv.ParseInt(clean, 0, 64); err == nil {
+		return &ast.IntegerLiteral{Value: value}, true
+	}
+	if value, ok := new(big.Int).SetString(clean, 10); ok {
+		return &ast.BigIntegerLiteral{Value: value}, true
+	}
+	return nil, false
 }

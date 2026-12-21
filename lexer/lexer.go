@@ -4,12 +4,12 @@ import (
 	"blue/consts"
 	"blue/lib"
 	"blue/token"
-	"bytes"
 	"encoding/hex"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -18,10 +18,10 @@ import (
 // lexing needs
 type Lexer struct {
 	input        string
-	inputAsRunes []rune
 	position     int  // current pos. in input (points to current char)
 	readPosition int  // current reading pos. in input (after current char)
 	ch           rune // current char under examination
+	chSize       int
 	prevCh       rune // previous char read
 
 	// For error printing
@@ -34,102 +34,160 @@ type Lexer struct {
 
 // New returns a pointer to the lexer struct
 func New(input string, fname string) *Lexer {
-	l := &Lexer{input: input, inputAsRunes: []rune(input), fname: fname, prevTokType: token.ILLEGAL}
+	l := &Lexer{input: input, fname: fname, prevTokType: token.ILLEGAL}
 	l.readChar()
 	return l
 }
 
-// TODO: Cache the split lines per fpath
-func GetErrorLineMessageForJson(tok token.Token) (string, string) {
-	lineNo := tok.LineNumber
-	posInLine := tok.PositionInLine
+const (
+	maxCachedSourceEntries = 64
+	maxCachedSourceBytes   = 8 << 20
+)
 
-	fpath := tok.Filepath
-	var fullFile string
-	if fpath == consts.CORE_FILE_PATH {
-		fullFile = lib.CoreFile
-	} else if strings.HasPrefix(fpath, "<std/") {
-		// This shouldnt fail because we set the filepaths
-		file := strings.ReplaceAll(strings.Split(fpath, "<std/")[1], ">", "")
-		fullFile = lib.ReadStdFileToString(file)
-	} else {
-		fdata, err := os.ReadFile(fpath)
-		if err != nil {
-			// fallback option if the filepath doesnt exist or if its internal
-			return fmt.Sprint(tok.DisplayForErrorLine()), ""
-		}
-		fullFile = string(fdata)
-	}
-
-	// Note: This could be slow
-	lines := strings.Split(fullFile, "\n")
-	var out bytes.Buffer
-	// Fist write the filename of the input
-	fileErrorLine := fmt.Sprintf("%s:%d:%d ", fpath, lineNo+1, posInLine+1)
-	out.WriteString(fileErrorLine)
-	// Write the line
-	out.WriteString(lines[lineNo])
-	// Then a newline (so we can play a ^ on the following line)
-	firstStr := out.String()
-	out = bytes.Buffer{}
-	// Write Spaces to pad the following line
-	for range fileErrorLine {
-		out.WriteByte(' ')
-	}
-	for i := range lines[lineNo] {
-		if i == posInLine {
-			out.WriteByte('^')
-		} else {
-			out.WriteByte(' ')
-		}
-	}
-	return firstStr, out.String()
+type cachedSource struct {
+	text      string
+	lineStart []int
+	size      int64
+	modTime   int64
+	disk      bool
 }
 
-// TODO: Cache the split lines per fpath
-func GetErrorLineMessage(tok token.Token) string {
-	lineNo := tok.LineNumber
-	posInLine := tok.PositionInLine
+var sourceCache = struct {
+	sync.Mutex
+	entries map[string]cachedSource
+	order   []string
+}{entries: map[string]cachedSource{}}
 
+func lineStartIndexes(text string) []int {
+	starts := make([]int, 1, 1+strings.Count(text, "\n"))
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\n' {
+			starts = append(starts, i+1)
+		}
+	}
+	return starts
+}
+
+func cacheSource(fpath string, entry cachedSource) {
+	if entry.disk && len(entry.text) > maxCachedSourceBytes {
+		return
+	}
+	sourceCache.Lock()
+	defer sourceCache.Unlock()
+	if _, exists := sourceCache.entries[fpath]; !exists {
+		if len(sourceCache.entries) >= maxCachedSourceEntries {
+			oldest := sourceCache.order[0]
+			sourceCache.order = sourceCache.order[1:]
+			delete(sourceCache.entries, oldest)
+		}
+		sourceCache.order = append(sourceCache.order, fpath)
+	}
+	sourceCache.entries[fpath] = entry
+}
+
+func cachedEmbeddedSource(fpath string, load func() string) (string, []int, bool) {
+	sourceCache.Lock()
+	entry, ok := sourceCache.entries[fpath]
+	sourceCache.Unlock()
+	if ok {
+		return entry.text, entry.lineStart, true
+	}
+	text := load()
+	entry = cachedSource{text: text, lineStart: lineStartIndexes(text)}
+	cacheSource(fpath, entry)
+	return entry.text, entry.lineStart, true
+}
+
+func cachedDiskSource(fpath string) (string, []int, bool) {
+	info, err := os.Stat(fpath)
+	if err != nil {
+		return "", nil, false
+	}
+	modTime := info.ModTime().UnixNano()
+	size := info.Size()
+	sourceCache.Lock()
+	entry, ok := sourceCache.entries[fpath]
+	sourceCache.Unlock()
+	if ok && entry.disk && entry.size == size && entry.modTime == modTime {
+		return entry.text, entry.lineStart, true
+	}
+	fdata, err := os.ReadFile(fpath)
+	if err != nil {
+		return "", nil, false
+	}
+	text := string(fdata)
+	entry = cachedSource{
+		text:      text,
+		lineStart: lineStartIndexes(text),
+		size:      size,
+		modTime:   modTime,
+		disk:      true,
+	}
+	cacheSource(fpath, entry)
+	return entry.text, entry.lineStart, true
+}
+
+func sourceForToken(tok token.Token) (string, []int, bool) {
 	fpath := tok.Filepath
-	var fullFile string
 	if fpath == consts.CORE_FILE_PATH {
-		fullFile = lib.CoreFile
-	} else if strings.HasPrefix(fpath, "<std/") {
-		// This shouldnt fail because we set the filepaths
-		file := strings.ReplaceAll(strings.Split(fpath, "<std/")[1], ">", "")
-		fullFile = lib.ReadStdFileToString(file)
-	} else {
-		fdata, err := os.ReadFile(fpath)
-		if err != nil {
-			// fallback option if the filepath doesnt exist or if its internal
-			return fmt.Sprint(tok.DisplayForErrorLine())
-		}
-		fullFile = string(fdata)
+		return cachedEmbeddedSource(fpath, func() string { return lib.CoreFile })
 	}
+	if after, ok := strings.CutPrefix(fpath, "<std/"); ok {
+		file := after
+		if idx := strings.IndexByte(file, '>'); idx != -1 {
+			file = file[:idx]
+		}
+		return cachedEmbeddedSource(fpath, func() string { return lib.ReadStdFileToString(file) })
+	}
+	if strings.HasPrefix(fpath, "<") {
+		return "", nil, false
+	}
+	return cachedDiskSource(fpath)
+}
 
-	// Note: This could be slow
-	lines := strings.Split(fullFile, "\n")
-	var out bytes.Buffer
-	// Fist write the filename of the input
-	fileErrorLine := fmt.Sprintf("%s:%d:%d ", fpath, lineNo+1, posInLine+1)
-	out.WriteString(fileErrorLine)
-	// Write the line
-	out.WriteString(lines[lineNo])
-	// Then a newline (so we can play a ^ on the following line)
-	out.WriteByte('\n')
-	// Write Spaces to pad the following line
-	for range fileErrorLine {
-		out.WriteByte(' ')
+func errorLineParts(tok token.Token) (string, string, bool) {
+	text, starts, ok := sourceForToken(tok)
+	if !ok || tok.LineNumber < 0 || tok.LineNumber >= len(starts) {
+		return "", "", false
 	}
-	for i := range lines[lineNo] {
-		if i == posInLine {
-			out.WriteByte('^')
+	lineStart := starts[tok.LineNumber]
+	lineEnd := len(text)
+	if tok.LineNumber+1 < len(starts) {
+		lineEnd = starts[tok.LineNumber+1] - 1
+	}
+	line := text[lineStart:lineEnd]
+	fileErrorLine := fmt.Sprintf("%s:%d:%d ", tok.Filepath, tok.LineNumber+1, tok.PositionInLine+1)
+	var header strings.Builder
+	header.WriteString(fileErrorLine)
+	header.WriteString(line)
+	var sb strings.Builder
+	for range fileErrorLine {
+		sb.WriteByte(' ')
+	}
+	for i := range line {
+		if i == tok.PositionInLine {
+			sb.WriteByte('^')
 		} else {
-			out.WriteByte(' ')
+			sb.WriteByte(' ')
 		}
 	}
-	return out.String()
+	return header.String(), sb.String(), true
+}
+
+func GetErrorLineMessageForJson(tok token.Token) (string, string) {
+	header, sbs, ok := errorLineParts(tok)
+	if !ok {
+		return fmt.Sprint(tok.DisplayForErrorLine()), ""
+	}
+	return header, sbs
+}
+
+func GetErrorLineMessage(tok token.Token) string {
+	header, sbs, ok := errorLineParts(tok)
+	if !ok {
+		return fmt.Sprint(tok.DisplayForErrorLine())
+	}
+	return header + "\n" + sbs
 }
 
 // readChar gives us the next character and advances out position
@@ -142,29 +200,37 @@ func (l *Lexer) readChar() {
 		l.posInLine++
 	}
 	l.prevCh = l.ch
-	if l.readPosition >= len(l.inputAsRunes) {
-		l.ch = 0
-	} else {
-		l.ch = l.inputAsRunes[l.readPosition]
-	}
 	l.position = l.readPosition
-	l.readPosition += utf8.RuneCountInString(string(l.ch))
+	if l.readPosition >= len(l.input) {
+		l.ch = 0
+		l.chSize = 0
+	} else {
+		l.ch, l.chSize = utf8.DecodeRuneInString(l.input[l.readPosition:])
+	}
+	l.readPosition += l.chSize
 }
 
 // peekChar will return the rune that is in the readPosition without consuming any input
 func (l *Lexer) peekChar() rune {
-	if l.readPosition >= len(l.inputAsRunes) {
+	if l.readPosition >= len(l.input) {
 		return 0
 	}
-	return l.inputAsRunes[l.readPosition]
+	r, _ := utf8.DecodeRuneInString(l.input[l.readPosition:])
+	return r
 }
 
 // peekSecondChar will return the rune right after the readPosition+1 without consuming any input
 func (l *Lexer) peekSecondChar() rune {
-	if l.readPosition >= len(l.inputAsRunes) || l.readPosition+1 >= len(l.inputAsRunes) {
+	if l.readPosition >= len(l.input) {
 		return 0
 	}
-	return l.inputAsRunes[l.readPosition+1]
+	_, size := utf8.DecodeRuneInString(l.input[l.readPosition:])
+	next := l.readPosition + size
+	if next >= len(l.input) {
+		return 0
+	}
+	r, _ := utf8.DecodeRuneInString(l.input[next:])
+	return r
 }
 
 // readHexNumber will read the hex number as a helper
@@ -175,7 +241,7 @@ func (l *Lexer) readHexNumber(ogPos int) (token.Type, string) {
 	for isHexChar(l.ch) || (l.ch == '_' && isHexChar(l.peekChar())) {
 		l.readChar()
 	}
-	return token.HEX, string(l.inputAsRunes[ogPos:l.position])
+	return token.HEX, l.input[ogPos:l.position]
 }
 
 // readOctalNumber will read the hex number as a helper
@@ -186,7 +252,7 @@ func (l *Lexer) readOctalNumber(ogPos int) (token.Type, string) {
 	for isOctalChar(l.ch) || (l.ch == '_' && isOctalChar(l.peekChar())) {
 		l.readChar()
 	}
-	return token.OCTAL, string(l.inputAsRunes[ogPos:l.position])
+	return token.OCTAL, l.input[ogPos:l.position]
 }
 
 func (l *Lexer) readBinaryNumber(ogPos int) (token.Type, string) {
@@ -196,7 +262,7 @@ func (l *Lexer) readBinaryNumber(ogPos int) (token.Type, string) {
 	for isBinaryChar(l.ch) || (l.ch == '_' && isBinaryChar(l.peekChar())) {
 		l.readChar()
 	}
-	return token.BINARY, string(l.inputAsRunes[ogPos:l.position])
+	return token.BINARY, l.input[ogPos:l.position]
 }
 
 // readNumber will keep consuming valid digits of the input according to `isDigit`
@@ -254,7 +320,7 @@ func (l *Lexer) readNumber() (token.Type, string) {
 			tok = token.INT
 		}
 	}
-	return tok, string(l.inputAsRunes[position:l.position])
+	return tok, l.input[position:l.position]
 }
 
 // readIdentifier will keep consuming valid letters out of the input according
@@ -266,7 +332,7 @@ func (l *Lexer) readIdentifier() string {
 	for isIdentifierChar(l.ch) {
 		l.readChar()
 	}
-	return string(l.inputAsRunes[position:l.position])
+	return l.input[position:l.position]
 }
 
 // readImportPath reads the following import chars and returns the accumulated string
@@ -275,7 +341,7 @@ func (l *Lexer) readImportPath() string {
 	for isImportChar(l.ch) {
 		l.readChar()
 	}
-	return string(l.inputAsRunes[position:l.position])
+	return l.input[position:l.position]
 }
 
 // readMultiLineComment will continue to consume input until the end multiline token is reached
@@ -362,7 +428,6 @@ func (l *Lexer) readRawString() string {
 func (l *Lexer) readString() (string, error) {
 	b := &strings.Builder{}
 
-	stringStart := string(l.ch)
 	strStart := l.ch
 	for {
 		l.readChar()
@@ -405,7 +470,7 @@ func (l *Lexer) readString() (string, error) {
 			l.readChar()
 			continue
 		} else {
-			if string(l.ch) == stringStart || l.ch == 0 {
+			if l.ch == strStart || l.ch == 0 {
 				break
 			}
 		}

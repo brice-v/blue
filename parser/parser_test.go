@@ -5,14 +5,13 @@ import (
 	"blue/lexer"
 	"blue/token"
 	"fmt"
+	"github.com/shopspring/decimal"
 	"math/big"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/shopspring/decimal"
 )
 
 // checkParserErrors prints out any and all error messages
@@ -3631,5 +3630,274 @@ func TestParseErrorForUnterminatedStringInterp(t *testing.T) {
 	expected := "unterminated string interpolation, expected }"
 	if got != expected {
 		t.Fatalf("parser error missing: want = %q, got=%q", expected, got)
+	}
+}
+
+func TestStringLiteralWithoutInterpolationSkipsScanner(t *testing.T) {
+	input := `"plain } string"`
+	l := lexer.New(input, "<internal:test>")
+	p := New(l)
+	program := p.ParseProgram()
+	checkParserErrors(t, p)
+
+	stmt := program.Statements[0].(*ast.ExpressionStatement)
+	strLit := stmt.Expression.(*ast.StringLiteral)
+	if len(strLit.InterpolationValues) != 0 || len(strLit.OriginalInterpolationString) != 0 {
+		t.Fatalf("expected no interpolation values, got %d / %d", len(strLit.InterpolationValues), len(strLit.OriginalInterpolationString))
+	}
+}
+
+func TestStringInterpolationUnicodeExpressions(t *testing.T) {
+	input := `"#{'é' + x} 世界 #{y}"`
+	l := lexer.New(input, "<internal:test>")
+	p := New(l)
+	program := p.ParseProgram()
+	checkParserErrors(t, p)
+
+	stmt := program.Statements[0].(*ast.ExpressionStatement)
+	strLit := stmt.Expression.(*ast.StringLiteral)
+	if len(strLit.InterpolationValues) != 2 {
+		t.Fatalf("expected 2 interpolation values, got %d", len(strLit.InterpolationValues))
+	}
+	if _, ok := strLit.InterpolationValues[0].(*ast.InfixExpression); !ok {
+		t.Fatalf("expected first interpolation to be InfixExpression, got %T", strLit.InterpolationValues[0])
+	}
+	if _, ok := strLit.InterpolationValues[1].(*ast.Identifier); !ok {
+		t.Fatalf("expected second interpolation to be Identifier, got %T", strLit.InterpolationValues[1])
+	}
+	if strLit.OriginalInterpolationString[0] != "#{'é' + x}" || strLit.OriginalInterpolationString[1] != "#{y}" {
+		t.Fatalf("unexpected original interpolation strings: %v", strLit.OriginalInterpolationString)
+	}
+}
+
+func TestStringInterpolationUnterminatedReportsError(t *testing.T) {
+	l := lexer.New(`"#{x"`, "<internal:test>")
+	p := New(l)
+	p.ParseProgram()
+	if !p.HasErrors() {
+		t.Fatal("expected an error for unterminated interpolation")
+	}
+	found := false
+	for _, msg := range p.ErrorMessages() {
+		if strings.Contains(msg, "unterminated string interpolation") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected unterminated interpolation error, got %v", p.ErrorMessages())
+	}
+}
+
+func TestIllegalTokenInsideExpressionReported(t *testing.T) {
+	l := lexer.New(`var x = ?;`, "<internal:test>")
+	p := New(l)
+	p.ParseProgram()
+	if !p.HasErrors() {
+		t.Fatal("expected parser errors for illegal token")
+	}
+	found := false
+	for _, msg := range p.ErrorMessages() {
+		if strings.Contains(msg, "ILLEGAL token encountered") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected ILLEGAL token error, got %v", p.ErrorMessages())
+	}
+}
+
+func TestComprehensionKeepsParsedAst(t *testing.T) {
+	list := parseSingleExpression(t, `[x + 1 for (x in 1..5) if (x % 2 == 0)]`)
+	listComp, ok := list.(*ast.ListCompLiteral)
+	if !ok {
+		t.Fatalf("expected ListCompLiteral, got %T", list)
+	}
+	if len(listComp.Clauses) != 1 || listComp.Body == nil {
+		t.Fatalf("list comprehension missing parsed clauses/body")
+	}
+	if _, ok := listComp.Body.(*ast.InfixExpression); !ok {
+		t.Fatalf("expected list body InfixExpression, got %T", listComp.Body)
+	}
+	if _, ok := listComp.Clauses[0].Condition.(*ast.InfixExpression); !ok {
+		t.Fatalf("expected clause condition InfixExpression, got %T", listComp.Clauses[0].Condition)
+	}
+	if listComp.Clauses[0].IfCondition == nil {
+		t.Fatal("expected clause if condition")
+	}
+
+	mapExp := parseSingleExpression(t, `{n: n * 2 for (n in 1..3)}`)
+	mapComp, ok := mapExp.(*ast.MapCompLiteral)
+	if !ok {
+		t.Fatalf("expected MapCompLiteral, got %T", mapExp)
+	}
+	if len(mapComp.Clauses) != 1 || mapComp.Key == nil || mapComp.Value == nil {
+		t.Fatal("map comprehension missing parsed fields")
+	}
+
+	setExp := parseSingleExpression(t, `{n for (n in 1..3)}`)
+	setComp, ok := setExp.(*ast.SetCompLiteral)
+	if !ok {
+		t.Fatalf("expected SetCompLiteral, got %T", setExp)
+	}
+	if len(setComp.Clauses) != 1 || setComp.Value == nil {
+		t.Fatal("set comprehension missing parsed fields")
+	}
+
+	nestedExp := parseSingleExpression(t, `[[j for (j in 1..i)] for (i in 1..3)]`)
+	nestedOuter, ok := nestedExp.(*ast.ListCompLiteral)
+	if !ok {
+		t.Fatalf("expected nested outer ListCompLiteral, got %T", nestedExp)
+	}
+	nestedInner, ok := nestedOuter.Body.(*ast.ListCompLiteral)
+	if !ok {
+		t.Fatalf("expected outer body to reuse inner ListCompLiteral, got %T", nestedOuter.Body)
+	}
+	if len(nestedInner.Clauses) != 1 || nestedInner.Body == nil {
+		t.Fatal("nested inner comprehension missing parsed fields")
+	}
+}
+
+func parseSingleExpression(t *testing.T, input string) ast.Expression {
+	t.Helper()
+	l := lexer.New(input, "<internal:test>")
+	p := New(l)
+	program := p.ParseProgram()
+	checkParserErrors(t, p)
+	if len(program.Statements) != 1 {
+		t.Fatalf("expected 1 statement, got %d", len(program.Statements))
+	}
+	stmt, ok := program.Statements[0].(*ast.ExpressionStatement)
+	if !ok {
+		t.Fatalf("expected ExpressionStatement, got %T", program.Statements[0])
+	}
+	return stmt.Expression
+}
+func parseSingleNumberExpression(t *testing.T, src string) ast.Expression {
+	t.Helper()
+	l := lexer.New(src, "<test>")
+	p := New(l)
+	program := p.ParseProgram()
+	if p.HasErrors() {
+		t.Fatalf("parsing %q failed: %v", src, p.ErrorMessages())
+	}
+	if len(program.Statements) != 1 {
+		t.Fatalf("parsing %q produced %d statements, want 1", src, len(program.Statements))
+	}
+	stmt, ok := program.Statements[0].(*ast.ExpressionStatement)
+	if !ok {
+		t.Fatalf("parsing %q produced %T, want *ast.ExpressionStatement", src, program.Statements[0])
+	}
+	return stmt.Expression
+}
+
+func checkEquivalentNumberLiterals(t *testing.T, src string, want, got ast.Expression) {
+	t.Helper()
+	switch w := want.(type) {
+	case *ast.IntegerLiteral:
+		g, ok := got.(*ast.IntegerLiteral)
+		if !ok || g.Value != w.Value {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.BigIntegerLiteral:
+		g, ok := got.(*ast.BigIntegerLiteral)
+		if !ok || g.Value.Cmp(w.Value) != 0 {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.FloatLiteral:
+		g, ok := got.(*ast.FloatLiteral)
+		if !ok || g.Value != w.Value {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.BigFloatLiteral:
+		g, ok := got.(*ast.BigFloatLiteral)
+		if !ok || !g.Value.Equal(w.Value) {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.HexLiteral:
+		g, ok := got.(*ast.HexLiteral)
+		if !ok || g.Value != w.Value {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.OctalLiteral:
+		g, ok := got.(*ast.OctalLiteral)
+		if !ok || g.Value != w.Value {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.BinaryLiteral:
+		g, ok := got.(*ast.BinaryLiteral)
+		if !ok || g.Value != w.Value {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	case *ast.UIntegerLiteral:
+		g, ok := got.(*ast.UIntegerLiteral)
+		if !ok || g.Value != w.Value {
+			t.Fatalf("%q: got %#v, want %#v", src, got, want)
+		}
+	default:
+		t.Fatalf("%q: unsupported expected literal %T", src, want)
+	}
+}
+
+func TestParseNumberLiteralMatchesParser(t *testing.T) {
+	valid := []string{
+		"0", "123", "1_234", "0123", "08",
+		"9223372036854775807", "9223372036854775808",
+		"0x1f", "0xFF_FF", "0o777", "0o7_7", "0b1010", "0b10_10",
+		"0u123", "0u1_000",
+		"1.5", "0.1", "3.14e+2", "5.0_1", "1.234567890123456789",
+		"1.5n", "0.10000000000000000555n",
+		"123n", "123456789012345678901234567890n",
+	}
+	for _, src := range valid {
+		fast, ok := ParseNumberLiteral(src)
+		if !ok {
+			t.Errorf("ParseNumberLiteral(%q) returned !ok", src)
+			continue
+		}
+		want := parseSingleNumberExpression(t, src)
+		checkEquivalentNumberLiterals(t, src, want, fast)
+	}
+}
+
+func TestParseNumberLiteralRejectsUnusualForms(t *testing.T) {
+	for _, src := range []string{
+		"", "+1", "--1", "abc", "1+2", "0x", "1__2", "1_", "1.2.3", "1e", "0b2", "1.2.3n",
+	} {
+		if got, ok := ParseNumberLiteral(src); ok {
+			t.Errorf("ParseNumberLiteral(%q) = %#v, want fallback", src, got)
+		}
+	}
+}
+
+func TestExactFloat64FastPathMatchesDecimal(t *testing.T) {
+	cases := []struct {
+		input string
+		exact bool
+	}{
+		{"123", true},
+		{"-0", true},
+		{"1.5", true},
+		{"1.50", true},
+		{"0.1", true},
+		{"3.14e+2", true},
+		{"9007199254740992", true},
+		{"9007199254740993", false},
+		{"0.10000000000000000555", false},
+	}
+	for _, tc := range cases {
+		f, ok, dec := ExactFloat64(tc.input)
+		if ok != tc.exact {
+			t.Errorf("ExactFloat64(%q) ok=%v, want %v (f=%v dec=%v)", tc.input, ok, tc.exact, f, dec)
+		}
+		if ok {
+			want, err := decimal.NewFromString(tc.input)
+			if err == nil && !decimal.NewFromFloat(f).Equal(want) {
+				t.Errorf("ExactFloat64(%q) returned inexact float %v", tc.input, f)
+			}
+		} else if tc.exact {
+			t.Errorf("ExactFloat64(%q) unexpectedly fell back", tc.input)
+		}
 	}
 }

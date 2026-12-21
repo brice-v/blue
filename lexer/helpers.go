@@ -12,24 +12,22 @@ func (l *Lexer) newToken(tokenType token.Type, ch rune) token.Token {
 // makeTwoCharToken takes a tokens type and returns the new token
 // while advancing the readPosition and current char
 func (l *Lexer) makeTwoCharToken(typ token.Type) token.Token {
-	ch := l.ch
 	lineNo := l.lineNo
 	posInLine := l.posInLine
-	// consume next char because we know it is an =
+	start := l.position
 	l.readChar()
-	return token.Token{Type: typ, Literal: string(ch) + string(l.ch), LineNumber: lineNo, PositionInLine: posInLine, Filepath: l.fname}
+	return token.Token{Type: typ, Literal: l.input[start:l.readPosition], LineNumber: lineNo, PositionInLine: posInLine, Filepath: l.fname}
 }
 
 // makeThreeCharToken takes a tokens type and returns the new token
 // while advancing the readPosition and current char to the proper position
 func (l *Lexer) makeThreeCharToken(typ token.Type) token.Token {
-	ch := l.ch
 	lineNo := l.lineNo
 	posInLine := l.posInLine
+	start := l.position
 	l.readChar()
-	ch1 := l.ch
 	l.readChar()
-	return token.Token{Type: typ, Literal: string(ch) + string(ch1) + string(l.ch), LineNumber: lineNo, PositionInLine: posInLine, Filepath: l.fname}
+	return token.Token{Type: typ, Literal: l.input[start:l.readPosition], LineNumber: lineNo, PositionInLine: posInLine, Filepath: l.fname}
 }
 
 // isLetter will return true if the rune given matches the pattern below

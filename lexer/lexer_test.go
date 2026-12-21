@@ -1,6 +1,9 @@
 package lexer
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"blue/token"
@@ -2128,5 +2131,75 @@ c`
 		if tok.LineNumber != i {
 			t.Fatalf("test[%d] - expected line %d, got %d", i, i, tok.LineNumber)
 		}
+	}
+}
+
+func TestNextTokenUnicodePositionsMatchRuneColumns(t *testing.T) {
+	ascii := New("abcd = 1;\nval xy = 2;", "test.b")
+	unicodeInput := New("ΣŁØÅ = 1;\nval 变量 = 2;", "test.b")
+
+	asciiTok := ascii.NextToken()
+	unicodeTok := unicodeInput.NextToken()
+	if unicodeTok.Type != token.IDENT || unicodeTok.Literal != "ΣŁØÅ" {
+		t.Fatalf("expected unicode IDENT, got %v %q", unicodeTok.Type, unicodeTok.Literal)
+	}
+	for i := range 12 {
+		if asciiTok.Type == token.EOF || unicodeTok.Type == token.EOF {
+			break
+		}
+		if asciiTok.Type != unicodeTok.Type {
+			t.Fatalf("token %d type mismatch: %v vs %v", i, asciiTok.Type, unicodeTok.Type)
+		}
+		if asciiTok.LineNumber != unicodeTok.LineNumber || asciiTok.PositionInLine != unicodeTok.PositionInLine {
+			t.Fatalf("token %d position mismatch: %d:%d vs %d:%d", i,
+				asciiTok.LineNumber, asciiTok.PositionInLine,
+				unicodeTok.LineNumber, unicodeTok.PositionInLine)
+		}
+		asciiTok = ascii.NextToken()
+		unicodeTok = unicodeInput.NextToken()
+	}
+}
+
+func TestGetErrorLineMessageCachesAndInvalidates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sample.b")
+	first := "first line\nsecond line with error\nthird\n"
+	if err := os.WriteFile(path, []byte(first), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tok := token.Token{Filepath: path, LineNumber: 1, PositionInLine: 7}
+	got := GetErrorLineMessage(tok)
+	lines := strings.Split(got, "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], "sample.b:2:8 second line with error") {
+		t.Fatalf("unexpected error line: %q", got)
+	}
+	lineStart := strings.Index(lines[0], "second line with error")
+	if strings.Index(lines[1], "^") != lineStart+7 {
+		t.Fatalf("unexpected caret line: %q", lines[1])
+	}
+	header, pointer := GetErrorLineMessageForJson(tok)
+	if !strings.HasSuffix(header, "second line with error") || strings.Index(pointer, "^") != lineStart+7 {
+		t.Fatalf("unexpected json error line: %q / %q", header, pointer)
+	}
+
+	second := "changed content longer than before\nupdated line\n"
+	if err := os.WriteFile(path, []byte(second), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tok = token.Token{Filepath: path, LineNumber: 1, PositionInLine: 0}
+	got = GetErrorLineMessage(tok)
+	if !strings.Contains(got, "updated line") {
+		t.Fatalf("expected refreshed error line, got %q", got)
+	}
+}
+
+func TestGetErrorLineMessageOutOfRangeDoesNotPanic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "short.b")
+	if err := os.WriteFile(path, []byte("one line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tok := token.Token{Filepath: path, LineNumber: 20, PositionInLine: 0}
+	got := GetErrorLineMessage(tok)
+	if !strings.Contains(got, "short.b") {
+		t.Fatalf("expected fallback display, got %q", got)
 	}
 }
