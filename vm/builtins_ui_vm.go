@@ -1,4 +1,4 @@
-//go:build !static && !wasm
+//go:build !static
 
 package vm
 
@@ -15,7 +15,7 @@ import (
 )
 
 // getUIStdBuiltin resolves the vm backed std ui builtins. It lives behind
-// the !wasm constraint because the fyne dependency has no js/wasm support.
+// the !static constraint because static builds drop the fyne dependency.
 func getUIStdBuiltin(name string, vm *VM) *object.Builtin {
 	switch name {
 	case "_button":

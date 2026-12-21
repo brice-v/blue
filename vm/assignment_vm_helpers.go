@@ -4,6 +4,8 @@ import (
 	"blue/object"
 	"fmt"
 	"os"
+	"strings"
+	"unicode/utf8"
 )
 
 func (vm *VM) executeIndexSetOperator(indexable object.Object, index object.Object, rightValue object.Object, copyString bool) (object.Object, error) {
@@ -104,15 +106,33 @@ func (vm *VM) executeStringIndexSetOperator(str *object.Stringo, indx, rightValu
 	if !copyString {
 		return nil, fmt.Errorf("cannot assign to string through a nested index expression")
 	}
-	replacement := []rune(rightValue.(*object.Stringo).Value)
-	if len(replacement) != 1 {
-		return nil, fmt.Errorf("string index assignment value must be 1 character long. got=%d", len(replacement))
+	replacementStr := rightValue.(*object.Stringo).Value
+	replacement, replacementSize := utf8.DecodeRuneInString(replacementStr)
+	if utf8.RuneCountInString(replacementStr) != 1 {
+		return nil, fmt.Errorf("string index assignment value must be 1 character long. got=%d", utf8.RuneCountInString(replacementStr))
 	}
 	idx := indx.(*object.Integer).Value
-	runes := []rune(str.Value)
-	if idx < 0 || idx >= int64(len(runes)) {
-		return nil, fmt.Errorf("index out of bounds: length=%d, index=%d", len(runes), idx)
+	runeLen := int64(utf8.RuneCountInString(str.Value))
+	if idx < 0 || idx >= runeLen {
+		return nil, fmt.Errorf("index out of bounds: length=%d, index=%d", runeLen, idx)
 	}
-	runes[idx] = replacement[0]
-	return object.NewString(string(runes)), nil
+	if !utf8.ValidString(str.Value) {
+		runes := []rune(str.Value)
+		runes[idx] = replacement
+		return object.NewString(string(runes)), nil
+	}
+	start, size, ok := object.RuneByteSpanAt(str.Value, idx)
+	if !ok {
+		return nil, fmt.Errorf("index out of bounds: length=%d, index=%d", runeLen, idx)
+	}
+	var b strings.Builder
+	b.Grow(len(str.Value) - size + utf8.RuneLen(replacement))
+	b.WriteString(str.Value[:start])
+	if replacement == utf8.RuneError && replacementSize == 1 {
+		b.WriteRune(utf8.RuneError)
+	} else {
+		b.WriteRune(replacement)
+	}
+	b.WriteString(str.Value[start+size:])
+	return object.NewString(b.String()), nil
 }

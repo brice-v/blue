@@ -15,8 +15,6 @@ type Frame struct {
 
 	deferFuns []*object.Closure
 
-	lastInstruction code.Opcode
-
 	// per-frame context
 	inTry      bool
 	inCatch    bool
@@ -51,7 +49,6 @@ func (f *Frame) Clone() *Frame {
 		bp:                f.bp,
 		opPos:             f.opPos,
 		deferFuns:         newDeferFuns,
-		lastInstruction:   f.lastInstruction,
 		inTry:             f.inTry,
 		inCatch:           f.inCatch,
 		catchError:        f.catchError,
@@ -60,7 +57,7 @@ func (f *Frame) Clone() *Frame {
 }
 
 func NewFrame(fn *object.Closure, bp int) *Frame {
-	return &Frame{cl: fn, ip: -1, opPos: -1, bp: bp, lastInstruction: code.OpInvalid, callerLastNodePos: -1}
+	return &Frame{cl: fn, ip: -1, opPos: -1, bp: bp, callerLastNodePos: -1}
 }
 
 // emptyMainClosure is the read-only sentinel closure installed as frames[0]
@@ -73,10 +70,7 @@ func (f *Frame) Instructions() code.Instructions {
 }
 
 func (f *Frame) PushDeferFun(cl *object.Closure) {
-	if f.deferFuns == nil {
-		f.deferFuns = []*object.Closure{}
-	}
-	f.deferFuns = append([]*object.Closure{cl}, f.deferFuns...)
+	f.deferFuns = append(f.deferFuns, cl)
 }
 
 func (f *Frame) PopDeferFun() *object.Closure {
@@ -86,7 +80,10 @@ func (f *Frame) PopDeferFun() *object.Closure {
 	if len(f.deferFuns) < 1 {
 		return nil
 	}
-	deferFun := f.deferFuns[len(f.deferFuns)-1]
-	f.deferFuns = f.deferFuns[:len(f.deferFuns)-1]
+	deferFun := f.deferFuns[0]
+	copy(f.deferFuns, f.deferFuns[1:])
+	last := len(f.deferFuns) - 1
+	f.deferFuns[last] = nil
+	f.deferFuns = f.deferFuns[:last]
 	return deferFun
 }

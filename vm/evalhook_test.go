@@ -14,8 +14,8 @@ import (
 )
 
 // This file is the TEST-ONLY equivalent of the glue code full binaries use
-// to install vm.EvalHook. Production entrypoints (cmd, wasmmain) install
-// their own; minimal builds install none.
+// to install vm.EvalHook. Production entrypoints (cmd) install their own;
+// minimal builds install none.
 
 func TestMain(m *testing.M) {
 	EvalHook = evalForTests

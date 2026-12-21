@@ -4,10 +4,10 @@ import (
 	"blue/code"
 	"blue/consts"
 	"blue/object"
+	"bytes"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"sort"
@@ -107,23 +107,18 @@ func nativeToBooleanObject(b bool) *object.Boolean {
 
 // for now everything that is not null or false returns true
 func isTruthy(obj object.Object) bool {
-	switch obj {
-	case object.NULL:
+	switch o := obj.(type) {
+	case *object.Null:
 		return false
-	case object.TRUE:
-		return true
-	case object.FALSE:
-		return false
+	case *object.Boolean:
+		return o.Value
+	case *object.Map:
+		return len(o.Pairs.Keys) > 0
+	case *object.List:
+		return len(o.Elements) > 0
+	case *object.Set:
+		return len(o.Elements.Keys) > 0
 	default:
-		if obj.Type() == object.MAP_OBJ {
-			return len(obj.(*object.Map).Pairs.Keys) > 0
-		}
-		if obj.Type() == object.LIST_OBJ {
-			return len(obj.(*object.List).Elements) > 0
-		}
-		if obj.Type() == object.SET_OBJ {
-			return len(obj.(*object.Set).Elements.Keys) > 0
-		}
 		return true
 	}
 }
@@ -598,17 +593,7 @@ func (vm *VM) buildSliceFrom(maybeSliceable, start, stop, step object.Object) ob
 			result := sliceable[minSliceIndex:maxSliceIndex]
 			return &object.Stringo{Value: string(result)}
 		}
-		// Stepped slice: walk the selected runes one at a time so strings honor
-		// the step the same way lists and sets do.
-		var b strings.Builder
-		for i := minSliceIndex; i < maxSliceIndex; i += stepInt {
-			sub, ok := object.RuneAtIndex(s, int64(i))
-			if !ok {
-				break
-			}
-			b.WriteString(sub)
-		}
-		return object.NewString(b.String())
+		return object.NewString(object.RuneRangeStep(s, int64(minSliceIndex), int64(maxSliceIndex), int64(stepInt)))
 	}
 }
 
@@ -686,8 +671,7 @@ func handleSpecialFunctionArgs2(fn *object.Closure, varName string, c fiber.Ctx)
 			})
 		case varName:
 			contentType := c.Get("Content-Type")
-			body := strings.NewReader(string(c.Body()))
-			returnMap, err := decodeBodyToMap(contentType, body)
+			bodyObj, err := decodeBodyToObject(contentType, c.Body())
 			fn.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
 				if objectMap, ok := sfp[key]; ok {
 					for k := range objectMap {
@@ -696,11 +680,13 @@ func handleSpecialFunctionArgs2(fn *object.Closure, varName string, c fiber.Ctx)
 							continue
 						}
 						s := k.Name
-						if v, ok := returnMap[s]; ok {
-							objectMap[k] = v
-						} else {
-							objectMap[k] = &object.Stringo{Value: c.FormValue(s)}
+						if m, ok := bodyObj.(*object.Map); ok {
+							if pair, found := m.GetStrKey(s); found {
+								objectMap[k] = pair.Value
+								continue
+							}
 						}
+						objectMap[k] = &object.Stringo{Value: c.FormValue(s)}
 					}
 				}
 			})
@@ -708,40 +694,58 @@ func handleSpecialFunctionArgs2(fn *object.Closure, varName string, c fiber.Ctx)
 	}
 }
 
-func decodeBodyToMap(contentType string, body io.Reader) (map[string]object.Object, error) {
-	returnMap := make(map[string]object.Object)
-	var v map[string]any
-	if strings.Contains(contentType, "xml") {
-		xmld := xml.NewDecoder(body)
-		err := xmld.Decode(&v)
-		if err != nil {
-			for {
-				mv, err := mxj.NewMapXmlReader(body)
-				if err != nil {
-					break
-				}
-				if mv == nil {
-					break
-				}
-				if v == nil {
-					v = make(map[string]any)
-				}
-				maps.Copy(v, mv)
-			}
+func decodeBodyToObject(contentType string, body []byte) (object.Object, error) {
+	if strings.Contains(contentType, "json") {
+		obj := object.FromJSONBytes(body)
+		if isError(obj) {
+			return nil, fmt.Errorf("%s", obj.(*object.Error).Message)
 		}
-	} else if strings.Contains(contentType, "json") {
-		jsond := json.NewDecoder(body)
-		err := jsond.Decode(&v)
-		if err != nil {
-			return nil, err
+		if _, ok := obj.(*object.Map); !ok {
+			return nil, fmt.Errorf("json body must be an object")
 		}
-	} else {
+		return normalizeJSONBodyNumbers(obj), nil
+	}
+	if !strings.Contains(contentType, "xml") {
 		return nil, nil
 	}
-	for key, value := range v {
-		returnMap[key] = decodeInterfaceToObject(value)
+	var v map[string]any
+	reader := bytes.NewReader(body)
+	_ = xml.NewDecoder(reader).Decode(&v)
+	if v == nil {
+		v = make(map[string]any)
 	}
-	return returnMap, nil
+	for {
+		mv, err := mxj.NewMapXmlReader(reader)
+		if err != nil || mv == nil {
+			break
+		}
+		maps.Copy(v, mv)
+	}
+	return decodeInterfaceToObject(v), nil
+}
+
+func normalizeJSONBodyNumbers(obj object.Object) object.Object {
+	switch x := obj.(type) {
+	case *object.Integer:
+		return &object.Float{Value: float64(x.Value)}
+	case *object.List:
+		for i, e := range x.Elements {
+			x.Elements[i] = normalizeJSONBodyNumbers(e)
+		}
+		return x
+	case *object.Map:
+		for _, hk := range x.Pairs.Keys {
+			pair, ok := x.Pairs.Get(hk)
+			if !ok {
+				continue
+			}
+			pair.Value = normalizeJSONBodyNumbers(pair.Value)
+			x.Pairs.Set(hk, pair)
+		}
+		return x
+	default:
+		return obj
+	}
 }
 
 func decodeInterfaceToObject(value any) object.Object {
@@ -827,7 +831,14 @@ func getReqHeaderMapObj(c fiber.Ctx) object.Object {
 	// Sort by key to always have the headers in order
 	sort.Strings(headerKeys)
 	for i := 0; i < len(headers); i++ {
-		m.SetStrKey(headerKeys[i], &object.Stringo{Value: strings.Join(headers[headerKeys[i]], ", ")})
+		values := headers[headerKeys[i]]
+		var value string
+		if len(values) == 1 {
+			value = values[0]
+		} else {
+			value = strings.Join(values, ", ")
+		}
+		m.SetStrKey(headerKeys[i], &object.Stringo{Value: value})
 	}
 	return m
 }

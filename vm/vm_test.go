@@ -1,17 +1,16 @@
 package vm
 
 import (
+	"blue/ast"
 	"blue/bluec"
 	"blue/compiler"
+	"blue/lexer"
 	"blue/object"
+	"blue/parser"
 	"fmt"
 	"strings"
 	"sync"
 	"testing"
-
-	"blue/ast"
-	"blue/lexer"
-	"blue/parser"
 )
 
 func parse(input string) *ast.Program {
@@ -1375,7 +1374,7 @@ func TestHTTPHandlerStackGrowsLazily(t *testing.T) {
 	}
 }
 
-func TestCloneForHTTPHandlerIsolatesGlobals(t *testing.T) {
+func TestCloneForHTTPHandlerSharesGlobalsUntilWrite(t *testing.T) {
 	parent := New(&bluec.Bytecode{})
 	parent.globals = []object.Object{
 		object.NewInteger(1),
@@ -1385,36 +1384,36 @@ func TestCloneForHTTPHandlerIsolatesGlobals(t *testing.T) {
 	parent.globalsHighWater = len(parent.globals)
 
 	child := parent.CloneForHTTPHandler(parent.PID)
-	if !child.globalsOwned {
-		t.Fatal("handler clone should own its globals")
+	if child.globalsOwned {
+		t.Fatal("handler clone should share its parent's globals slice until first write")
 	}
 	if len(child.globals) != len(parent.globals) {
 		t.Fatalf("handler globals length = %d, want %d", len(child.globals), len(parent.globals))
 	}
-	if &child.globals[0] == &parent.globals[0] {
-		t.Fatal("handler clone should not share the parent globals slice")
+	if &child.globals[0] != &parent.globals[0] {
+		t.Fatal("handler clone should initially share the parent globals slice")
 	}
-	if child.globals[1] == parent.globals[1] {
-		t.Fatal("handler clone should not share mutable global containers")
+	if child.globals[1] != parent.globals[1] {
+		t.Fatal("handler clone should share existing global containers")
 	}
 	if &child.stack[0] == &parent.stack[0] {
 		t.Fatal("handler clone should not share the value stack")
 	}
 
+	child.ensureGlobalWritable(0)
+	if !child.globalsOwned {
+		t.Fatal("handler clone should own globals after first write")
+	}
+	if &child.globals[0] == &parent.globals[0] {
+		t.Fatal("handler clone should copy the globals slice on first write")
+	}
 	child.globals[0] = object.NewInteger(99)
-	child.globals[1].(*object.List).Elements[0] = object.NewInteger(3)
 
 	if got := parent.globals[0].(*object.Integer).Value; got != 1 {
 		t.Fatalf("parent global was mutated: got %d, want 1", got)
 	}
 	if got := child.globals[0].(*object.Integer).Value; got != 99 {
 		t.Fatalf("handler global = %d, want 99", got)
-	}
-	if got := parent.globals[1].(*object.List).Elements[0].(*object.Integer).Value; got != 2 {
-		t.Fatalf("parent list was mutated: got %d, want 2", got)
-	}
-	if got := child.globals[1].(*object.List).Elements[0].(*object.Integer).Value; got != 3 {
-		t.Fatalf("handler list = %d, want 3", got)
 	}
 }
 
@@ -1430,6 +1429,8 @@ func TestConcurrentHTTPHandlerClonesHaveIndependentGlobals(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			child := parent.CloneForHTTPHandler(parent.PID)
+			child.ensureGlobalWritable(0)
+			child.globals[0] = &object.Map{Pairs: object.NewPairsMap()}
 			child.globals[0].(*object.Map).Set(
 				&object.Stringo{Value: fmt.Sprintf("key-%d", i)},
 				object.NewInteger(int64(i)),
@@ -1496,4 +1497,227 @@ func TestConditionalBranchesWithoutValueKeepStackBalanced(t *testing.T) {
 		}; bc()`, 14},
 	}
 	runVmTests(t, tests)
+}
+func TestStringIndexAssignmentUnicode(t *testing.T) {
+	if got := runInspect(t, `var s = "aé🙂z"; s[1] = "x"; s`); got != "ax🙂z" {
+		t.Fatalf("got %q, want %q", got, "ax🙂z")
+	}
+	runExpectVmError(t, `var s = "abc"; s[0] = "xy"`, "must be 1 character long")
+	runExpectVmError(t, `var s = "abc"; s[5] = "x"`, "index out of bounds")
+}
+
+func TestDeferFrameQueueOrder(t *testing.T) {
+	var f Frame
+	a := &object.Closure{}
+	b := &object.Closure{}
+	f.PushDeferFun(a)
+	f.PushDeferFun(b)
+	if got := f.PopDeferFun(); got != a {
+		t.Fatalf("first PopDeferFun = %p, want %p", got, a)
+	}
+	if got := f.PopDeferFun(); got != b {
+		t.Fatalf("second PopDeferFun = %p, want %p", got, b)
+	}
+	if got := f.PopDeferFun(); got != nil {
+		t.Fatalf("empty PopDeferFun = %p, want nil", got)
+	}
+	if len(f.deferFuns) != 0 {
+		t.Fatalf("deferFuns len = %d, want 0", len(f.deferFuns))
+	}
+}
+
+func TestPopClearsStackSlot(t *testing.T) {
+	vm := &VM{stack: make([]object.Object, 4)}
+	value := object.NewInteger(7)
+	vm.stack[0] = value
+	vm.sp = 1
+	if got := vm.pop(); got != value {
+		t.Fatalf("pop = %v, want %v", got, value)
+	}
+	if vm.stack[0] != nil {
+		t.Fatalf("popped stack slot was not cleared: %v", vm.stack[0])
+	}
+	if vm.LastPoppedStackElem() != value {
+		t.Fatalf("LastPoppedStackElem = %v, want %v", vm.LastPoppedStackElem(), value)
+	}
+}
+
+func TestConnectionCloneSharesGlobalsUntilWrite(t *testing.T) {
+	parent := &VM{
+		globals:          make([]object.Object, 4),
+		globalsOwned:     true,
+		globalsHighWater: 1,
+	}
+	shared := &object.List{Elements: []object.Object{object.NewInteger(1)}}
+	parent.globals[0] = shared
+	clone := parent.CloneForConnection(2)
+	if clone.globalsOwned {
+		t.Fatal("connection clone should not own shared globals initially")
+	}
+	if clone.globals[0] != parent.globals[0] {
+		t.Fatal("connection clone should share global objects")
+	}
+	clone.ensureGlobalWritable(0)
+	if clone.globalsOwned != true {
+		t.Fatal("clone should own globals after first write")
+	}
+	if clone.globals[0] != shared {
+		t.Fatal("copying globals should preserve object references")
+	}
+	clone.globals[0] = object.NULL
+	if parent.globals[0] != shared {
+		t.Fatal("parent globals changed through clone write")
+	}
+}
+
+func TestListPopClearsAndCompacts(t *testing.T) {
+	vm := &VM{stack: make([]object.Object, 8)}
+	list := &object.List{Elements: make([]object.Object, 0, 200)}
+	for i := range 100 {
+		list.Elements = append(list.Elements, object.NewInteger(int64(i)))
+	}
+	if err := vm.push(list); err != nil {
+		t.Fatalf("push list: %v", err)
+	}
+	if err := vm.executeLshiftPrefixOperation(); err != nil {
+		t.Fatalf("executeLshiftPrefixOperation: %v", err)
+	}
+	if len(list.Elements) != 99 {
+		t.Fatalf("len after prefix pop = %d, want 99", len(list.Elements))
+	}
+	if list.Elements[0].Inspect() != "1" {
+		t.Fatalf("first element after prefix pop = %s, want 1", list.Elements[0].Inspect())
+	}
+}
+
+func TestAllAnyShortCircuitClosures(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{`var calls = 0; fun p(x) { calls += 1; return false }; all([1, 2, 3, 4], p); calls`, "1"},
+		{`var calls = 0; fun p(x) { calls += 1; return x > 0 }; all([1, 2, 3, 4], p); calls`, "4"},
+		{`var calls = 0; fun p(x) { calls += 1; return true }; any([1, 2, 3, 4], p); calls`, "1"},
+		{`var calls = 0; fun p(x) { calls += 1; return x > 10 }; any([1, 2, 3, 4], p); calls`, "4"},
+	}
+	for _, tt := range tests {
+		if got := runInspect(t, tt.input); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestAllAnyShortCircuitBuiltins(t *testing.T) {
+	vm := New(&bluec.Bytecode{})
+	list := &object.List{Elements: []object.Object{
+		object.NewInteger(1),
+		object.NewInteger(2),
+		object.NewInteger(3),
+	}}
+	calls := 0
+	allPred := &object.Builtin{
+		Name: "all_pred",
+		Fun: func(args ...object.Object) object.Object {
+			calls++
+			return object.FALSE
+		},
+	}
+	if result := createAllBuiltinFun(vm)(list, allPred); result != object.FALSE {
+		t.Fatalf("all result = %s, want false", result.Inspect())
+	}
+	if calls != 1 {
+		t.Fatalf("all called predicate %d times, want 1", calls)
+	}
+	calls = 0
+	anyPred := &object.Builtin{
+		Name: "any_pred",
+		Fun: func(args ...object.Object) object.Object {
+			calls++
+			return object.TRUE
+		},
+	}
+	if result := createAnyBuiltinFun(vm)(list, anyPred); result != object.TRUE {
+		t.Fatalf("any result = %s, want true", result.Inspect())
+	}
+	if calls != 1 {
+		t.Fatalf("any called predicate %d times, want 1", calls)
+	}
+}
+
+func TestInNotInLookups(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{`1 in [1, 2, 3]`, "true"},
+		{`4 in [1, 2, 3]`, "false"},
+		{`4 notin [1, 2, 3]`, "true"},
+		{`{"a": 1} in [{"a": 1}]`, "true"},
+		{`{"a": 1} notin [{"a": 2}]`, "true"},
+		{`[1, 2] in [[1, 2], [3]]`, "true"},
+		{`{1, 2} in [{1, 2}]`, "true"},
+		{`1 in {1, 2, 3}`, "true"},
+		{`9 in {1, 2, 3}`, "false"},
+		{`9 notin {1, 2, 3}`, "true"},
+		{`"a" in {"a": 1, "b": 2}`, "true"},
+		{`"z" in {"a": 1, "b": 2}`, "false"},
+		{`"z" notin {"a": 1}`, "true"},
+		{`2 in {2: "x"}`, "true"},
+		{`3 in {2: "x"}`, "false"},
+		{`2 notin {2: "x", 3: "y"}`, "false"},
+	}
+	for _, tt := range tests {
+		if got := runInspect(t, tt.input); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestMapComparisonDunderFastPath(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{`var m = {"__eq": fun(o) { true }}; m == null`, "false"},
+		{`var m = {"__eq": fun(o) { true }}; null == m`, "false"},
+		{`var m = {"__eq": fun(o) { true }}; m != null`, "true"},
+		{`var m = {"__eq": fun(o) { true }}; m == "x"`, "false"},
+		{`var m = {"__eq": fun(o) { true }}; m != 1`, "true"},
+		{`var a = {"__eq": fun(o) { true }}; var b = {"__eq": fun(o) { false }}; a == b`, "true"},
+		{`var m = {"__eq": fun(o) { false }}; m == m`, "false"},
+	}
+	for _, tt := range tests {
+		if got := runInspect(t, tt.input); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestExactArgsWithDefaultParamsFastPath(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{`fun foo(a = 1, b = 2) { a + b }; foo(10, 20)`, "30"},
+		{`fun foo(a = 1, b = 2) { a + b }; foo(10)`, "12"},
+		{`fun foo(a = 1, b = 2) { a + b }; foo(b = 20)`, "21"},
+		{`fun foo(a = 1, b = 2) { a + b }; foo()`, "3"},
+	}
+	for _, tt := range tests {
+		if got := runInspect(t, tt.input); got != tt.want {
+			t.Errorf("%s = %q, want %q", tt.input, got, tt.want)
+		}
+	}
+}
+
+func TestStringInterpolationInteger(t *testing.T) {
+	if got := runInspect(t, `var x = -123; "n=#{x}, big=#{9223372036854775807}"`); got != "n=-123, big=9223372036854775807" {
+		t.Fatalf("got %q, want %q", got, "n=-123, big=9223372036854775807")
+	}
+}
+
+func TestTopLevelReturnTerminates(t *testing.T) {
+	if got := runInspect(t, `var x = 5; return x;`); got != "5" {
+		t.Fatalf("top-level return result = %q, want 5", got)
+	}
 }

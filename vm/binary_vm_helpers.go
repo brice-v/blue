@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -736,28 +735,20 @@ func binaryNullOp(vm *VM, op code.Opcode, left, right object.Object) error {
 	}
 }
 
-var binaryOperationFunctions = map[object.Type]func(vm *VM, op code.Opcode, left, right object.Object) error{}
-
-func init() {
-	binaryOperationFunctions[object.INTEGER_OBJ] = binaryIntegerOp
-	binaryOperationFunctions[object.BIG_INTEGER_OBJ] = binaryBigIntegerOp
-	binaryOperationFunctions[object.FLOAT_OBJ] = binaryFloatOp
-	binaryOperationFunctions[object.BIG_FLOAT_OBJ] = binaryBigFloatOp
-	binaryOperationFunctions[object.UINTEGER_OBJ] = binaryUIntegerOp
-	binaryOperationFunctions[object.STRING_OBJ] = binaryStringOp
-	binaryOperationFunctions[object.SET_OBJ] = binarySetOp
-	binaryOperationFunctions[object.LIST_OBJ] = binaryListOp
-	binaryOperationFunctions[object.MAP_OBJ] = binaryMapOp
-	binaryOperationFunctions[object.BYTES_OBJ] = binaryBytesOp
-	binaryOperationFunctions[object.BOOLEAN_OBJ] = binaryBooleanOp
-	binaryOperationFunctions[object.NULL_OBJ] = binaryNullOp
-}
-
 func (vm *VM) executeBinaryOperationDifferentTypes(op code.Opcode, left, right object.Object, leftType, rightType object.Type) error {
 	if op == code.OpAdd && (leftType == object.SET_OBJ || rightType == object.SET_OBJ) {
-		return binaryOperationFunctions[object.SET_OBJ](vm, op, left, right)
+		return binarySetOp(vm, op, left, right)
 	}
 	if leftType == object.MAP_OBJ || rightType == object.MAP_OBJ {
+		if op == code.OpEqual || op == code.OpNotEqual {
+			if left == right || leftType != rightType || left == object.NULL || right == object.NULL {
+				eq := object.FastEqual(left, right)
+				if op == code.OpNotEqual {
+					eq = !eq
+				}
+				return vm.push(nativeToBooleanObject(eq))
+			}
+		}
 		t := GetBinaryOpDunderType(op)
 		if t != object.DunderInvalid && leftType == object.MAP_OBJ {
 			if fn, ok := object.HasDunderFun(t, left); ok {
@@ -780,38 +771,55 @@ func (vm *VM) executeBinaryOperationDifferentTypes(op code.Opcode, left, right o
 			}
 		}
 	}
-	if leftType == object.BIG_INTEGER_OBJ && rightType == object.INTEGER_OBJ ||
-		leftType == object.INTEGER_OBJ && rightType == object.BIG_INTEGER_OBJ ||
-		leftType == object.UINTEGER_OBJ && rightType == object.BIG_INTEGER_OBJ ||
-		leftType == object.BIG_INTEGER_OBJ && rightType == object.UINTEGER_OBJ {
-		return binaryOperationFunctions[object.BIG_INTEGER_OBJ](vm, op, left, right)
-	}
-	if leftType == object.FLOAT_OBJ && rightType == object.FLOAT_OBJ ||
-		leftType == object.INTEGER_OBJ && rightType == object.FLOAT_OBJ ||
-		leftType == object.FLOAT_OBJ && rightType == object.INTEGER_OBJ {
-		return binaryOperationFunctions[object.FLOAT_OBJ](vm, op, left, right)
-	}
-	if leftType == object.FLOAT_OBJ && rightType == object.BIG_INTEGER_OBJ ||
-		leftType == object.BIG_INTEGER_OBJ && rightType == object.FLOAT_OBJ ||
-		leftType == object.FLOAT_OBJ && rightType == object.BIG_FLOAT_OBJ ||
-		leftType == object.BIG_FLOAT_OBJ && rightType == object.FLOAT_OBJ ||
-		leftType == object.INTEGER_OBJ && rightType == object.BIG_FLOAT_OBJ ||
-		leftType == object.BIG_FLOAT_OBJ && rightType == object.INTEGER_OBJ ||
-		leftType == object.UINTEGER_OBJ && rightType == object.BIG_FLOAT_OBJ ||
-		leftType == object.BIG_FLOAT_OBJ && rightType == object.UINTEGER_OBJ ||
-		leftType == object.BIG_FLOAT_OBJ && rightType == object.BIG_INTEGER_OBJ ||
-		leftType == object.BIG_INTEGER_OBJ && rightType == object.BIG_FLOAT_OBJ {
-		return binaryOperationFunctions[object.BIG_FLOAT_OBJ](vm, op, left, right)
-	}
-	if leftType == object.INTEGER_OBJ && rightType == object.UINTEGER_OBJ ||
-		leftType == object.UINTEGER_OBJ && rightType == object.INTEGER_OBJ {
-		return binaryOperationFunctions[object.UINTEGER_OBJ](vm, op, left, right)
-	}
-	if leftType == object.STRING_OBJ && rightType == object.INTEGER_OBJ ||
-		leftType == object.INTEGER_OBJ && rightType == object.STRING_OBJ ||
-		leftType == object.STRING_OBJ && rightType == object.UINTEGER_OBJ ||
-		leftType == object.UINTEGER_OBJ && rightType == object.STRING_OBJ {
-		return vm.executeBinaryStringAndIntOrUintOperation(op, left, right)
+	switch leftType {
+	case object.BIG_INTEGER_OBJ:
+		switch rightType {
+		case object.INTEGER_OBJ, object.UINTEGER_OBJ:
+			return binaryBigIntegerOp(vm, op, left, right)
+		case object.FLOAT_OBJ, object.BIG_FLOAT_OBJ:
+			return binaryBigFloatOp(vm, op, left, right)
+		}
+	case object.INTEGER_OBJ:
+		switch rightType {
+		case object.BIG_INTEGER_OBJ:
+			return binaryBigIntegerOp(vm, op, left, right)
+		case object.FLOAT_OBJ:
+			return binaryFloatOp(vm, op, left, right)
+		case object.BIG_FLOAT_OBJ:
+			return binaryBigFloatOp(vm, op, left, right)
+		case object.UINTEGER_OBJ:
+			return binaryUIntegerOp(vm, op, left, right)
+		case object.STRING_OBJ:
+			return vm.executeBinaryStringAndIntOrUintOperation(op, left, right)
+		}
+	case object.UINTEGER_OBJ:
+		switch rightType {
+		case object.BIG_INTEGER_OBJ:
+			return binaryBigIntegerOp(vm, op, left, right)
+		case object.BIG_FLOAT_OBJ:
+			return binaryBigFloatOp(vm, op, left, right)
+		case object.INTEGER_OBJ:
+			return binaryUIntegerOp(vm, op, left, right)
+		case object.STRING_OBJ:
+			return vm.executeBinaryStringAndIntOrUintOperation(op, left, right)
+		}
+	case object.FLOAT_OBJ:
+		switch rightType {
+		case object.FLOAT_OBJ, object.INTEGER_OBJ:
+			return binaryFloatOp(vm, op, left, right)
+		case object.BIG_INTEGER_OBJ, object.BIG_FLOAT_OBJ:
+			return binaryBigFloatOp(vm, op, left, right)
+		}
+	case object.BIG_FLOAT_OBJ:
+		switch rightType {
+		case object.FLOAT_OBJ, object.INTEGER_OBJ, object.UINTEGER_OBJ, object.BIG_INTEGER_OBJ:
+			return binaryBigFloatOp(vm, op, left, right)
+		}
+	case object.STRING_OBJ:
+		switch rightType {
+		case object.INTEGER_OBJ, object.UINTEGER_OBJ:
+			return vm.executeBinaryStringAndIntOrUintOperation(op, left, right)
+		}
 	}
 	if (leftType == object.TENSOR_OBJ && (rightType == object.INTEGER_OBJ || rightType == object.FLOAT_OBJ)) ||
 		(rightType == object.TENSOR_OBJ && (leftType == object.INTEGER_OBJ || leftType == object.FLOAT_OBJ)) {
@@ -874,57 +882,34 @@ func (vm *VM) executeRshiftFromLeftToRight(left, right object.Object) error {
 }
 
 func (vm *VM) executeInNotInOperation(op code.Opcode, left, right object.Object) error {
-	leftHash := object.HashObject(left)
+	if op != code.OpIn && op != code.OpNotin {
+		return vm.push(newError("unknown operator: %s %s %s", left.Type(), code.GetOpName(op), right.Type()))
+	}
+	found := false
 	switch rt := right.(type) {
 	case *object.List:
-		switch op {
-		case code.OpIn:
-			for _, e := range rt.Elements {
-				if leftHash == object.HashObject(e) {
-					return vm.push(object.TRUE)
-				}
+		for _, e := range rt.Elements {
+			if e == left || object.FastEqual(e, left) {
+				found = true
+				break
 			}
-			return vm.push(object.FALSE)
-		case code.OpNotin:
-			for _, e := range rt.Elements {
-				if leftHash == object.HashObject(e) {
-					return vm.push(object.FALSE)
-				}
-			}
-			return vm.push(object.TRUE)
 		}
 	case *object.Set:
-		switch op {
-		case code.OpIn:
-			if slices.Contains(rt.Elements.Keys, leftHash) {
-				return vm.push(object.TRUE)
-			}
-			return vm.push(object.FALSE)
-		case code.OpNotin:
-			if slices.Contains(rt.Elements.Keys, leftHash) {
-				return vm.push(object.FALSE)
-			}
-			return vm.push(object.TRUE)
+		if _, ok := rt.Elements.Get(object.HashObject(left)); ok {
+			found = true
 		}
 	case *object.Map:
-		switch op {
-		case code.OpIn:
-			for _, k := range rt.Pairs.Keys {
-				if leftHash == k.Value {
-					return vm.push(object.TRUE)
-				}
-			}
-			return vm.push(object.FALSE)
-		case code.OpNotin:
-			for _, k := range rt.Pairs.Keys {
-				if leftHash == k.Value {
-					return vm.push(object.FALSE)
-				}
-			}
-			return vm.push(object.TRUE)
+		hk := object.HashKey{Type: left.Type(), Value: object.HashObject(left)}
+		if _, ok := rt.Pairs.Get(hk); ok {
+			found = true
 		}
+	default:
+		return vm.push(newError("unknown operator: %s %s %s", left.Type(), code.GetOpName(op), right.Type()))
 	}
-	return vm.push(newError("unknown operator: %s %s %s", left.Type(), code.GetOpName(op), right.Type()))
+	if op == code.OpNotin {
+		found = !found
+	}
+	return vm.push(nativeToBooleanObject(found))
 }
 
 func (vm *VM) executeBinaryStringAndIntOrUintOperation(op code.Opcode, left, right object.Object) error {

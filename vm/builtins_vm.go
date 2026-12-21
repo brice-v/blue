@@ -340,7 +340,6 @@ func createAllBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 			return newPositionalTypeError("all", 2, object.CLOSURE+" or BUILTIN", args[1].Type())
 		}
 		l := args[0].(*object.List)
-		allTrue := true
 		if args[1].Type() == object.CLOSURE {
 			fn := args[1].(*object.Closure)
 			if len(fn.Fun.Parameters) != 1 {
@@ -355,7 +354,9 @@ func createAllBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 				if obj.Type() != object.BOOLEAN_OBJ {
 					return newError("`all` error: function must return boolean")
 				}
-				allTrue = allTrue && obj.(*object.Boolean).Value
+				if !obj.(*object.Boolean).Value {
+					return object.FALSE
+				}
 			}
 		} else {
 			fn := args[1].(*object.Builtin)
@@ -368,10 +369,12 @@ func createAllBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 				if obj.Type() != object.BOOLEAN_OBJ {
 					return newError("`all` error: function must return boolean")
 				}
-				allTrue = allTrue && obj.(*object.Boolean).Value
+				if !obj.(*object.Boolean).Value {
+					return object.FALSE
+				}
 			}
 		}
-		return nativeToBooleanObject(allTrue)
+		return object.TRUE
 	}
 }
 
@@ -387,7 +390,6 @@ func createAnyBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 			return newPositionalTypeError("any", 2, object.CLOSURE+" or BUILTIN", args[1].Type())
 		}
 		l := args[0].(*object.List)
-		anyTrue := false
 		if args[1].Type() == object.CLOSURE {
 			fn := args[1].(*object.Closure)
 			if len(fn.Fun.Parameters) != 1 {
@@ -402,7 +404,9 @@ func createAnyBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 				if obj.Type() != object.BOOLEAN_OBJ {
 					return newError("`any` error: function must return boolean")
 				}
-				anyTrue = anyTrue || obj.(*object.Boolean).Value
+				if obj.(*object.Boolean).Value {
+					return object.TRUE
+				}
 			}
 		} else {
 			fn := args[1].(*object.Builtin)
@@ -415,10 +419,12 @@ func createAnyBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 				if obj.Type() != object.BOOLEAN_OBJ {
 					return newError("`any` error: function must return boolean")
 				}
-				anyTrue = anyTrue || obj.(*object.Boolean).Value
+				if obj.(*object.Boolean).Value {
+					return object.TRUE
+				}
 			}
 		}
-		return nativeToBooleanObject(anyTrue)
+		return object.FALSE
 	}
 }
 

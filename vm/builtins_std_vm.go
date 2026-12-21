@@ -3,7 +3,6 @@ package vm
 import (
 	"blue/consts"
 	"blue/object"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -13,7 +12,6 @@ import (
 	"github.com/gofiber/contrib/v3/websocket"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/sse"
-	"golang.org/x/net/html"
 )
 
 func unresolvableStdBuiltin(mod, name string) func(args ...object.Object) object.Object {
@@ -205,10 +203,9 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 				return c.Status(fiber.StatusInternalServerError).JSON(errors)
 			} else {
 				if respStr, ok := obj.(*object.Stringo); ok {
-					respStrBs := []byte(respStr.Value)
-					if json.Valid(respStrBs) {
+					if object.IsValidJSONString(respStr.Value) {
 						c.Set("Content-Type", "application/json")
-						return c.Send(respStrBs)
+						return c.SendString(respStr.Value)
 					}
 				}
 			}
@@ -219,22 +216,14 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 	} else {
 		if respObj.Type() == object.STRING_OBJ {
 			respStr := respObj.(*object.Stringo).Value
-			respStrBs := []byte(respStr)
-			if json.Valid(respStrBs) {
+			if object.IsValidJSONString(respStr) {
 				c.Set("Content-Type", "application/json")
-				return c.Send(respStrBs)
+				return c.SendString(respStr)
 			}
-			// If this is a <html></html> snippet being returned then we will manually set
-			// the content type so that other things could be included in the <head>
-			if strings.HasPrefix(strings.TrimLeft(respStr, "\n\r \t"), "<html") {
-				if strings.HasSuffix(strings.TrimRight(respStr, "\n\r \t"), "</html>") {
-					_, err := html.Parse(strings.NewReader(respStr))
-					if err == nil {
-						// This will allow things like <head> to be properly populated
-						c.Set("Content-Type", "text/html")
-						return c.Send(respStrBs)
-					}
-				}
+			if strings.HasPrefix(strings.TrimLeft(respStr, "\n\r \t"), "<html") &&
+				strings.HasSuffix(strings.TrimRight(respStr, "\n\r \t"), "</html>") {
+				c.Set("Content-Type", "text/html")
+				return c.SendString(respStr)
 			}
 			if c.Accepts("html", "json", "txt", "xml") == "html" {
 				c.Type("html")
@@ -252,10 +241,9 @@ func processHandlerFn(vm *VM, fn *object.Closure, c fiber.Ctx, method string) er
 				return c.Status(fiber.StatusInternalServerError).JSON(errors)
 			}
 			if respStr, ok := obj.(*object.Stringo); ok {
-				respStrBs := []byte(respStr.Value)
-				if json.Valid(respStrBs) {
+				if object.IsValidJSONString(respStr.Value) {
 					c.Set("Content-Type", "application/json")
-					return c.Send(respStrBs)
+					return c.SendString(respStr.Value)
 				}
 			}
 			errors := getErrorTokenTraceAsJson(handlerVM).([]string)

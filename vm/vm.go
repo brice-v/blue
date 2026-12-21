@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"math/rand"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -34,7 +35,8 @@ type VM struct {
 	stack       []object.Object
 	sp          int // Always points to the next value. Top of stack is stack[sp-1]
 
-	globals []object.Object
+	globals    []object.Object
+	lastPopped object.Object
 
 	// globalsOwned reports whether this vm may write to vm.globals directly.
 	// Connection vms start out sharing their parent's globals slice and copy
@@ -67,9 +69,10 @@ type VM struct {
 
 	mathRand *rand.Rand
 
-	// Cached vm bound builtin objects, keyed by builtin name. The global
-	// builtin definitions are shared across vms and must never be written to.
-	builtinObjs map[string]*object.Builtin
+	// Per-module dense cache of vm bound builtin objects, indexed by module
+	// then builtin slot. The global builtin definitions are shared across
+	// vms and must never be written to.
+	builtinObjs [][]*object.Builtin
 
 	// wsTemplate is the snapshot source for ws connection vms, created on the
 	// first _handle_ws resolution and shared by every vm in the lineage.
@@ -137,7 +140,6 @@ func (vm *VM) newCallFrame(cl *object.Closure, bp int) *Frame {
 	f.ip = -1
 	f.opPos = -1
 	f.bp = bp
-	f.lastInstruction = code.OpInvalid
 	f.callerLastNodePos = -1
 	f.deferFuns = nil
 	f.inTry = false
@@ -243,15 +245,14 @@ func (vm *VM) CloneWithGlobalsOwned(pid uint64) *VM {
 func (vm *VM) CloneForConnection(pid uint64) *VM {
 	frames := make([]Frame, lazyFramesFloor)
 	frames[0] = *NewFrame(emptyMainClosure, 0)
-	globals := object.CloneGlobals(vm.globals, vm.globalsHighWater)
 	return &VM{
 		constants:        vm.constants,
 		tokens:           vm.tokens,
 		stack:            make([]object.Object, StackSize),
 		sp:               0,
-		globals:          globals,
-		globalsOwned:     true,
-		globalsHighWater: len(globals),
+		globals:          vm.globals,
+		globalsOwned:     false,
+		globalsHighWater: vm.globalsHighWater,
 		frames:           frames,
 		framesIndex:      1,
 		lastNodePos:      -1,
@@ -264,15 +265,14 @@ func (vm *VM) CloneForConnection(pid uint64) *VM {
 func (vm *VM) CloneForHTTPHandler(pid uint64) *VM {
 	frames := make([]Frame, handlerFramesFloor)
 	frames[0] = *NewFrame(emptyMainClosure, 0)
-	globals := object.CloneGlobals(vm.globals, vm.globalsHighWater)
 	return &VM{
 		constants:        vm.constants,
 		tokens:           vm.tokens,
 		stack:            make([]object.Object, lazyStackFloor),
 		sp:               0,
-		globals:          globals,
-		globalsOwned:     true,
-		globalsHighWater: len(globals),
+		globals:          vm.globals,
+		globalsOwned:     false,
+		globalsHighWater: vm.globalsHighWater,
 		frames:           frames,
 		framesIndex:      1,
 		lastNodePos:      -1,
@@ -283,24 +283,39 @@ func (vm *VM) CloneForHTTPHandler(pid uint64) *VM {
 }
 
 func (vm *VM) ensureGlobalWritable(index int) {
-	if index < len(vm.globals) && vm.globalsOwned {
+	if vm.globalsOwned && index < len(vm.globals) {
 		return
 	}
-	newSize := len(vm.globals)
-	if index >= newSize {
-		newSize *= 2
-		if newSize <= index {
-			newSize = index + 1
-		}
-		if newSize < lazyGlobalsFloor {
-			newSize = lazyGlobalsFloor
-		}
-		if newSize > GlobalsSize {
-			newSize = GlobalsSize
+	copyLen := len(vm.globals)
+	if !vm.globalsOwned {
+		copyLen = min(max(vm.globalsHighWater, index+1), len(vm.globals))
+		for i := len(vm.globals) - 1; i >= copyLen; i-- {
+			if vm.globals[i] != nil {
+				copyLen = i + 1
+				break
+			}
 		}
 	}
+	var newSize int
+	if vm.globalsOwned {
+		newSize = len(vm.globals)
+		if index >= newSize {
+			newSize *= 2
+			if newSize <= index {
+				newSize = index + 1
+			}
+			if newSize < lazyGlobalsFloor {
+				newSize = lazyGlobalsFloor
+			}
+			if newSize > GlobalsSize {
+				newSize = GlobalsSize
+			}
+		}
+	} else {
+		newSize = min(max(max(copyLen, index+1), lazyGlobalsFloor), GlobalsSize)
+	}
 	newGlobals := make([]object.Object, newSize)
-	copy(newGlobals, vm.globals)
+	copy(newGlobals, vm.globals[:copyLen])
 	vm.globals = newGlobals
 	vm.globalsOwned = true
 }
@@ -337,8 +352,6 @@ func (vm *VM) Run() error {
 	ip := frame.ip
 	for ip < len(ins)-1 {
 		ip++
-		frame.ip = ip
-		frame.opPos = ip
 		op = code.Opcode(ins[ip])
 		if op == code.OpNode {
 			vm.lastNodePos = ip
@@ -346,7 +359,7 @@ func (vm *VM) Run() error {
 			ip += 2
 			continue
 		}
-		opPos := ip
+		frame.opPos = ip
 		switch op {
 		case code.OpConstant:
 			constIndex := code.ReadUint16(ins[ip+1:])
@@ -460,7 +473,6 @@ func (vm *VM) Run() error {
 		case code.OpJumpNotTruthyAndPushTrue:
 			pos := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			// Pass null through (as this would mean we should re-push the item on the stack)
 			if vm.peek() != object.NULL {
 				condition := vm.pop()
@@ -488,7 +500,6 @@ func (vm *VM) Run() error {
 		case code.OpJumpNotTruthyAndPushFalse:
 			pos := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			condition := vm.pop()
 			if !isTruthy(condition) {
 				ip = pos - 1
@@ -516,7 +527,6 @@ func (vm *VM) Run() error {
 		case code.OpGetGlobal, code.OpGetGlobalImm:
 			globalIndex := code.ReadUint16(ins[ip+1:])
 			ip += 2
-			frame.ip = ip
 			// A slot that has not been written to yet (forward declared names
 			// read this way before their declaration runs) must push the null
 			// object rather than a nil interface, since everything downstream
@@ -536,11 +546,9 @@ func (vm *VM) Run() error {
 			globalIndex := code.ReadUint16(ins[ip+1:])
 			processKeyIndex := code.ReadUint8(ins[ip+3:])
 			ip += 3
-			frame.ip = ip
 			var err error
 			if processKeyIndex != 0 && vm.safePeek().Type() == object.PROCESS_OBJ && len(ins) >= ip+1 && ins[ip+1] == byte(code.OpIndex) {
 				ip += 1 // Skip over OpIndex, we are going to pop and then push the evaluated result back on the stack
-				frame.ip = ip
 				name := object.GetProcessKeyName(processKeyIndex)
 				err = vm.executeProcessIndexExpression(vm.pop().(*object.Process), name)
 			} else {
@@ -559,9 +567,8 @@ func (vm *VM) Run() error {
 		case code.OpList:
 			numElems := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			list := vm.buildList(vm.sp-numElems, vm.sp)
-			vm.sp = vm.sp - numElems
+			vm.truncateStack(vm.sp - numElems)
 			err := vm.push(list)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -572,9 +579,8 @@ func (vm *VM) Run() error {
 		case code.OpMap:
 			numPairs := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			m := vm.buildMap(vm.sp-numPairs, vm.sp)
-			vm.sp = vm.sp - numPairs
+			vm.truncateStack(vm.sp - numPairs)
 			err := vm.push(m)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -585,9 +591,8 @@ func (vm *VM) Run() error {
 		case code.OpSet:
 			numElems := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			set := vm.buildSet(vm.sp-numElems, vm.sp)
-			vm.sp = vm.sp - numElems
+			vm.truncateStack(vm.sp - numElems)
 			err := vm.push(set)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -655,7 +660,10 @@ func (vm *VM) Run() error {
 			ins = frame.Instructions()
 			ip = frame.ip
 		case code.OpReturnValue:
-			frame.cl.Fun.ClearSpecialFunctionParameters()
+			if frame.cl.Fun.SpecialFunctionParameters != nil {
+				frame.cl.Fun.ClearSpecialFunctionParameters()
+			}
+			frame.ip = ip
 			returnValue := vm.pop()
 			poppedFrame := vm.popFrame()
 			// Clear catch state when returning from a closure. The catch
@@ -667,6 +675,9 @@ func (vm *VM) Run() error {
 				frame.catchError = ""
 			}
 			if poppedFrame != nil {
+				for i := poppedFrame.bp; i < vm.sp; i++ {
+					vm.stack[i] = nil
+				}
 				vm.sp = poppedFrame.bp - 1
 			}
 			err := vm.push(returnValue)
@@ -682,7 +693,7 @@ func (vm *VM) Run() error {
 				// clobber poppedFrame.deferFuns mid-iteration.
 				deferFuns := poppedFrame.deferFuns
 				poppedFrame.deferFuns = nil
-				for _, deferFun := range slices.Backward(deferFuns) {
+				for _, deferFun := range deferFuns {
 					err := vm.callClosure(deferFun, 0)
 					if err != nil {
 						err = vm.PushAndReturnError(err)
@@ -701,7 +712,10 @@ func (vm *VM) Run() error {
 			ins = frame.Instructions()
 			ip = frame.ip
 		case code.OpReturn:
-			frame.cl.Fun.ClearSpecialFunctionParameters()
+			if frame.cl.Fun.SpecialFunctionParameters != nil {
+				frame.cl.Fun.ClearSpecialFunctionParameters()
+			}
+			frame.ip = ip
 			poppedFrame := vm.popFrame()
 			// Clear catch state when returning from a closure.
 			frame = vm.currentFrame()
@@ -710,6 +724,9 @@ func (vm *VM) Run() error {
 				frame.catchError = ""
 			}
 			if poppedFrame != nil {
+				for i := poppedFrame.bp; i < vm.sp; i++ {
+					vm.stack[i] = nil
+				}
 				vm.sp = poppedFrame.bp - 1
 			}
 			err := vm.push(object.NULL)
@@ -725,7 +742,7 @@ func (vm *VM) Run() error {
 				// clobber poppedFrame.deferFuns mid-iteration.
 				deferFuns := poppedFrame.deferFuns
 				poppedFrame.deferFuns = nil
-				for _, deferFun := range slices.Backward(deferFuns) {
+				for _, deferFun := range deferFuns {
 					err := vm.callClosure(deferFun, 0)
 					if err != nil {
 						err = vm.PushAndReturnError(err)
@@ -754,7 +771,6 @@ func (vm *VM) Run() error {
 		case code.OpGetLocal, code.OpGetLocalImm:
 			localIndex := code.ReadUint8(ins[ip+1:])
 			ip += 1
-			frame.ip = ip
 			// Stack slots get reused between calls, so a local that has not been
 			// assigned yet holds whatever the previous call left behind. Reading
 			// one must always give null instead of that stale value.
@@ -773,7 +789,6 @@ func (vm *VM) Run() error {
 			constIndex := code.ReadUint16(ins[ip+1:])
 			numFree := code.ReadUint8(ins[ip+3:])
 			ip += 3
-			frame.ip = ip
 			err := vm.pushClosure(int(constIndex), int(numFree))
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -784,7 +799,6 @@ func (vm *VM) Run() error {
 		case code.OpGetFree, code.OpGetFreeImm:
 			freeIndex := code.ReadUint8(ins[ip+1:])
 			ip += 1
-			frame.ip = ip
 			currentClosure := frame.cl
 			err := vm.push(currentClosure.Free[freeIndex])
 			if err != nil {
@@ -806,19 +820,22 @@ func (vm *VM) Run() error {
 				}
 				err = vm.push(obj)
 			} else {
-				definition := object.AllBuiltins[builtinModuleIndex].Builtins[builtinIndex]
+				moduleBuiltins := object.AllBuiltins[builtinModuleIndex].Builtins
+				definition := moduleBuiltins[builtinIndex]
 				var builtin *object.Builtin
 				if definition.Fun == nil {
-					if builtinModuleIndex != 0 {
-						modName := object.GetNameOfModuleByIndex(int(builtinModuleIndex))
-						// Per-vm cache for vm bound std builtins. Inlined
-						// `from http import` statements re-resolve these on
-						// every call, and resolving must not rebuild (or in
-						// the case of _handle_ws, re-clone) each time.
-						cacheKey := modName + "/" + definition.Name
-						var ok bool
-						builtin, ok = vm.builtinObjs[cacheKey]
-						if !ok {
+					if vm.builtinObjs == nil {
+						vm.builtinObjs = make([][]*object.Builtin, len(object.AllBuiltins))
+					}
+					moduleCache := vm.builtinObjs[builtinModuleIndex]
+					if moduleCache == nil {
+						moduleCache = make([]*object.Builtin, len(moduleBuiltins))
+						vm.builtinObjs[builtinModuleIndex] = moduleCache
+					}
+					builtin = moduleCache[builtinIndex]
+					if builtin == nil {
+						modName := object.AllBuiltins[builtinModuleIndex].Name
+						if builtinModuleIndex != 0 {
 							builtin = &object.Builtin{
 								Name:    definition.Name,
 								Module:  modName,
@@ -826,18 +843,7 @@ func (vm *VM) Run() error {
 								Mutates: definition.Mutates,
 							}
 							builtin.CopyHelpFrom(definition)
-							if vm.builtinObjs == nil {
-								vm.builtinObjs = make(map[string]*object.Builtin)
-							}
-							vm.builtinObjs[cacheKey] = builtin
-						}
-					} else {
-						// Per-vm builtin cache. The builtin definition is
-						// shared across vms, so it must never be written
-						// to here: concurrent vms would race on it.
-						var ok bool
-						builtin, ok = vm.builtinObjs[definition.Name]
-						if !ok {
+						} else {
 							builtin = &object.Builtin{
 								Name:    definition.Name,
 								Module:  "core",
@@ -845,11 +851,8 @@ func (vm *VM) Run() error {
 								Mutates: definition.Mutates,
 							}
 							builtin.CopyHelpFrom(definition)
-							if vm.builtinObjs == nil {
-								vm.builtinObjs = make(map[string]*object.Builtin)
-							}
-							vm.builtinObjs[definition.Name] = builtin
 						}
+						moduleCache[builtinIndex] = builtin
 					}
 				} else {
 					builtin = definition
@@ -866,9 +869,8 @@ func (vm *VM) Run() error {
 			stringIndex := code.ReadUint16(ins[ip+1:])
 			numPairs := int(code.ReadUint8(ins[ip+3:]))
 			ip += 3
-			frame.ip = ip
 			s := vm.buildStringWithInterp(vm.sp-numPairs, vm.sp, int(stringIndex))
-			vm.sp = vm.sp - numPairs - 1
+			vm.truncateStack(vm.sp - numPairs - 1)
 			err := vm.push(s)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -923,6 +925,7 @@ func (vm *VM) Run() error {
 			}
 			frame.inTry = true
 		case code.OpCatch:
+			frame.ip = ip
 			if frame.catchError == "" {
 				vm.gotoCatchEnd()
 			} else {
@@ -943,7 +946,6 @@ func (vm *VM) Run() error {
 		case code.OpExecString:
 			constIndex := code.ReadUint16(ins[ip+1:])
 			ip += 2
-			frame.ip = ip
 			execStr := vm.constants[constIndex]
 			str, ok := execStr.(*object.ExecString)
 			if !ok {
@@ -983,9 +985,8 @@ func (vm *VM) Run() error {
 		case code.OpDefaultArgs:
 			numPairs := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			m := vm.buildDefaultArgs(vm.sp-numPairs, vm.sp)
-			vm.sp = vm.sp - numPairs
+			vm.truncateStack(vm.sp - numPairs)
 			err := vm.push(m)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -996,7 +997,6 @@ func (vm *VM) Run() error {
 		case code.OpSlice:
 			numItems := int(code.ReadUint8(ins[ip+1:]))
 			ip++
-			frame.ip = ip
 			var stop, start, step object.Object
 			if numItems == 1 {
 				stop = vm.pop()
@@ -1017,7 +1017,6 @@ func (vm *VM) Run() error {
 		case code.OpStruct:
 			numFields := int(code.ReadUint16(ins[ip+1:]))
 			ip += 2
-			frame.ip = ip
 			// -1 to account for the fields held in go object
 			startIndex := vm.sp - numFields - 1
 			bs, err := vm.buildStruct(startIndex, vm.sp)
@@ -1027,7 +1026,7 @@ func (vm *VM) Run() error {
 					return err
 				}
 			}
-			vm.sp = startIndex
+			vm.truncateStack(startIndex)
 			err = vm.push(bs)
 			if err != nil {
 				return err
@@ -1035,7 +1034,6 @@ func (vm *VM) Run() error {
 		case code.OpGetListIndex:
 			index := int(code.ReadUint8(ins[ip+1:]))
 			ip += 1
-			frame.ip = ip
 			list := vm.peek() // Dont pop it off the stack
 			if list.Type() != object.LIST_OBJ {
 				return vm.PushAndReturnError(fmt.Errorf("OpGetListIndex did not find List on top of the stack. got=%T", list))
@@ -1068,7 +1066,6 @@ func (vm *VM) Run() error {
 		case code.OpDefer:
 			numDefers := int(code.ReadUint8(ins[ip+1:]))
 			ip += 1
-			frame.ip = ip
 			for range numDefers {
 				deferFun := vm.pop()
 				if deferFun.Type() != object.CLOSURE {
@@ -1089,7 +1086,6 @@ func (vm *VM) Run() error {
 		case code.OpSpawn:
 			numArgs := int(code.ReadUint8(ins[ip+1:]))
 			ip += 1
-			frame.ip = ip
 			var args []object.Object
 			funArgIndex := 0
 			listArgIndex := -1
@@ -1106,7 +1102,6 @@ func (vm *VM) Run() error {
 			indexParam := int(code.ReadUint8(ins[ip+1:]))
 			indexList := int(code.ReadUint8(ins[ip+2:]))
 			ip += 2
-			frame.ip = ip
 			err := vm.pushSpecialFunctionParameter(indexParam, indexList)
 			if err != nil {
 				err = vm.PushAndReturnError(err)
@@ -1117,7 +1112,6 @@ func (vm *VM) Run() error {
 		case code.OpGetFunctionParameterSpecial2:
 			constIndex := code.ReadUint16(ins[ip+1:])
 			ip += 2
-			frame.ip = ip
 			str, ok := vm.constants[constIndex].(*object.Stringo)
 			if !ok {
 				return vm.prepareStackTraceAndReturnError(fmt.Errorf("found non-string in constant for OpGetFunctionParameterSpecial2, got = %T", vm.constants[constIndex]))
@@ -1164,9 +1158,6 @@ func (vm *VM) Run() error {
 			frame = vm.currentFrame()
 			ins = frame.Instructions()
 			ip = frame.ip
-		}
-		if opPos != 0 {
-			frame.lastInstruction = op
 		}
 	}
 	return nil
@@ -1239,12 +1230,24 @@ func (vm *VM) growStackTo(size int) bool {
 	return true
 }
 
+func (vm *VM) truncateStack(newSP int) {
+	if newSP < 0 {
+		newSP = 0
+	}
+	for i := newSP; i < vm.sp && i < len(vm.stack); i++ {
+		vm.stack[i] = nil
+	}
+	vm.sp = newSP
+}
+
 func (vm *VM) pop() object.Object {
 	if vm.sp == 0 || vm.sp > len(vm.stack) {
 		return newError("stack pointer out of bounds")
 	}
 	o := vm.stack[vm.sp-1]
+	vm.stack[vm.sp-1] = nil
 	vm.sp--
+	vm.lastPopped = o
 	return o
 }
 
@@ -1264,7 +1267,10 @@ func (vm *VM) peekOffset(offset int) object.Object {
 }
 
 func (vm *VM) LastPoppedStackElem() object.Object {
-	return vm.stack[vm.sp]
+	if vm.sp < len(vm.stack) && vm.stack[vm.sp] != nil {
+		return vm.stack[vm.sp]
+	}
+	return vm.lastPopped
 }
 
 func (vm *VM) gotoNextCatchOrFinally(errorMessage string) bool {
@@ -1430,10 +1436,11 @@ func (vm *VM) executeLshiftPrefixOperation() error {
 			return vm.push(object.NULL)
 		}
 		e := l.Elements[0]
-		if listLen == 1 {
-			l.Elements = []object.Object{}
-		} else {
-			l.Elements = l.Elements[1:listLen]
+		copy(l.Elements, l.Elements[1:])
+		l.Elements[listLen-1] = nil
+		l.Elements = l.Elements[:listLen-1]
+		if cap(l.Elements) > 64 && len(l.Elements)*4 < cap(l.Elements) {
+			l.Elements = slices.Clone(l.Elements)
 		}
 		return vm.push(e)
 	default:
@@ -1451,10 +1458,10 @@ func (vm *VM) executeRshiftPostfixOperation() error {
 			return vm.push(object.NULL)
 		}
 		e := l.Elements[listLen-1]
-		if listLen == 1 {
-			l.Elements = []object.Object{}
-		} else {
-			l.Elements = l.Elements[0 : listLen-1]
+		l.Elements[listLen-1] = nil
+		l.Elements = l.Elements[:listLen-1]
+		if cap(l.Elements) > 64 && len(l.Elements)*4 < cap(l.Elements) {
+			l.Elements = slices.Clone(l.Elements)
 		}
 		return vm.push(e)
 	default:
@@ -1543,6 +1550,7 @@ func (vm *VM) buildStringWithInterp(startIndex, endIndex, stringIndex int) objec
 	}
 	rest := s.Value
 	var b strings.Builder
+	var numBuf [20]byte
 	b.Grow(len(rest))
 	for i := startIndex; i < endIndex; i += 2 {
 		exp := vm.stack[i]
@@ -1553,7 +1561,11 @@ func (vm *VM) buildStringWithInterp(startIndex, endIndex, stringIndex int) objec
 			continue
 		}
 		b.WriteString(rest[:idx])
-		b.WriteString(vm.CustomInspect(exp))
+		if intObj, ok := exp.(*object.Integer); ok {
+			b.Write(strconv.AppendInt(numBuf[:0], intObj.Value, 10))
+		} else {
+			b.WriteString(vm.CustomInspect(exp))
+		}
 		rest = rest[idx+len(placeholder):]
 	}
 	b.WriteString(rest)
@@ -1660,11 +1672,14 @@ func (vm *VM) callClosure(cl *object.Closure, numArgs int) error {
 }
 
 func (vm *VM) interweaveArgsForCall(cl *object.CompiledFunction, numArgs int) (int, error) {
-	// Fast path: exact argument count and the function has no default
-	// parameters, so the arguments are already in their final positions on
-	// the stack. Avoids a slice allocation and re-push per call.
-	if cl.NumDefaultParams == 0 && numArgs == cl.NumParameters {
-		if numArgs == 0 || vm.stack[vm.sp-1].Type() != object.DEFAULT_ARGS_OBJ {
+	// Fast path: exact argument count and no DefaultArgs object on the
+	// stack, so the arguments are already in their final positions. Avoids
+	// a slice allocation and re-push per call.
+	if numArgs == cl.NumParameters {
+		if numArgs == 0 {
+			return numArgs, nil
+		}
+		if _, isDefaultArgs := vm.stack[vm.sp-1].(*object.DefaultArgs); !isDefaultArgs {
 			return numArgs, nil
 		}
 	}
@@ -1768,32 +1783,33 @@ func (vm *VM) callBuiltin(builtin *object.Builtin, numArgs int) (err error) {
 			if name == "" {
 				name = "anonymous"
 			}
-			vm.sp = savedSP - numArgs - 1
+			vm.truncateStack(savedSP - numArgs - 1)
 			err = vm.push(newError("builtin `%s` panicked: %v", name, r))
 		}
 	}()
 	// A map can take over a builtin by defining the matching dunder, which is
 	// how a custom iterable answers `__get` and `__len` during a `for in`.
-	if builtin.OverrideDunder != object.DunderInvalid && numArgs > 0 {
+	if builtin.OverrideDunder != object.DunderInvalid && numArgs > 0 &&
+		args[0].Type() == object.MAP_OBJ {
 		if fn, ok := object.HasDunderFun(builtin.OverrideDunder, args[0]); ok {
 			extra := make([]object.Object, numArgs-1)
 			copy(extra, args[1:])
 			result := vm.applyFunctionFastWithMultipleArgs(fn, extra)
-			vm.sp = vm.sp - numArgs - 1
+			vm.truncateStack(vm.sp - numArgs - 1)
 			return vm.push(result)
 		}
 	}
 	result := builtin.Fun(args...)
-	vm.sp = vm.sp - numArgs - 1
+	vm.truncateStack(vm.sp - numArgs - 1)
 	return vm.push(result)
 }
 
 // EvalHook, when non-nil, evaluates blue source strings at runtime (the
 // `eval` keyword plus builtins like `to_num`/`load` that can evaluate a
-// string). Full builds (the main `blue` binary, the wasm entrypoint)
-// install the real lexer/parser/compiler implementation from their own glue
-// code; minimal VM-only builds leave it nil and evaluation attempts return
-// a clear runtime error instead.
+// string). Full builds (the main `blue` binary) install the real
+// lexer/parser/compiler implementation from their own glue code; minimal
+// VM-only builds leave it nil and evaluation attempts return a clear runtime
+// error instead.
 var EvalHook func(src string) object.Object
 var ParseNumHook func(src string) object.Object
 

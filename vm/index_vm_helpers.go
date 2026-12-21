@@ -115,14 +115,11 @@ func (vm *VM) executeSetIndexExpression(set, indx object.Object) error {
 	default:
 		return vm.push(newError("set index: expected index to be INT, STRING, or LIST. got=%s", indx.Type()))
 	}
-	var i int64
-	for _, k := range setObj.Elements.Keys {
-		if v, ok := setObj.Elements.Get(k); ok {
-			if i == idx {
-				return vm.push(v.Value)
-			}
-		}
-		i++
+	if idx < 0 || idx >= int64(len(setObj.Elements.Keys)) {
+		return vm.push(object.NULL)
+	}
+	if v, ok := setObj.Elements.Get(setObj.Elements.Keys[idx]); ok {
+		return vm.push(v.Value)
 	}
 	return vm.push(object.NULL)
 }
