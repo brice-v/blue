@@ -1,10 +1,57 @@
 package object
 
 import (
+	"sync"
 	"time"
 
 	"github.com/golang-module/carbon/v2"
 )
+
+var timeParseLayouts = []string{
+	"2006-01-02 15:04:05",
+	"2006-01-02",
+	"15:04:05",
+	"Mon, Jan 2, 2006 3:04 PM",
+	"2006-01-02 15:04:05 -0700 MST",
+	"2006-01-02T15:04:05Z07:00",
+	"2006-01-02T15:04:05-07:00",
+	"2006-01-02T15:04:05-0700",
+	"2006-01-02T15:04:05",
+}
+
+var timeLocationCache sync.Map
+
+func loadTimeLocationCached(tz string) (*time.Location, bool) {
+	if tz == "" {
+		return nil, false
+	}
+	if loc, ok := timeLocationCache.Load(tz); ok {
+		return loc.(*time.Location), true
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		return nil, false
+	}
+	actual, _ := timeLocationCache.LoadOrStore(tz, loc)
+	return actual.(*time.Location), true
+}
+
+func parseTimeFast(s string) (time.Time, bool) {
+	switch s {
+	case "now":
+		return time.Now().UTC(), true
+	case "yesterday":
+		return time.Now().UTC().AddDate(0, 0, -1), true
+	case "tomorrow":
+		return time.Now().UTC().AddDate(0, 0, 1), true
+	}
+	for _, layout := range timeParseLayouts {
+		if tm, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
+			return tm, true
+		}
+	}
+	return time.Time{}, false
+}
 
 var TimeBuiltins = []*Builtin{
 	{
@@ -55,11 +102,14 @@ var TimeBuiltins = []*Builtin{
 				return newPositionalTypeError("parse", 1, STRING_OBJ, args[0].Type())
 			}
 			s := args[0].(*Stringo).Value
+			if tm, ok := parseTimeFast(s); ok {
+				return NewInteger(tm.UnixMilli())
+			}
 			c := carbon.Parse(s)
 			if c.HasError() {
 				return newError("`parse` error: invalid time string %q", s)
 			}
-			return &Integer{Value: c.StdTime().UnixMilli()}
+			return NewInteger(c.StdTime().UnixMilli())
 		},
 		help: helpStrArgs{
 			explanation: "`parse` returns the parsed timestamp a unix timestamp in milliseconds as an INTEGER",
@@ -82,12 +132,15 @@ var TimeBuiltins = []*Builtin{
 			}
 			i := args[0].(*Integer).Value
 			tm := time.UnixMilli(i)
+			const layout = "2006-01-02 15:04:05.999"
 			if args[1].Type() == STRING_OBJ {
-				tz := args[1].(*Stringo).Value
-				return &Stringo{Value: carbon.CreateFromStdTime(tm).ToDateTimeMilliString(tz)}
-			} else {
-				return &Stringo{Value: carbon.CreateFromStdTime(tm).ToDateTimeMilliString()}
+				loc, ok := loadTimeLocationCached(args[1].(*Stringo).Value)
+				if !ok {
+					return &Stringo{Value: ""}
+				}
+				return &Stringo{Value: tm.In(loc).Format(layout)}
 			}
+			return &Stringo{Value: tm.Format(layout)}
 		},
 		help: helpStrArgs{
 			explanation: "`to_str` returns the string fomratted version of a unix timestamp value",

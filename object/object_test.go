@@ -721,3 +721,101 @@ func TestClearSpecialFunctionParameters(t *testing.T) {
 		t.Fatal("special function parameter was not cleared")
 	}
 }
+
+func TestGetStringUsesSingleRuneWalk(t *testing.T) {
+	get := coreBuiltinFn(t, "_get_")
+	got := get(&Stringo{Value: "aé🙂z"}, NewInteger(2), FALSE)
+	if s, ok := got.(*Stringo); !ok || s.Value != "🙂" {
+		t.Fatalf("_get_ unicode index = %v", got)
+	}
+	for _, idx := range []int64{-1, 4} {
+		out := get(&Stringo{Value: "aé🙂z"}, NewInteger(idx), FALSE)
+		if out.Type() != ERROR_OBJ || !strings.Contains(out.Inspect(), "`_get_` index") {
+			t.Fatalf("_get_ index %d = %v", idx, out)
+		}
+	}
+	withIndex := get(&Stringo{Value: "az"}, NewInteger(1), TRUE)
+	if list, ok := withIndex.(*List); !ok || len(list.Elements) != 2 || list.Elements[0].Inspect() != "1" || list.Elements[1].Inspect() != "z" {
+		t.Fatalf("_get_ with index = %v", withIndex)
+	}
+	getFn := coreBuiltinFn(t, "get")
+	if out := getFn(&Stringo{Value: "aé🙂z"}, NewInteger(-1)); out.Inspect() != "z" {
+		t.Fatalf("get(-1) = %v", out)
+	}
+	if out := getFn(&Stringo{Value: "aé🙂z"}, NewInteger(9), NewString("d")); out.Inspect() != "d" {
+		t.Fatalf("get out of bounds default = %v", out)
+	}
+}
+
+func TestMatchesCachesStringPatterns(t *testing.T) {
+	matches := coreBuiltinFn(t, "matches")
+	for i := range 3 {
+		out := matches(NewString("hello"), NewString("^he"))
+		if out != TRUE {
+			t.Fatalf("matches iteration %d = %v", i, out)
+		}
+	}
+	if out := matches(NewString("hello"), NewString("^ll")); out != FALSE {
+		t.Fatalf("non-match = %v", out)
+	}
+	if out := matches(NewString("hello"), NewString("(")); out.Type() != ERROR_OBJ || !strings.Contains(out.Inspect(), "`matches` error") {
+		t.Fatalf("invalid pattern = %v", out)
+	}
+}
+
+func TestTensorPropertyAndMethodCache(t *testing.T) {
+	obj := &Tensor{T: newTensorForTest(t, []float32{1, 2, 3, 4}, []int{2, 2})}
+	s1, err := obj.Get("shape")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s2, err := obj.Get("shape")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s1.(*List) != s2.(*List) {
+		t.Fatal("shape property was not cached")
+	}
+	s1.(*List).Elements[0] = NewInteger(99)
+	s3, err := obj.Get("shape")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := intListValues(t, s3); !slices.Equal(got, []int64{2, 2}) {
+		t.Fatalf("mutated cached shape leaked: %v", got)
+	}
+	st1, _ := obj.Get("strides")
+	st2, _ := obj.Get("strides")
+	if st1.(*List) != st2.(*List) {
+		t.Fatal("strides property was not cached")
+	}
+	nd1, _ := obj.Get("ndim")
+	nd2, _ := obj.Get("ndim")
+	if nd1.(*Integer) != nd2.(*Integer) {
+		t.Fatal("ndim property was not cached")
+	}
+	b1, _ := obj.Get("relu")
+	b2, _ := obj.Get("relu")
+	if b1.(*Builtin) != b2.(*Builtin) {
+		t.Fatal("method builtin was not cached")
+	}
+
+	obj.T = newTensorForTest(t, []float32{1, 2, 3, 4, 5, 6}, []int{6})
+	s4, _ := obj.Get("shape")
+	if got := intListValues(t, s4); !slices.Equal(got, []int64{6}) {
+		t.Fatalf("shape cache stale after shape change: %v", got)
+	}
+	nd3, _ := obj.Get("ndim")
+	if nd3.(*Integer).Value != 1 {
+		t.Fatalf("ndim cache stale after shape change: %v", nd3)
+	}
+	st3, _ := obj.Get("strides")
+	if got := intListValues(t, st3); !slices.Equal(got, []int64{1}) {
+		t.Fatalf("strides cache stale after shape change: %v", got)
+	}
+	sizeProp, _ := obj.Get("size")
+	out := sizeProp.(*Builtin).Fun()
+	if got := intListValues(t, out); !slices.Equal(got, []int64{6}) {
+		t.Fatalf("size() after shape change = %v", got)
+	}
+}

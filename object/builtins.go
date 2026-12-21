@@ -5,8 +5,11 @@ import (
 	"blue/util"
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
+	"github.com/gobuffalo/plush"
+	"github.com/google/uuid"
+	"github.com/huandu/xstrings"
+	"github.com/shopspring/decimal"
 	"hash/fnv"
 	"io"
 	"log"
@@ -20,20 +23,23 @@ import (
 	"runtime/debug"
 	"runtime/metrics"
 	"runtime/pprof"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/gobuffalo/plush"
-	"github.com/google/uuid"
-	"github.com/huandu/xstrings"
-	"github.com/shopspring/decimal"
 )
 
 type BuiltinType string
+
+func compactListIfNeeded(elements []Object) []Object {
+	if cap(elements) > 64 && len(elements)*4 < cap(elements) {
+		return slices.Clone(elements)
+	}
+	return elements
+}
 
 // stdinScanner is a shared scanner over os.Stdin so that consecutive `input`
 // calls do not lose data that was buffered ahead by a previous call.
@@ -108,10 +114,10 @@ var Builtins = []*Builtin{
 			switch arg0Type {
 			case STRING_OBJ:
 				s := args[0].(*Stringo).Value
-				if iterableIndex >= int64(utf8.RuneCountInString(s)) || iterableIndex < 0 {
+				sub, ok := RuneAtIndex(s, iterableIndex)
+				if !ok {
 					return newError("`_get_` index %d out of bounds", iterableIndex)
 				}
-				sub, _ := RuneAtIndex(s, iterableIndex)
 				indexed := InternString(sub)
 				if withIndex {
 					return &List{Elements: []Object{args[1], indexed}}
@@ -134,8 +140,13 @@ var Builtins = []*Builtin{
 				if iterableIndex >= int64(s.Len()) || iterableIndex < 0 {
 					return newError("`_get_` index %d out of bounds, len=%d", iterableIndex, s.Len())
 				}
-				indexedKey := s.Keys[iterableIndex]
-				indexed, _ := s.Get(indexedKey)
+				var indexed SetPair
+				if s.Small() {
+					indexed = s.vals[iterableIndex]
+				} else {
+					indexedKey := s.Keys[iterableIndex]
+					indexed, _ = s.Get(indexedKey)
+				}
 				if withIndex {
 					return &List{Elements: []Object{args[1], indexed.Value}}
 				} else {
@@ -146,8 +157,13 @@ var Builtins = []*Builtin{
 				if iterableIndex >= int64(m.Len()) || iterableIndex < 0 {
 					return newError("`_get_` index %d out of bounds, len=%d", iterableIndex, m.Len())
 				}
-				indexedKey := m.Keys[iterableIndex]
-				indexed, _ := m.Get(indexedKey)
+				var indexed MapPair
+				if m.Small() {
+					indexed = m.vals[iterableIndex]
+				} else {
+					indexedKey := m.Keys[iterableIndex]
+					indexed, _ = m.Get(indexedKey)
+				}
 				if withIndex {
 					return &List{Elements: []Object{indexed.Key, indexed.Value}}
 				} else {
@@ -225,15 +241,19 @@ var Builtins = []*Builtin{
 			if args[0].Type() != MAP_OBJ {
 				return newPositionalTypeError("keys", 1, MAP_OBJ, args[0].Type())
 			}
-			returnList := &List{
-				Elements: []Object{},
-			}
 			m := args[0].(*Map)
-			for _, k := range m.Pairs.Keys {
-				mp, _ := m.Pairs.Get(k)
-				returnList.Elements = append(returnList.Elements, mp.Key)
+			elements := make([]Object, m.Pairs.Len())
+			if m.Pairs.Small() {
+				for i := range m.Pairs.vals {
+					elements[i] = m.Pairs.vals[i].Key
+				}
+			} else {
+				for i, k := range m.Pairs.Keys {
+					mp, _ := m.Pairs.Get(k)
+					elements[i] = mp.Key
+				}
 			}
-			return returnList
+			return &List{Elements: elements}
 		},
 		help: helpStrArgs{
 			explanation: "`keys` returns a LIST of key objects from given arg",
@@ -251,15 +271,19 @@ var Builtins = []*Builtin{
 			if args[0].Type() != MAP_OBJ {
 				return newPositionalTypeError("values", 1, MAP_OBJ, args[0].Type())
 			}
-			returnList := &List{
-				Elements: []Object{},
-			}
 			m := args[0].(*Map)
-			for _, k := range m.Pairs.Keys {
-				mp, _ := m.Pairs.Get(k)
-				returnList.Elements = append(returnList.Elements, mp.Value)
+			elements := make([]Object, m.Pairs.Len())
+			if m.Pairs.Small() {
+				for i := range m.Pairs.vals {
+					elements[i] = m.Pairs.vals[i].Value
+				}
+			} else {
+				for i, k := range m.Pairs.Keys {
+					mp, _ := m.Pairs.Get(k)
+					elements[i] = mp.Value
+				}
 			}
-			return returnList
+			return &List{Elements: elements}
 		},
 		help: helpStrArgs{
 			explanation: "`values` returns a LIST of value OBJECTs from given arg",
@@ -288,7 +312,11 @@ var Builtins = []*Builtin{
 				if index < 0 || index >= int64(len(l.Elements)) {
 					return newError("`del` index %d out of bounds", index)
 				}
-				l.Elements = append(l.Elements[:index], l.Elements[index+1:]...)
+				copy(l.Elements[index:], l.Elements[index+1:])
+				last := len(l.Elements) - 1
+				l.Elements[last] = nil
+				l.Elements = l.Elements[:last]
+				l.Elements = compactListIfNeeded(l.Elements)
 			} else {
 				hk := HashKey{
 					Type:  args[1].Type(),
@@ -427,8 +455,11 @@ var Builtins = []*Builtin{
 			if len(l.Elements) == 0 {
 				return NULL
 			}
-			elem := l.Elements[len(l.Elements)-1]
-			l.Elements = l.Elements[:len(l.Elements)-1]
+			last := len(l.Elements) - 1
+			elem := l.Elements[last]
+			l.Elements[last] = nil
+			l.Elements = l.Elements[:last]
+			l.Elements = compactListIfNeeded(l.Elements)
 			return elem
 		},
 		help: helpStrArgs{
@@ -480,11 +511,11 @@ var Builtins = []*Builtin{
 				return NULL
 			}
 			elem := l.Elements[0]
-			if len(l.Elements) == 1 {
-				l.Elements = []Object{}
-			} else {
-				l.Elements = l.Elements[1:]
-			}
+			copy(l.Elements, l.Elements[1:])
+			last := len(l.Elements) - 1
+			l.Elements[last] = nil
+			l.Elements = l.Elements[:last]
+			l.Elements = compactListIfNeeded(l.Elements)
 			return elem
 		},
 		help: helpStrArgs{
@@ -639,11 +670,11 @@ var Builtins = []*Builtin{
 					log.Printf("Failed to close response body, error: %s", err.Error())
 				}
 			}()
-			respBody, err := io.ReadAll(resp.Body)
-			if err != nil {
+			var bodyBuf strings.Builder
+			if _, err := io.Copy(&bodyBuf, resp.Body); err != nil {
 				return newError("`fetch` error: %s", err.Error())
 			}
-			return &Stringo{Value: string(respBody)}
+			return &Stringo{Value: bodyBuf.String()}
 		},
 		help: helpStrArgs{
 			explanation: "`fetch` returns the body or full response of a network request",
@@ -666,34 +697,59 @@ var Builtins = []*Builtin{
 			}
 			fnameo := args[0].(*Stringo)
 			fnameNorm := filepath.FromSlash(fnameo.Value)
-			var bs []byte
-			if IsEmbed {
-				s := fnameo.Value
-				if strings.HasPrefix(s, "./") {
-					s = strings.TrimLeft(s, "./")
-				}
-				fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
-				if err != nil {
-					// Fallback option for reading when in embedded context
+			toBytes := args[1].(*Boolean).Value
+			if toBytes {
+				var bs []byte
+				if IsEmbed {
+					s := fnameo.Value
+					if strings.HasPrefix(s, "./") {
+						s = strings.TrimLeft(s, "./")
+					}
+					fileData, err := Files.ReadFile(consts.EMBED_FILES_PREFIX + s)
+					if err != nil {
+						fileData, err = os.ReadFile(fnameNorm)
+						if err != nil {
+							return newError("`read` error reading file `%s`: %s", fnameo.Value, err.Error())
+						}
+					}
+					bs = fileData
+				} else {
 					fileData, err := os.ReadFile(fnameNorm)
 					if err != nil {
 						return newError("`read` error reading file `%s`: %s", fnameo.Value, err.Error())
 					}
 					bs = fileData
-				} else {
-					bs = fileData
 				}
-			} else {
-				fileData, err := os.ReadFile(fnameNorm)
+				return &Bytes{Value: bs}
+			}
+			var f io.ReadCloser
+			if IsEmbed {
+				s := fnameo.Value
+				if strings.HasPrefix(s, "./") {
+					s = strings.TrimLeft(s, "./")
+				}
+				opened, err := Files.Open(consts.EMBED_FILES_PREFIX + s)
+				if err == nil {
+					f = opened
+				}
+			}
+			if f == nil {
+				opened, err := os.Open(fnameNorm)
 				if err != nil {
 					return newError("`read` error reading file `%s`: %s", fnameo.Value, err.Error())
 				}
-				bs = fileData
+				f = opened
 			}
-			if args[1].(*Boolean).Value {
-				return &Bytes{Value: bs}
+			defer func() {
+				if err := f.Close(); err != nil {
+					log.Printf("Failed to close file, error: %s", err.Error())
+				}
+			}()
+			var sb strings.Builder
+			if _, err := io.Copy(&sb, f); err != nil {
+				return newError("`read` error reading file `%s`: %s", fnameo.Value, err.Error())
 			}
-			return &Stringo{Value: string(bs)}
+			return &Stringo{Value: sb.String()}
 		},
 		help: helpStrArgs{
 			explanation: "`_read` returns a STRING if given a FILE and false, or BYTES if given a file and true",
@@ -1951,20 +2007,7 @@ var Builtins = []*Builtin{
 					indent = strings.Repeat(" ", int(n))
 				}
 			}
-			j := blueObjToJsonObject(args[0])
-			if isError(j) {
-				return j
-			}
-			s := j.(*Stringo).Value
-			var v any
-			if err := json.Unmarshal([]byte(s), &v); err != nil {
-				return newError("`to_json_pretty` error: %s", err.Error())
-			}
-			bs, err := json.MarshalIndent(v, "", indent)
-			if err != nil {
-				return newError("`to_json_pretty` error: %s", err.Error())
-			}
-			return &Stringo{Value: string(bs)}
+			return BlueObjToJsonPrettyObject(args[0], indent)
 		},
 		help: helpStrArgs{
 			explanation: "`to_json_pretty` returns indented JSON string",
@@ -2016,7 +2059,7 @@ var Builtins = []*Builtin{
 			}
 			s := args[0].(*Stringo).Value
 			prefix := args[1].(*Stringo).Value
-			return &Stringo{Value: strings.TrimPrefix(s, prefix)}
+			return &Stringo{Value: cloneTrimmed(s, strings.TrimPrefix(s, prefix))}
 		},
 		help: helpStrArgs{
 			explanation: "`trim_prefix` removes prefix if present",
@@ -2039,7 +2082,7 @@ var Builtins = []*Builtin{
 			}
 			s := args[0].(*Stringo).Value
 			suffix := args[1].(*Stringo).Value
-			return &Stringo{Value: strings.TrimSuffix(s, suffix)}
+			return &Stringo{Value: cloneTrimmed(s, strings.TrimSuffix(s, suffix))}
 		},
 		help: helpStrArgs{
 			explanation: "`trim_suffix` removes suffix if present",
@@ -2090,17 +2133,32 @@ var Builtins = []*Builtin{
 				}
 				idx := args[1].(*Integer).Value
 				s := args[0].(*Stringo).Value
-				runes := []rune(s)
-				if idx < 0 {
-					idx = int64(len(runes)) + idx
-				}
-				if idx < 0 || idx >= int64(len(runes)) {
+				if idx >= 0 {
+					sub, ok := RuneAtIndex(s, idx)
+					if ok {
+						return NewString(sub)
+					}
 					if len(args) == 3 {
 						return defVal
 					}
-					return newError("`get` string index %d out of bounds (len=%d)", idx, len(runes))
+					return newError("`get` string index %d out of bounds (len=%d)", idx, int64(utf8.RuneCountInString(s)))
 				}
-				return &Stringo{Value: string(runes[idx])}
+				runeLen := int64(utf8.RuneCountInString(s))
+				idx = runeLen + idx
+				if idx < 0 || idx >= runeLen {
+					if len(args) == 3 {
+						return defVal
+					}
+					return newError("`get` string index %d out of bounds (len=%d)", idx, runeLen)
+				}
+				sub, ok := RuneAtIndex(s, idx)
+				if !ok {
+					if len(args) == 3 {
+						return defVal
+					}
+					return newError("`get` string index %d out of bounds (len=%d)", idx, runeLen)
+				}
+				return NewString(sub)
 			case SET_OBJ:
 				s := args[0].(*Set)
 				hk := HashObject(args[1])
@@ -2129,19 +2187,9 @@ var Builtins = []*Builtin{
 				return nativeToBooleanObject(args[0].(*Map).Contains(args[1]))
 			case LIST_OBJ:
 				l := args[0].(*List).Elements
+				target := args[1]
 				for _, e := range l {
-					if e.Inspect() == args[1].Inspect() && e.Type() == args[1].Type() {
-						if HashObject(e) == HashObject(args[1]) {
-							return TRUE
-						}
-					}
-					if e == args[1] {
-						return TRUE
-					}
-				}
-				// fallback via hash equality is already above; brute force equality via Inspect+Type
-				for _, e := range l {
-					if e.Inspect() == args[1].Inspect() {
+					if e == target || FastEqual(e, target) {
 						return TRUE
 					}
 				}
@@ -2319,7 +2367,7 @@ var Builtins = []*Builtin{
 			if tz == "" {
 				t = t.UTC()
 			} else if tz != "Local" {
-				if loc, err := time.LoadLocation(tz); err == nil {
+				if loc, ok := loadTimeLocationCached(tz); ok {
 					t = t.In(loc)
 				}
 			}
@@ -2342,7 +2390,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("is_valid_json", 1, STRING_OBJ, args[0].Type())
 			}
 			s := args[0].(*Stringo).Value
-			return nativeToBooleanObject(json.Valid([]byte(s)))
+			return nativeToBooleanObject(IsValidJSONString(s))
 		},
 		help: helpStrArgs{
 			explanation: "`is_valid_json` returns a BOOLEAN if the given STRING is valid json",
@@ -3139,7 +3187,7 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("re", 1, STRING_OBJ, args[0].Type())
 			}
 			s := args[0].(*Stringo).Value
-			re, err := regexp.Compile(s)
+			re, err := compileRegexCached(s)
 			if err != nil {
 				return newError("`re` error: %s", err.Error())
 			}
@@ -3389,7 +3437,7 @@ var Builtins = []*Builtin{
 			}
 			var re *regexp.Regexp
 			if args[1].Type() == STRING_OBJ {
-				re1, err := regexp.Compile(args[1].(*Stringo).Value)
+				re1, err := compileRegexCached(args[1].(*Stringo).Value)
 				if err != nil {
 					return newError("`replace_regex` error: %s", err.Error())
 				}
@@ -3401,7 +3449,7 @@ var Builtins = []*Builtin{
 			if !ok {
 				return newPositionalTypeError("replace_regex", 3, STRING_OBJ, args[2].Type())
 			}
-			return &Stringo{Value: string(re.ReplaceAll([]byte(arg0.Value), []byte(arg2.Value)))}
+			return &Stringo{Value: re.ReplaceAllString(arg0.Value, arg2.Value)}
 		},
 		help: helpStrArgs{
 			explanation: "`replace_regex` will return a STRING with all occurrences of the given replacer REGEX STRING replaced by the next given STRING",
@@ -3422,7 +3470,7 @@ var Builtins = []*Builtin{
 					return newPositionalTypeError("strip", 1, STRING_OBJ, args[0].Type())
 				}
 				str := strings.TrimSpace(arg0.Value)
-				return &Stringo{Value: str}
+				return &Stringo{Value: cloneTrimmed(arg0.Value, str)}
 			}
 			if len(args) == 2 {
 				arg0, ok := args[0].(*Stringo)
@@ -3434,7 +3482,7 @@ var Builtins = []*Builtin{
 					return newPositionalTypeError("strip", 2, STRING_OBJ, args[1].Type())
 				}
 				str := strings.Trim(arg0.Value, arg1.Value)
-				return &Stringo{Value: str}
+				return &Stringo{Value: cloneTrimmed(arg0.Value, str)}
 			}
 			return NULL
 		},
@@ -3457,7 +3505,7 @@ var Builtins = []*Builtin{
 					return newPositionalTypeError("lstrip", 1, STRING_OBJ, args[0].Type())
 				}
 				str := strings.TrimLeftFunc(arg0.Value, unicode.IsSpace)
-				return &Stringo{Value: str}
+				return &Stringo{Value: cloneTrimmed(arg0.Value, str)}
 			}
 			if len(args) == 2 {
 				arg0, ok := args[0].(*Stringo)
@@ -3469,7 +3517,7 @@ var Builtins = []*Builtin{
 					return newPositionalTypeError("lstrip", 2, STRING_OBJ, args[1].Type())
 				}
 				str := strings.TrimLeft(arg0.Value, arg1.Value)
-				return &Stringo{Value: str}
+				return &Stringo{Value: cloneTrimmed(arg0.Value, str)}
 			}
 			return NULL
 		},
@@ -3492,7 +3540,7 @@ var Builtins = []*Builtin{
 					return newPositionalTypeError("rstrip", 1, STRING_OBJ, args[0].Type())
 				}
 				str := strings.TrimRightFunc(arg0.Value, unicode.IsSpace)
-				return &Stringo{Value: str}
+				return &Stringo{Value: cloneTrimmed(arg0.Value, str)}
 			}
 			if len(args) == 2 {
 				arg0, ok := args[0].(*Stringo)
@@ -3504,7 +3552,7 @@ var Builtins = []*Builtin{
 					return newPositionalTypeError("rstrip", 2, STRING_OBJ, args[1].Type())
 				}
 				str := strings.TrimRight(arg0.Value, arg1.Value)
-				return &Stringo{Value: str}
+				return &Stringo{Value: cloneTrimmed(arg0.Value, str)}
 			}
 			return NULL
 		},
@@ -3585,14 +3633,25 @@ var Builtins = []*Builtin{
 			}
 			joiner := args[1].(*Stringo).Value
 			elements := args[0].(*List).Elements
-			strsToJoin := make([]string, len(elements))
-			for i, e := range elements {
+			total := 0
+			for _, e := range elements {
 				if e.Type() != STRING_OBJ {
 					return newError("found a type that was not a STRING in `join`. found=%s", e.Type())
 				}
-				strsToJoin[i] = e.(*Stringo).Value
+				total += len(e.(*Stringo).Value)
 			}
-			return &Stringo{Value: strings.Join(strsToJoin, joiner)}
+			if len(elements) > 1 {
+				total += len(joiner) * (len(elements) - 1)
+			}
+			var b strings.Builder
+			b.Grow(total)
+			for i, e := range elements {
+				if i > 0 {
+					b.WriteString(joiner)
+				}
+				b.WriteString(e.(*Stringo).Value)
+			}
+			return &Stringo{Value: b.String()}
 		},
 		help: helpStrArgs{
 			explanation: "`join` returns a STRING joined by the given joiner STRING for a list of STRINGs",
@@ -3622,7 +3681,7 @@ var Builtins = []*Builtin{
 			if end == -1 {
 				end = int64(len(s))
 			}
-			return &Stringo{Value: s[start:end]}
+			return &Stringo{Value: strings.Clone(s[start:end])}
 		},
 		help: helpStrArgs{
 			explanation: "`substr` returns the STRING from start INTEGER to end INTEGER",
@@ -3838,7 +3897,7 @@ var Builtins = []*Builtin{
 				if !ok {
 					return newPositionalTypeError("matches", 2, STRING_OBJ, args[1].Type())
 				}
-				re, err := regexp.Compile(arg1.Value)
+				re, err := compileRegexCached(arg1.Value)
 				if err != nil {
 					return newError("`matches` error: %s", err.Error())
 				}
@@ -3942,8 +4001,7 @@ var Builtins = []*Builtin{
 		signature:   "map(arg: list[any], f: fun(e: any)=>any) -> list[any]",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "map([1,2,3], |e| => e + 1) => [2,3,4]",
-	},
-	},
+	}},
 	{Name: "filter", Fun: nil, help: helpStrArgs{
 		explanation: "`filter` returns the a new list with the elements that return true on the given function",
 		signature:   "filter(arg: list[any], f: fun(e: any)=>bool|any) -> list[any]",
@@ -4263,4 +4321,42 @@ func GetBuiltinByName(bt BuiltinType, name string) *Builtin {
 		}
 	}
 	return nil
+}
+
+const regexCacheMax = 64
+
+var regexCache = struct {
+	sync.Mutex
+	values map[string]*regexp.Regexp
+	order  []string
+}{values: make(map[string]*regexp.Regexp, regexCacheMax)}
+
+func compileRegexCached(pattern string) (*regexp.Regexp, error) {
+	regexCache.Lock()
+	if re, ok := regexCache.values[pattern]; ok {
+		regexCache.Unlock()
+		return re, nil
+	}
+	regexCache.Unlock()
+
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+
+	regexCache.Lock()
+	if existing, ok := regexCache.values[pattern]; ok {
+		regexCache.Unlock()
+		return existing, nil
+	}
+	if len(regexCache.order) >= regexCacheMax {
+		old := regexCache.order[0]
+		delete(regexCache.values, old)
+		copy(regexCache.order, regexCache.order[1:])
+		regexCache.order = regexCache.order[:len(regexCache.order)-1]
+	}
+	regexCache.values[pattern] = re
+	regexCache.order = append(regexCache.order, pattern)
+	regexCache.Unlock()
+	return re, nil
 }

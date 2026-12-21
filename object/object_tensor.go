@@ -10,6 +10,13 @@ const TENSOR_OBJ Type = "TENSOR"
 
 type Tensor struct {
 	T *ml.Tensor
+
+	shapeCache   *List
+	stridesCache *List
+	ndimCache    *Integer
+	dtypeCache   *Stringo
+	deviceCache  *Stringo
+	methods      map[string]*Builtin
 }
 
 func (t *Tensor) Type() Type {
@@ -43,13 +50,15 @@ func (t *Tensor) hashTensor() uint64 {
 	for _, d := range t.T.Shape() {
 		maphash.WriteComparable(&hasher, d)
 	}
-	for _, v := range t.T.ContiguousData() {
-		maphash.WriteComparable(&hasher, v)
+	raw := t.T.ContiguousRaw()
+	nbytes := raw.NumElements() * raw.DType().Size()
+	if nbytes > 0 {
+		hasher.Write(raw.Data()[:nbytes])
 	}
 	return hasher.Sum64()
 }
 
-func intList(a []int) Object {
+func newIntList(a []int) *List {
 	es := make([]Object, len(a))
 	for i, e := range a {
 		es[i] = NewInteger(int64(e))
@@ -57,16 +66,65 @@ func intList(a []int) Object {
 	return &List{Elements: es}
 }
 
+func intListMatches(l *List, a []int) bool {
+	if len(l.Elements) != len(a) {
+		return false
+	}
+	for i, e := range l.Elements {
+		n, ok := e.(*Integer)
+		if !ok || n.Value != int64(a[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func (t *Tensor) shapeList() *List {
+	shape := t.T.Shape()
+	if t.shapeCache == nil || !intListMatches(t.shapeCache, shape) {
+		t.shapeCache = newIntList(shape)
+	}
+	return t.shapeCache
+}
+
+func (t *Tensor) stridesList() *List {
+	strides := t.T.Strides()
+	if t.stridesCache == nil || !intListMatches(t.stridesCache, strides) {
+		t.stridesCache = newIntList(strides)
+	}
+	return t.stridesCache
+}
+
+func (t *Tensor) ndimObject() Object {
+	n := len(t.T.Shape())
+	if t.ndimCache == nil || int(t.ndimCache.Value) != n {
+		t.ndimCache = NewInteger(int64(n))
+	}
+	return t.ndimCache
+}
+
+func (t *Tensor) dtypeObject() Object {
+	v := t.T.DType().String()
+	if t.dtypeCache == nil || t.dtypeCache.Value != v {
+		t.dtypeCache = &Stringo{Value: v}
+	}
+	return t.dtypeCache
+}
+
+func (t *Tensor) deviceObject() Object {
+	v := t.T.Device().String()
+	if t.deviceCache == nil || t.deviceCache.Value != v {
+		t.deviceCache = &Stringo{Value: v}
+	}
+	return t.deviceCache
+}
+
 func (t *Tensor) Get(property string) (Object, error) {
 	switch property {
 	case "shape":
-		return intList(t.T.Shape()), nil
-	case "size":
-		return t.noArgMethod("size", func() Object {
-			return intList(t.T.Shape())
-		}), nil
+		return t.shapeList(), nil
 	case "strides":
-		return intList(t.T.Strides()), nil
+		return t.stridesList(), nil
 	case "grad":
 		if g := t.T.Grad(); g != nil {
 			return &Tensor{T: g}, nil
@@ -84,105 +142,128 @@ func (t *Tensor) Get(property string) (Object, error) {
 	case "offset":
 		return NewInteger(int64(t.T.Offset())), nil
 	case "dtype":
-		return &Stringo{Value: t.T.DType().String()}, nil
+		return t.dtypeObject(), nil
 	case "device":
-		return &Stringo{Value: t.T.Device().String()}, nil
+		return t.deviceObject(), nil
 	case "ndim":
-		return NewInteger(int64(len(t.T.Shape()))), nil
+		return t.ndimObject(), nil
 	case "requires_grad":
 		return nativeToBooleanObject(t.T.RequiresGrad()), nil
+	}
+	if b, ok := t.methodProperty(property); ok {
+		return b, nil
+	}
+	return nil, fmt.Errorf("unsupported property on tensor: %s", property)
+}
+
+func (t *Tensor) methodProperty(name string) (*Builtin, bool) {
+	if b, ok := t.methods[name]; ok {
+		return b, true
+	}
+	var b *Builtin
+	switch name {
+	case "size":
+		b = t.noArgMethod("size", func() Object {
+			return t.shapeList()
+		})
 	// Binary arithmetic and comparisons have one spelling each: the operators
 	// (+ - * / ** @ == != > >= < <=) and the ml.* functions. Methods are not
 	// duplicated here, so there is exactly one way to add or compare tensors.
 	case "neg":
-		return t.unaryMethod("neg", ml.Neg), nil
+		b = t.unaryMethod("neg", ml.Neg)
 	case "relu":
-		return t.unaryMethod("relu", ml.Relu), nil
+		b = t.unaryMethod("relu", ml.Relu)
 	case "exp":
-		return t.unaryMethod("exp", ml.Exp), nil
+		b = t.unaryMethod("exp", ml.Exp)
 	case "log":
-		return t.unaryMethod("log", ml.Log), nil
+		b = t.unaryMethod("log", ml.Log)
 	case "sqrt":
-		return t.unaryMethod("sqrt", ml.Sqrt), nil
+		b = t.unaryMethod("sqrt", ml.Sqrt)
 	case "backward":
-		return t.noArgMethod("backward", func() Object {
+		b = t.noArgMethod("backward", func() Object {
 			if err := t.T.Backward(); err != nil {
 				return newError("%s", err.Error())
 			}
 			return NULL
-		}), nil
+		})
 	case "zero_grad":
-		return t.noArgMethod("zero_grad", func() Object {
+		b = t.noArgMethod("zero_grad", func() Object {
 			t.T.ZeroGrad()
 			return NULL
-		}), nil
+		})
 	case "to_list":
-		return t.noArgMethod("to_list", func() Object {
+		b = t.noArgMethod("to_list", func() Object {
 			return t.ToList()
-		}), nil
+		})
 	case "item":
-		return t.noArgMethod("item", func() Object {
+		b = t.noArgMethod("item", func() Object {
 			v, err := t.T.Item()
 			if err != nil {
 				return newError("%s", err.Error())
 			}
 			return &Float{Value: float64(v)}
-		}), nil
+		})
 	case "sum":
-		return t.sumMethod(), nil
+		b = t.sumMethod()
 	case "mean":
-		return t.reductionMethod("mean", ml.Mean), nil
+		b = t.reductionMethod("mean", ml.Mean)
 	case "max":
-		return t.reductionMethod("max", ml.Max), nil
+		b = t.reductionMethod("max", ml.Max)
 	case "min":
-		return t.reductionMethod("min", ml.Min), nil
+		b = t.reductionMethod("min", ml.Min)
 	case "argmax":
-		return t.intMethod("argmax", ml.ArgMax), nil
+		b = t.intMethod("argmax", ml.ArgMax)
 	case "argmin":
-		return t.intMethod("argmin", ml.ArgMin), nil
+		b = t.intMethod("argmin", ml.ArgMin)
 	case "softmax":
-		return t.intMethod("softmax", ml.Softmax), nil
+		b = t.intMethod("softmax", ml.Softmax)
 	case "reshape":
-		return t.listMethod("reshape", func(a *ml.Tensor, dims []int) (*ml.Tensor, error) {
+		b = t.listMethod("reshape", func(a *ml.Tensor, dims []int) (*ml.Tensor, error) {
 			return ml.Reshape(a, dims...)
-		}), nil
+		})
 	case "permute":
-		return t.listMethod("permute", func(a *ml.Tensor, dims []int) (*ml.Tensor, error) {
+		b = t.listMethod("permute", func(a *ml.Tensor, dims []int) (*ml.Tensor, error) {
 			return ml.Permute(a, dims...)
-		}), nil
+		})
 	case "broadcast_to":
-		return t.listMethod("broadcast_to", ml.BroadcastTo), nil
+		b = t.listMethod("broadcast_to", ml.BroadcastTo)
 	case "unsqueeze":
-		return t.intMethod("unsqueeze", ml.Unsqueeze), nil
+		b = t.intMethod("unsqueeze", ml.Unsqueeze)
 	case "squeeze":
-		return t.squeezeMethod(), nil
+		b = t.squeezeMethod()
 	case "flatten":
-		return t.unaryMethod("flatten", ml.Flatten), nil
+		b = t.unaryMethod("flatten", ml.Flatten)
 	case "abs":
-		return t.unaryMethod("abs", ml.Abs), nil
+		b = t.unaryMethod("abs", ml.Abs)
 	case "sigmoid":
-		return t.unaryMethod("sigmoid", ml.Sigmoid), nil
+		b = t.unaryMethod("sigmoid", ml.Sigmoid)
 	case "tanh":
-		return t.unaryMethod("tanh", ml.Tanh), nil
+		b = t.unaryMethod("tanh", ml.Tanh)
 	case "detach":
-		return t.noArgMethod("detach", func() Object {
+		b = t.noArgMethod("detach", func() Object {
 			return &Tensor{T: t.T.Detach()}
-		}), nil
+		})
 	case "clone":
-		return t.noArgMethod("clone", func() Object {
+		b = t.noArgMethod("clone", func() Object {
 			return &Tensor{T: t.T.Clone()}
-		}), nil
+		})
 	case "retain_grad":
-		return t.noArgMethod("retain_grad", func() Object {
+		b = t.noArgMethod("retain_grad", func() Object {
 			t.T.RetainGrad()
 			return NULL
-		}), nil
+		})
 	case "to":
-		return t.toMethod(), nil
+		b = t.toMethod()
 	case "cast":
-		return t.castMethod(), nil
+		b = t.castMethod()
+	default:
+		return nil, false
 	}
-	return nil, fmt.Errorf("unsupported property on tensor: %s", property)
+	if t.methods == nil {
+		t.methods = make(map[string]*Builtin, 8)
+	}
+	t.methods[name] = b
+	return b, true
 }
 
 func (t *Tensor) Set(property string, val Object) error {
@@ -209,14 +290,68 @@ func (t *Tensor) Set(property string, val Object) error {
 // dimension, so the nesting matches the shape. A 0-D tensor returns a single
 // value. Values match the tensor's dtype.
 func (t *Tensor) ToList() Object {
-	data := t.T.ContiguousData()
+	raw := t.T.ContiguousRaw()
+	dt := t.T.DType()
+	shape := t.T.Shape()
+	n := raw.NumElements()
 	pos := 0
+	var leaf func() Object
+	if n > 0 {
+		switch raw.DType() {
+		case ml.Float32:
+			data := raw.AsFloat32()
+			leaf = func() Object {
+				v := data[pos]
+				pos++
+				return scalarObject(dt, float64(v))
+			}
+		case ml.Float64:
+			data := raw.AsFloat64()
+			leaf = func() Object {
+				v := data[pos]
+				pos++
+				return scalarObject(dt, v)
+			}
+		case ml.Int32:
+			data := raw.AsInt32()
+			leaf = func() Object {
+				v := data[pos]
+				pos++
+				return NewInteger(int64(v))
+			}
+		case ml.Int64:
+			data := raw.AsInt64()
+			leaf = func() Object {
+				v := data[pos]
+				pos++
+				return scalarObject(dt, float64(v))
+			}
+		case ml.Uint8:
+			data := raw.AsUint8()
+			leaf = func() Object {
+				v := data[pos]
+				pos++
+				return scalarObject(dt, float64(v))
+			}
+		case ml.Bool:
+			data := raw.AsBool()
+			leaf = func() Object {
+				v := data[pos]
+				pos++
+				return nativeToBooleanObject(v)
+			}
+		}
+	}
+	if leaf == nil {
+		leaf = func() Object {
+			pos++
+			return scalarObject(dt, 0)
+		}
+	}
 	var build func(dims []int) Object
 	build = func(dims []int) Object {
 		if len(dims) == 0 {
-			v := data[pos]
-			pos++
-			return scalarObject(t.T.DType(), v)
+			return leaf()
 		}
 		elems := make([]Object, dims[0])
 		for i := range elems {
@@ -224,7 +359,7 @@ func (t *Tensor) ToList() Object {
 		}
 		return &List{Elements: elems}
 	}
-	return build(t.T.Shape())
+	return build(shape)
 }
 
 func (t *Tensor) unaryMethod(name string, f func(a *ml.Tensor) (*ml.Tensor, error)) *Builtin {
@@ -257,16 +392,14 @@ func (t *Tensor) noArgMethod(name string, f func() Object) *Builtin {
 	}
 }
 
-// scalarObject converts a stored float32 into the blue value that matches the
-// tensor's dtype.
-func scalarObject(dt ml.DType, v float32) Object {
+func scalarObject(dt ml.DType, v float64) Object {
 	switch dt {
 	case ml.Bool:
 		return nativeToBooleanObject(v != 0)
 	case ml.Int32:
 		return NewInteger(int64(v))
 	default:
-		return &Float{Value: float64(v)}
+		return &Float{Value: v}
 	}
 }
 
