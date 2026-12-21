@@ -209,8 +209,9 @@ func (c *Compiler) isConstantFolded(obj object.Object) (uint64, int) {
 }
 
 func (c *Compiler) emit(op code.Opcode, operands ...int) int {
-	ins := code.Make(op, operands...)
-	pos := c.addInstruction(ins)
+	scope := &c.scopes[c.scopeIndex]
+	pos := len(scope.instructions)
+	scope.instructions = code.AppendInstruction(scope.instructions, op, operands...)
 	c.setLastInstruction(op, pos)
 	return pos
 }
@@ -218,13 +219,6 @@ func (c *Compiler) emit(op code.Opcode, operands ...int) int {
 // emitNode is only used for call expressions
 func (c *Compiler) emitNode(node ast.Node) {
 	c.emit(code.OpNode, c.addNode(node))
-}
-
-func (c *Compiler) addInstruction(ins []byte) int {
-	posNewInstruction := len(c.currentInstructions())
-	updatedInstructions := append(c.currentInstructions(), ins...)
-	c.scopes[c.scopeIndex].instructions = updatedInstructions
-	return posNewInstruction
 }
 
 func (c *Compiler) setLastInstruction(op code.Opcode, pos int) {

@@ -238,6 +238,41 @@ var definitions = map[Opcode]*Definition{
 	OpSetFree:            {"OpSetFree", []int{1}},
 }
 
+var operandWidthsTable [256][]uint8
+var validOpcodeTable [256]bool
+
+func init() {
+	for op, def := range definitions {
+		widths := make([]uint8, len(def.OperandWidths))
+		for i, w := range def.OperandWidths {
+			widths[i] = uint8(w)
+		}
+		operandWidthsTable[byte(op)] = widths
+		validOpcodeTable[byte(op)] = true
+	}
+}
+
+func AppendInstruction(dst []byte, op Opcode, operands ...int) []byte {
+	b := byte(op)
+	if !validOpcodeTable[b] {
+		return dst
+	}
+	dst = append(dst, b)
+	for i, width := range operandWidthsTable[b] {
+		var o int
+		if i < len(operands) {
+			o = operands[i]
+		}
+		switch width {
+		case 2:
+			dst = append(dst, byte(o>>8), byte(o))
+		case 1:
+			dst = append(dst, byte(o))
+		}
+	}
+	return dst
+}
+
 func Lookup(op byte) (*Definition, error) {
 	def, ok := definitions[Opcode(op)]
 	if !ok {

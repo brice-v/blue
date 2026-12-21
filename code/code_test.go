@@ -566,3 +566,42 @@ func (ins Instructions) Concat(other Instructions) Instructions {
 	result := make(Instructions, 0, len(ins)+len(other))
 	return append(result, ins...)
 }
+
+func TestAppendInstructionMatchesMake(t *testing.T) {
+	for i := range len(validOpcodeTable) {
+		op := Opcode(i)
+		if !validOpcodeTable[byte(op)] {
+			continue
+		}
+		def, err := Lookup(byte(op))
+		if err != nil {
+			t.Fatalf("Lookup(%d): %v", op, err)
+		}
+		operands := make([]int, len(def.OperandWidths))
+		for i := range operands {
+			operands[i] = 7 + i
+		}
+		want := Make(op, operands...)
+		got := AppendInstruction(nil, op, operands...)
+		if string(got) != string(want) {
+			t.Errorf("AppendInstruction(%d, %v) = %v, want %v", op, operands, got, want)
+		}
+	}
+}
+
+func TestAppendInstructionPreservesExistingBytes(t *testing.T) {
+	prefix := []byte{1, 2, 3}
+	got := AppendInstruction(prefix, OpConstant, 300)
+	want := append([]byte{1, 2, 3}, Make(OpConstant, 300)...)
+	if string(got) != string(want) {
+		t.Fatalf("append result = %v, want %v", got, want)
+	}
+}
+
+func TestAppendInstructionInvalidOpcode(t *testing.T) {
+	prefix := []byte{1, 2}
+	got := AppendInstruction(prefix, Opcode(255))
+	if string(got) != string(prefix) {
+		t.Fatalf("invalid opcode changed destination: got %v, want %v", got, prefix)
+	}
+}
