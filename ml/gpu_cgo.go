@@ -9,7 +9,7 @@ import (
 )
 
 // newGPUEngine builds the WebGPU autodiff backend. Compiled in for cgo,
-// non-static builds, so static and wasm builds stay pure Go.
+// non-static builds, so static builds stay pure Go.
 func newGPUEngine() (tensor.Backend, error) {
 	be, err := webgpu.New()
 	if err != nil {

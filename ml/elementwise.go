@@ -37,6 +37,10 @@ type elementwiseChain struct {
 	inputs  []int // graph value ids of the leaves, by chain-local index
 	steps   []elementwiseOp
 	outSlot int
+
+	stepsCached []tensor.ElementwiseStep
+	outShapeVal tensor.Shape
+	outDTypeVal tensor.DataType
 }
 
 // elementwiseOps reports whether an op is fusible elementwise. Comparisons are
@@ -220,6 +224,7 @@ func (g *Graph) chainFrom(members []int, root int) (*elementwiseChain, bool) {
 		return nil, false
 	}
 	chain.outSlot = outSlot
+	chain.cacheBackendForm()
 	return chain, true
 }
 
@@ -258,9 +263,17 @@ type elementwiseBackend = tensor.ElementwiseChainBackend
 
 // runElementwise runs a fused chain: one kernel when the backend has one,
 // otherwise the original per-op sequence, so correctness never depends on it.
-func runElementwise(be tensor.Backend, n *graphNode, slots []*tensor.RawTensor) *tensor.RawTensor {
+func runElementwise(be tensor.Backend, n *graphNode, slots []*tensor.RawTensor, scratch *[]*tensor.RawTensor) *tensor.RawTensor {
 	chain := n.chain
-	inputs := make([]*tensor.RawTensor, len(chain.inputs))
+	var inputs []*tensor.RawTensor
+	if scratch != nil && cap(*scratch) >= len(chain.inputs) {
+		inputs = (*scratch)[:len(chain.inputs)]
+	} else {
+		inputs = make([]*tensor.RawTensor, len(chain.inputs))
+		if scratch != nil {
+			*scratch = inputs
+		}
+	}
 	for i, vid := range chain.inputs {
 		inputs[i] = slots[vid]
 	}
@@ -290,8 +303,16 @@ func toFloat32(v any) float32 {
 	}
 }
 
-// backendSteps converts the chain to the backend-facing step form.
+// backendSteps returns the chain in the backend-facing step form, cached at
+// fusion time so replay does not rebuild the slice on every call.
 func (c *elementwiseChain) backendSteps() []tensor.ElementwiseStep {
+	if c.stepsCached == nil {
+		c.cacheBackendForm()
+	}
+	return c.stepsCached
+}
+
+func (c *elementwiseChain) cacheBackendForm() {
 	steps := make([]tensor.ElementwiseStep, len(c.steps))
 	for i, s := range c.steps {
 		steps[i] = tensor.ElementwiseStep{
@@ -308,14 +329,14 @@ func (c *elementwiseChain) backendSteps() []tensor.ElementwiseStep {
 			steps[i].Max = v
 		}
 	}
-	return steps
+	c.stepsCached = steps
+	out := c.steps[c.outSlot-len(c.inputs)]
+	c.outShapeVal = out.shape
+	c.outDTypeVal = out.dtype
 }
 
-// outStep returns the step index backing the chain's output slot.
-func (c *elementwiseChain) outStep() int { return c.outSlot - len(c.inputs) }
-
-func (c *elementwiseChain) outShape() tensor.Shape    { return c.steps[c.outStep()].shape }
-func (c *elementwiseChain) OutDType() tensor.DataType { return c.steps[c.outStep()].dtype }
+func (c *elementwiseChain) outShape() tensor.Shape    { return c.outShapeVal }
+func (c *elementwiseChain) OutDType() tensor.DataType { return c.outDTypeVal }
 
 // runEager executes the chain with the individual backend ops.
 func (c *elementwiseChain) runEager(be tensor.Backend, inputs []*tensor.RawTensor) *tensor.RawTensor {

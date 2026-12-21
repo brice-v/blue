@@ -1,10 +1,9 @@
 package ml
 
 import (
+	"blue/borncgo/tensor"
 	"math"
 	"testing"
-
-	"blue/borncgo/tensor"
 )
 
 func mustTensor(t *testing.T, data []float32, shape []int) *Tensor {
@@ -232,5 +231,96 @@ func TestFuseMatMulBiasRewrite(t *testing.T) {
 	got := wrapRaw(x.be, raw).ContiguousData()
 	if !closeData(want.ContiguousData(), got) {
 		t.Fatalf("fused rewrite differs from eager:\n want %v\n got  %v", want.ContiguousData(), got)
+	}
+}
+func testCompiledGraph(x *Tensor) *Graph {
+	g := &Graph{device: tensor.CPU}
+	g.input = 0
+	g.values = append(g.values, graphValue{
+		shape:  tensor.Shape(x.Shape()),
+		dtype:  x.DType(),
+		device: tensor.CPU,
+		node:   -1,
+		input:  true,
+	})
+	out := len(g.values)
+	g.values = append(g.values, graphValue{
+		shape:  tensor.Shape(x.Shape()),
+		dtype:  x.DType(),
+		device: tensor.CPU,
+		node:   0,
+	})
+	g.nodes = append(g.nodes, graphNode{op: "relu", ins: []int{0}, out: out})
+	g.output = out
+	return g
+}
+
+func TestCompiledCacheEvictsBackwardsWithPlans(t *testing.T) {
+	c := NewCompiled()
+	x0 := mustTensor(t, []float32{1}, []int{1})
+	g := testCompiledGraph(x0)
+	c.Install(x0, g)
+	if bp := c.BackwardPlan(x0); bp == nil {
+		t.Fatal("expected a backward plan for the first signature")
+	}
+	if len(c.plans) != 1 || len(c.backwards) != 1 {
+		t.Fatalf("unexpected initial cache sizes: plans=%d backwards=%d", len(c.plans), len(c.backwards))
+	}
+
+	var inputs []*Tensor
+	for i := 2; i <= maxCompiledPlans; i++ {
+		x := mustTensor(t, make([]float32, i), []int{i})
+		inputs = append(inputs, x)
+		c.Install(x, g)
+	}
+	if len(c.plans) != maxCompiledPlans || len(c.backwards) != 1 || c.orderLen != maxCompiledPlans {
+		t.Fatalf("unexpected cache sizes before eviction: plans=%d backwards=%d order=%d",
+			len(c.plans), len(c.backwards), c.orderLen)
+	}
+
+	overflow := mustTensor(t, make([]float32, maxCompiledPlans+1), []int{maxCompiledPlans + 1})
+	c.Install(overflow, g)
+	if len(c.plans) != maxCompiledPlans || c.orderLen != maxCompiledPlans {
+		t.Fatalf("cache exceeded bound: plans=%d order=%d", len(c.plans), c.orderLen)
+	}
+	sig0 := signature(x0)
+	if _, ok := c.plans[sig0]; ok {
+		t.Fatal("oldest forward plan was not evicted")
+	}
+	if _, ok := c.backwards[sig0]; ok {
+		t.Fatal("evicted forward plan's backward plan was retained")
+	}
+
+	for _, x := range append(inputs, overflow) {
+		if c.Plan(x) != nil {
+			if bp := c.BackwardPlan(x); bp == nil {
+				t.Fatalf("expected backward plan for %s", signature(x))
+			}
+		}
+	}
+	if len(c.backwards) != maxCompiledPlans {
+		t.Fatalf("expected %d cached backwards, got %d", maxCompiledPlans, len(c.backwards))
+	}
+
+	oldest := inputs[0]
+	oldestSig := signature(oldest)
+	next := mustTensor(t, make([]float32, maxCompiledPlans+2), []int{maxCompiledPlans + 2})
+	c.Install(next, g)
+	if _, ok := c.plans[oldestSig]; ok {
+		t.Fatal("expected oldest retained plan to be evicted")
+	}
+	if _, ok := c.backwards[oldestSig]; ok {
+		t.Fatal("expected oldest retained backward plan to be evicted")
+	}
+	if len(c.plans) != maxCompiledPlans || len(c.backwards) != maxCompiledPlans-1 {
+		t.Fatalf("cache not bounded after eviction: plans=%d backwards=%d", len(c.plans), len(c.backwards))
+	}
+	seen := make(map[string]bool)
+	for i := range maxCompiledPlans {
+		sig := c.order[(c.orderHead+i)%maxCompiledPlans]
+		if sig == "" || seen[sig] {
+			t.Fatalf("invalid order entry at %d: %q", i, sig)
+		}
+		seen[sig] = true
 	}
 }

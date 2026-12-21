@@ -1,6 +1,7 @@
 package ml
 
 import (
+	"bufio"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -20,7 +21,8 @@ type NamedTensor struct {
 
 const (
 	// stateMagic identifies a blue state archive: a named collection of tensors.
-	stateMagic = "BLUESTATE1"
+	stateMagic   = "BLUESTATE2"
+	stateMagicV1 = "BLUESTATE1"
 	// maxStateEntries bounds the number of tensors read from an untrusted
 	// archive before the output slice is allocated.
 	maxStateEntries = 1 << 16
@@ -38,8 +40,15 @@ func SaveState(entries []NamedTensor, path string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
-	return writeState(f, entries)
+	bw := bufio.NewWriterSize(f, 64<<10)
+	err = writeState(bw, entries)
+	if err == nil {
+		err = bw.Flush()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // LoadState reads a state archive written by SaveState. Tensors are loaded on
@@ -49,37 +58,35 @@ func LoadState(path string) ([]NamedTensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
-	return readState(f)
+	br := bufio.NewReaderSize(f, 64<<10)
+	out, err := readState(br)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return out, err
 }
 
 func writeState(w io.Writer, entries []NamedTensor) error {
-	if _, err := io.WriteString(w, stateMagic); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.LittleEndian, uint32(len(entries))); err != nil {
+	head := make([]byte, 0, len(stateMagic)+4)
+	head = append(head, stateMagic...)
+	head = binary.LittleEndian.AppendUint32(head, uint32(len(entries)))
+	if err := writeAll(w, head); err != nil {
 		return err
 	}
 	for _, e := range entries {
-		if err := binary.Write(w, binary.LittleEndian, uint32(len(e.Name))); err != nil {
-			return err
-		}
-		if _, err := io.WriteString(w, e.Name); err != nil {
-			return err
-		}
-		if err := binary.Write(w, binary.LittleEndian, uint8(e.Tensor.DType())); err != nil {
-			return err
-		}
 		shape := e.Tensor.Shape()
-		if err := binary.Write(w, binary.LittleEndian, uint32(len(shape))); err != nil {
+		header := make([]byte, 0, 4+len(e.Name)+1+4+8*len(shape))
+		header = binary.LittleEndian.AppendUint32(header, uint32(len(e.Name)))
+		header = append(header, e.Name...)
+		header = append(header, uint8(e.Tensor.DType()))
+		header = binary.LittleEndian.AppendUint32(header, uint32(len(shape)))
+		for _, d := range shape {
+			header = binary.LittleEndian.AppendUint64(header, uint64(int64(d)))
+		}
+		if err := writeAll(w, header); err != nil {
 			return err
 		}
-		for _, d := range shape {
-			if err := binary.Write(w, binary.LittleEndian, int64(d)); err != nil {
-				return err
-			}
-		}
-		if err := binary.Write(w, binary.LittleEndian, e.Tensor.ContiguousData()); err != nil {
+		if err := writeRawTensorData(w, e.Tensor); err != nil {
 			return err
 		}
 	}
@@ -91,7 +98,8 @@ func readState(r io.Reader) ([]NamedTensor, error) {
 	if _, err := io.ReadFull(r, magic); err != nil {
 		return nil, err
 	}
-	if string(magic) != stateMagic {
+	version := string(magic)
+	if version != stateMagic && version != stateMagicV1 {
 		return nil, fmt.Errorf("load_state: not a blue state file")
 	}
 	var count uint32
@@ -137,13 +145,23 @@ func readState(r io.Reader) ([]NamedTensor, error) {
 		if err != nil {
 			return nil, err
 		}
-		data := make([]float32, total)
-		if err := binary.Read(r, binary.LittleEndian, data); err != nil {
-			return nil, err
-		}
-		t, err := NewTensor(data, shape, DType(dt), CPU)
-		if err != nil {
-			return nil, err
+		var t *Tensor
+		if version == stateMagicV1 {
+			data := make([]float32, total)
+			if total > 0 {
+				if err := binary.Read(r, binary.LittleEndian, data); err != nil {
+					return nil, err
+				}
+			}
+			t, err = NewTensor(data, shape, DType(dt), CPU)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			t, err = readRawTensorData(r, shape, total, DType(dt), CPU)
+			if err != nil {
+				return nil, err
+			}
 		}
 		out[i] = NamedTensor{Name: string(name), Tensor: t}
 	}

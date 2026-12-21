@@ -1,16 +1,20 @@
 package ml
 
 import (
+	"bufio"
 	"encoding/binary"
 	"fmt"
 	"io"
 	"os"
+
+	"blue/borncgo/tensor"
 )
 
 const (
-	// Tensor file format: magic, dtype, rank, shape, element count, then float32
-	// elements in row-major order.
-	tensorMagic = "BLUETNSR1"
+	// Tensor file format: magic, dtype, rank, shape, then raw dtype elements in
+	// row-major order.
+	tensorMagic   = "BLUETNSR2"
+	tensorMagicV1 = "BLUETNSR1"
 	// maxTensorRank bounds the rank read from an untrusted file before the
 	// shape slice is allocated.
 	maxTensorRank = 32
@@ -45,8 +49,15 @@ func Save(t *Tensor, path string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = f.Close() }()
-	return writeTensor(f, t)
+	bw := bufio.NewWriterSize(f, 64<<10)
+	err = writeTensor(bw, t)
+	if err == nil {
+		err = bw.Flush()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // Load reads a tensor written by Save onto the given device.
@@ -55,31 +66,71 @@ func Load(path string, device Device) (*Tensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
-	return readTensor(f, device)
+	br := bufio.NewReaderSize(f, 64<<10)
+	t, err := readTensor(br, device)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return t, err
 }
 
 func writeTensor(w io.Writer, t *Tensor) error {
-	if _, err := io.WriteString(w, tensorMagic); err != nil {
-		return err
-	}
-	if err := binary.Write(w, binary.LittleEndian, uint8(t.DType())); err != nil {
-		return err
-	}
 	shape := t.Shape()
-	if err := binary.Write(w, binary.LittleEndian, uint32(len(shape))); err != nil {
+	buf := make([]byte, 0, len(tensorMagic)+1+4+8*len(shape))
+	buf = append(buf, tensorMagic...)
+	buf = append(buf, uint8(t.DType()))
+	buf = binary.LittleEndian.AppendUint32(buf, uint32(len(shape)))
+	for _, d := range shape {
+		buf = binary.LittleEndian.AppendUint64(buf, uint64(int64(d)))
+	}
+	if err := writeAll(w, buf); err != nil {
 		return err
 	}
-	for _, d := range shape {
-		if err := binary.Write(w, binary.LittleEndian, int64(d)); err != nil {
+	return writeRawTensorData(w, t)
+}
+
+func writeAll(w io.Writer, data []byte) error {
+	for len(data) > 0 {
+		n, err := w.Write(data)
+		if err != nil {
 			return err
 		}
-	}
-	data := t.ContiguousData()
-	if err := binary.Write(w, binary.LittleEndian, data); err != nil {
-		return err
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+		data = data[n:]
 	}
 	return nil
+}
+
+func writeRawTensorData(w io.Writer, t *Tensor) error {
+	raw := t.ContiguousRaw()
+	nbytes := t.Numel() * raw.DType().Size()
+	if nbytes == 0 {
+		return nil
+	}
+	return writeAll(w, raw.Data()[:nbytes])
+}
+
+func readRawTensorData(r io.Reader, shape []int, total int, dt DType, device Device) (*Tensor, error) {
+	if !validDType(dt) {
+		return nil, fmt.Errorf("load: unsupported dtype %s", dt)
+	}
+	be, err := backendFor(device)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := tensor.NewRaw(tensor.Shape(shape), tensor.DataType(dt), be.Device())
+	if err != nil {
+		return nil, err
+	}
+	if total > 0 {
+		nbytes := total * tensor.DataType(dt).Size()
+		if _, err := io.ReadFull(r, raw.Data()[:nbytes]); err != nil {
+			return nil, err
+		}
+	}
+	return wrapRaw(be, raw), nil
 }
 
 func readTensor(r io.Reader, device Device) (*Tensor, error) {
@@ -87,7 +138,8 @@ func readTensor(r io.Reader, device Device) (*Tensor, error) {
 	if _, err := io.ReadFull(r, magic); err != nil {
 		return nil, err
 	}
-	if string(magic) != tensorMagic {
+	version := string(magic)
+	if version != tensorMagic && version != tensorMagicV1 {
 		return nil, fmt.Errorf("load: not a blue tensor file")
 	}
 	var dt uint8
@@ -113,9 +165,14 @@ func readTensor(r io.Reader, device Device) (*Tensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	data := make([]float32, total)
-	if err := binary.Read(r, binary.LittleEndian, data); err != nil {
-		return nil, err
+	if version == tensorMagicV1 {
+		data := make([]float32, total)
+		if total > 0 {
+			if err := binary.Read(r, binary.LittleEndian, data); err != nil {
+				return nil, err
+			}
+		}
+		return NewTensor(data, shape, DType(dt), device)
 	}
-	return NewTensor(data, shape, DType(dt), device)
+	return readRawTensorData(r, shape, total, DType(dt), device)
 }

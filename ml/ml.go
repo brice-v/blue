@@ -85,6 +85,18 @@ func ParseDevice(s string) (Device, error) {
 // only shapes the PyTorch-facing surface.
 type bornTensor = tensor.Tensor[float32, tensor.Backend]
 
+// RawTensor is the engine's low-level tensor exposed to the object layer.
+type RawTensor = tensor.RawTensor
+
+func validDType(dt DType) bool {
+	switch dt {
+	case Float32, Float64, Int32, Int64, Uint8, Bool:
+		return true
+	default:
+		return false
+	}
+}
+
 var (
 	cpuEngine tensor.Backend
 	gpuEngine tensor.Backend
@@ -194,6 +206,9 @@ type Tensor struct {
 	// even though borncgo materializes the data behind them. nil means "use the
 	// raw strides". See Strides and Offset for the materialization caveat.
 	viewStrides []int
+
+	sigOnce sync.Once
+	sig     string
 }
 
 func wrap(t *bornTensor) *Tensor {
@@ -383,6 +398,59 @@ func liveLeaves() []*Tensor {
 		}
 	}
 	return out
+}
+
+func hasLiveTrackedLeaf() bool {
+	trackedMu.Lock()
+	defer trackedMu.Unlock()
+	for wp := range tracked {
+		if wp.Value() == nil {
+			delete(tracked, wp)
+		} else {
+			return true
+		}
+	}
+	return false
+}
+
+func needsGradient(a *Tensor) bool {
+	tp := tapeOf(a.be)
+	if tp == nil || !tp.IsRecording() {
+		return false
+	}
+	if a.requiresGrad {
+		return true
+	}
+	if !hasLiveTrackedLeaf() {
+		return false
+	}
+	trackedMu.Lock()
+	leaves := make(map[*RawTensor]struct{}, len(tracked))
+	for wp := range tracked {
+		if t := wp.Value(); t != nil {
+			leaves[t.t.Raw()] = struct{}{}
+		}
+	}
+	trackedMu.Unlock()
+	root := a.t.Raw()
+	if _, ok := leaves[root]; ok {
+		return true
+	}
+	reachable := map[*RawTensor]struct{}{root: {}}
+	ops := tp.Operations()
+	for _, op := range slices.Backward(ops) {
+
+		if _, ok := reachable[op.Output()]; !ok {
+			continue
+		}
+		for _, in := range op.Inputs() {
+			if _, ok := leaves[in]; ok {
+				return true
+			}
+			reachable[in] = struct{}{}
+		}
+	}
+	return false
 }
 
 // retained holds a weak reference to tensors that asked for a non-leaf gradient
@@ -630,6 +698,30 @@ func NewTensor(data []float32, shape []int, dtype DType, device Device) (out *Te
 	}
 }
 
+// NewTensorWithFill allocates a raw tensor of shape and dtype on device and
+// fills it in place, avoiding an intermediate typed slice and a second copy.
+func NewTensorWithFill(shape []int, dtype DType, device Device, fill func(*RawTensor)) (out *Tensor, err error) {
+	defer recoverAsError(&err)
+	be, err := backendFor(device)
+	if err != nil {
+		return nil, err
+	}
+	dt := dtype
+	if dt == Invalid {
+		dt = Float32
+	}
+	if !validDType(dt) {
+		return nil, fmt.Errorf("NewTensorWithFill: unsupported dtype %s", dtype)
+	}
+	out, err = buildRaw(shape, tensor.DataType(dt), be, fill)
+	if err != nil {
+		return nil, err
+	}
+	out.dtype = dt
+	out.device = device
+	return out, nil
+}
+
 func newFloat32Tensor(data []float32, shape []int, device Device) (*Tensor, error) {
 	be, err := backendFor(device)
 	if err != nil {
@@ -662,7 +754,17 @@ func (t *Tensor) To(device Device) (*Tensor, error) {
 	if t.device == device {
 		return t, nil
 	}
-	out, err := NewTensor(t.ContiguousData(), t.Shape(), t.dtype, device)
+	src := t.ContiguousRaw()
+	var srcBytes []byte
+	nbytes := t.Numel() * src.DType().Size()
+	if nbytes > 0 {
+		srcBytes = src.Data()[:nbytes]
+	}
+	out, err := NewTensorWithFill(t.Shape(), t.dtype, device, func(dst *RawTensor) {
+		if nbytes > 0 {
+			copy(dst.Data()[:nbytes], srcBytes)
+		}
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -780,61 +882,78 @@ func (v pval) raw() string {
 	}
 }
 
-// printElements reads the tensor's logical elements in row-major order. It
-// returns the values and whether the dtype is floating point.
-func (t *Tensor) printElements() ([]pval, bool) {
+type printReader struct {
+	shape      []int
+	row        []int
+	raw        *tensor.RawTensor
+	dtype      tensor.DataType
+	floating   bool
+	contiguous bool
+	baseOffset int
+	strides    []int
+	f32        []float32
+	f64        []float64
+	i32        []int32
+	i64        []int64
+	u8         []uint8
+	bl         []bool
+}
+
+func (t *Tensor) printReader() *printReader {
 	raw := t.t.Raw()
-	n := t.Numel()
-	out := make([]pval, n)
-
-	// A strided view is materialized to row-major float32 by ContiguousData;
-	// such views are float32 in practice, so the cast is lossless.
+	dt := raw.DType()
+	r := &printReader{shape: t.t.Shape(), raw: raw, dtype: dt, floating: dt == tensor.Float32 || dt == tensor.Float64}
 	if !t.isRawContiguous() {
-		data := t.ContiguousData()
-		for i, f := range data {
-			out[i] = pval{kind: pkFloat, f: float64(f)}
-		}
-		dt := raw.DType()
-		return out, dt == Float32 || dt == Float64
+		r.baseOffset = raw.Offset() / dt.Size()
+		r.strides = raw.Strides()
+		r.row = rowMajorStrides(r.shape)
+		return r
 	}
-
-	switch raw.DType() {
-	case Float64:
-		d := raw.AsFloat64()
-		for i, v := range d {
-			out[i] = pval{kind: pkFloat, f: v}
-		}
-		return out, true
-	case Int32:
-		d := raw.AsInt32()
-		for i, v := range d {
-			out[i] = pval{kind: pkInt, i: int64(v)}
-		}
-		return out, false
-	case Int64:
-		d := raw.AsInt64()
-		for i, v := range d {
-			out[i] = pval{kind: pkInt, i: v}
-		}
-		return out, false
-	case Uint8:
-		d := raw.AsUint8()
-		for i, v := range d {
-			out[i] = pval{kind: pkInt, i: int64(v)}
-		}
-		return out, false
-	case Bool:
-		d := raw.AsBool()
-		for i, v := range d {
-			out[i] = pval{kind: pkBool, b: v}
-		}
-		return out, false
+	r.contiguous = true
+	if t.Numel() == 0 {
+		return r
+	}
+	switch dt {
+	case tensor.Float64:
+		r.f64 = raw.AsFloat64()
+	case tensor.Int32:
+		r.i32 = raw.AsInt32()
+	case tensor.Int64:
+		r.i64 = raw.AsInt64()
+	case tensor.Uint8:
+		r.u8 = raw.AsUint8()
+	case tensor.Bool:
+		r.bl = raw.AsBool()
 	default:
-		d := raw.AsFloat32()
-		for i, v := range d {
-			out[i] = pval{kind: pkFloat, f: float64(v)}
+		r.f32 = raw.AsFloat32()
+	}
+	return r
+}
+
+func (r *printReader) at(flat int) pval {
+	if !r.contiguous {
+		rem := flat
+		src := 0
+		for i := range r.shape {
+			c := rem / r.row[i]
+			rem %= r.row[i]
+			src += c * r.strides[i]
 		}
-		return out, true
+		return pval{kind: pkFloat, f: float64(r.raw.Float32At(r.baseOffset + src))}
+	}
+	switch r.dtype {
+	case tensor.Float64:
+		return pval{kind: pkFloat, f: r.f64[flat]}
+	case tensor.Int32:
+		return pval{kind: pkInt, i: int64(r.i32[flat])}
+	case tensor.Int64:
+		return pval{kind: pkInt, i: r.i64[flat]}
+	case tensor.Uint8:
+		return pval{kind: pkInt, i: int64(r.u8[flat])}
+	case tensor.Bool:
+		return pval{kind: pkBool, b: r.bl[flat]}
+	default:
+		return pval{kind: pkFloat, f: float64(r.f32[flat])}
 	}
 }
 
@@ -930,16 +1049,13 @@ func (p *tensorPrinter) format(v pval) string {
 	return ret
 }
 
-// render formats a sub-tensor with the given dimensions and row-major elements.
-// indent is the column at which this sub-tensor's opening "[" sits, which fixes
-// where continuation lines are indented.
-func (p *tensorPrinter) render(shape []int, vals []pval, indent int, summarize bool) string {
+func (p *tensorPrinter) render(shape []int, r *printReader, offset, indent int, summarize bool) string {
 	dim := len(shape)
 	if dim == 0 {
-		return p.format(vals[0])
+		return p.format(r.at(offset))
 	}
 	if dim == 1 {
-		return p.renderVector(vals, indent, summarize)
+		return p.renderVector(r, offset, shape[0], indent, summarize)
 	}
 
 	rowSize := 1
@@ -947,7 +1063,7 @@ func (p *tensorPrinter) render(shape []int, vals []pval, indent int, summarize b
 		rowSize *= s
 	}
 	sliceAt := func(i int) string {
-		return p.render(shape[1:], vals[i*rowSize:(i+1)*rowSize], indent+1, summarize)
+		return p.render(shape[1:], r, offset+i*rowSize, indent+1, summarize)
 	}
 	var slices []string
 	if n := shape[0]; summarize && n > 2*printEdgeItems {
@@ -967,26 +1083,26 @@ func (p *tensorPrinter) render(shape []int, vals []pval, indent int, summarize b
 	return "[" + strings.Join(slices, sep) + "]"
 }
 
-func (p *tensorPrinter) renderVector(vals []pval, indent int, summarize bool) string {
+func (p *tensorPrinter) renderVector(r *printReader, offset, count, indent int, summarize bool) string {
 	elementLength := p.maxWidth + 2
 	elementsPerLine := max((printLineWidth-indent)/elementLength, 1)
 
-	n := len(vals)
+	n := count
 	var data []string
 	switch {
 	case summarize && printEdgeItems == 0:
 		data = []string{"..."}
 	case summarize && n > 2*printEdgeItems:
 		for i := range printEdgeItems {
-			data = append(data, p.format(vals[i]))
+			data = append(data, p.format(r.at(offset+i)))
 		}
 		data = append(data, " ...")
 		for i := n - printEdgeItems; i < n; i++ {
-			data = append(data, p.format(vals[i]))
+			data = append(data, p.format(r.at(offset+i)))
 		}
 	default:
-		for _, v := range vals {
-			data = append(data, p.format(v))
+		for i := range n {
+			data = append(data, p.format(r.at(offset+i)))
 		}
 	}
 
@@ -1001,12 +1117,12 @@ func (p *tensorPrinter) renderVector(vals []pval, indent int, summarize bool) st
 
 // summarizeValues returns the elements PyTorch would keep for a summarized
 // tensor: the first and last printEdgeItems along every dimension.
-func summarizeValues(shape []int, vals []pval) []pval {
-	out := make([]pval, 0, len(vals))
+func summarizeValues(shape []int, r *printReader) []pval {
+	var out []pval
 	var walk func(dim, offset int)
 	walk = func(dim, offset int) {
 		if dim == len(shape) {
-			out = append(out, vals[offset])
+			out = append(out, r.at(offset))
 			return
 		}
 		// Offset of the next element along dim in the row-major layout.
@@ -1035,27 +1151,33 @@ func summarizeValues(shape []int, vals []pval) []pval {
 // repr renders the tensor the way PyTorch's repr does.
 func (t *Tensor) repr() string {
 	shape := t.Shape()
-	vals, floating := t.printElements()
-	summarize := len(vals) > printThreshold
-	shown := vals
+	reader := t.printReader()
+	numel := t.Numel()
+	summarize := numel > printThreshold
+	var shown []pval
 	if summarize {
-		shown = summarizeValues(shape, vals)
+		shown = summarizeValues(shape, reader)
+	} else {
+		shown = make([]pval, numel)
+		for i := range shown {
+			shown[i] = reader.at(i)
+		}
 	}
-	p := newTensorPrinter(shown, floating)
+	p := newTensorPrinter(shown, reader.floating)
 
 	prefix := "tensor("
 	var tensorStr string
-	if len(vals) == 0 {
+	if numel == 0 {
 		tensorStr = "[]"
 	} else {
-		tensorStr = p.render(shape, vals, len(prefix), summarize)
+		tensorStr = p.render(shape, reader, 0, len(prefix), summarize)
 	}
 
 	var suffixes []string
 	if t.device != CPU {
 		suffixes = append(suffixes, "device='"+t.device.String()+"'")
 	}
-	if len(vals) == 0 && len(shape) != 1 {
+	if numel == 0 && len(shape) != 1 {
 		suffixes = append(suffixes, "size="+shapeString(shape))
 	}
 	if !isDefaultDType(t.dtype) {

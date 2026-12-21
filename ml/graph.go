@@ -71,6 +71,10 @@ type Graph struct {
 	device tensor.Device
 
 	fused int // nodes removed by the fusion pass, for diagnostics
+
+	liveNodes  []int
+	prepared   bool
+	invalidErr error
 }
 
 // Tracer is a borncgo tensor.Backend that records ops instead of running them.

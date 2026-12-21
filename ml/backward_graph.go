@@ -80,19 +80,24 @@ func BuildBackward(fg *Graph) (*backwardPlan, error) {
 		}
 	}
 
-	// Record the gradient of every forward value that receives one. Callers pick
-	// the parameter gradients they care about; for a model whose weights are
-	// bound parameters this is the weight set, and for a hand-built graph the
-	// weights are raw leaves that are also recorded here.
+	// Record the gradient of every bound parameter or raw leaf that receives one.
+	// Intermediates are not outputs an optimizer consumes, so keeping them would
+	// bloat the backward plan and force extra gradient materialization.
 	b.plan.paramGrads = map[int]int{}
 	for id := range fg.values {
-		if b.has(id) {
-			b.plan.paramGrads[id] = b.gradOf[id]
-			b.g.outputs = append(b.g.outputs, b.gradOf[id])
+		if !b.has(id) {
+			continue
 		}
+		v := &fg.values[id]
+		if v.param == nil && v.raw == nil {
+			continue
+		}
+		b.plan.paramGrads[id] = b.gradOf[id]
+		b.g.outputs = append(b.g.outputs, b.gradOf[id])
 	}
 	if b.has(fg.input) {
 		b.plan.inputGrad = b.gradOf[fg.input]
+		b.g.outputs = append(b.g.outputs, b.plan.inputGrad)
 	}
 	return b.plan, nil
 }
@@ -200,6 +205,17 @@ func (b *backwardBuilder) applyBackwardRule(n *graphNode) error {
 		b.backwardSigmoid(n, og)
 	case "mul_scalar":
 		b.backwardScalarMul(n, og)
+	case "add_scalar", "sub_scalar":
+		b.propagateToInput(n, 0, og)
+	case "div_scalar":
+		factor := float32(0)
+		if v := toFloat32(n.scalar); v != 0 {
+			factor = 1 / v
+		}
+		g := b.emit("mul_scalar", []int{og}, b.shapeOf(n.out), b.dtypeOf(n.out), func(nn *graphNode) { nn.scalar = factor })
+		b.propagateToInput(n, 0, g)
+	case "rsqrt":
+		b.backwardRsqrt(n, og)
 	case "neg":
 		b.backwardNeg(n, og)
 	case "reshape", "unsqueeze", "squeeze", "expand", "transpose":
@@ -343,6 +359,12 @@ func (b *backwardBuilder) backwardElementwise(n *graphNode, og int) error {
 				half := b.emit("mul_scalar", []int{y}, b.g.values[y].shape, b.g.values[y].dtype, func(nn *graphNode) { nn.scalar = float32(0.5) })
 				deriv = b.emit("div", []int{half, fwdVal(s.a)}, b.g.values[g].shape, b.g.values[g].dtype, nil)
 			}
+			add(s.a, b.emit("mul", []int{g, deriv}, b.g.values[g].shape, b.g.values[g].dtype, nil))
+		case "rsqrt":
+			y := fwdVal(slot)
+			y2 := b.emit("mul", []int{y, y}, b.g.values[y].shape, b.g.values[y].dtype, nil)
+			y3 := b.emit("mul", []int{y2, y}, b.g.values[y].shape, b.g.values[y].dtype, nil)
+			deriv := b.emit("mul_scalar", []int{y3}, b.g.values[y].shape, b.g.values[y].dtype, func(nn *graphNode) { nn.scalar = float32(-0.5) })
 			add(s.a, b.emit("mul", []int{g, deriv}, b.g.values[g].shape, b.g.values[g].dtype, nil))
 		case "abs", "sign", "cos", "sin", "erf", "silu", "clamp",
 			"greater", "lower", "greater_equal", "lower_equal", "equal", "not_equal", "cast":
@@ -575,6 +597,15 @@ func (b *backwardBuilder) backwardSqrt(n *graphNode, og int) {
 	// d/dx sqrt(x) = 1/(2 sqrt(x)) = 0.5 / output
 	half := b.emit("mul_scalar", []int{og}, b.shapeOf(n.out), b.dtypeOf(n.out), func(nn *graphNode) { nn.scalar = float32(0.5) })
 	g := b.emit("div", []int{half, b.leaf(n.out)}, b.shapeOf(n.out), b.dtypeOf(n.out), nil)
+	b.propagateToInput(n, 0, g)
+}
+
+func (b *backwardBuilder) backwardRsqrt(n *graphNode, og int) {
+	y := b.leaf(n.out)
+	y2 := b.emit("mul", []int{y, y}, b.shapeOf(n.out), b.dtypeOf(n.out), nil)
+	y3 := b.emit("mul", []int{y2, y}, b.shapeOf(n.out), b.dtypeOf(n.out), nil)
+	deriv := b.emit("mul_scalar", []int{y3}, b.shapeOf(n.out), b.dtypeOf(n.out), func(nn *graphNode) { nn.scalar = float32(-0.5) })
+	g := b.emit("mul", []int{og, deriv}, b.shapeOf(n.out), b.dtypeOf(n.out), nil)
 	b.propagateToInput(n, 0, g)
 }
 

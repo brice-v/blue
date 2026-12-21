@@ -118,28 +118,93 @@ func ClipGradNorm(bindings []OptimBinding, maxNorm float32) (float32, error) {
 	gradOf := func(b OptimBinding) *tensor.RawTensor {
 		return grads[b.Param.Tensor().Raw()]
 	}
+	// Norm and scaling run through backend ops under a paused tape so host
+	// gradients are not read back and the bookkeeping ops never pollute the
+	// next forward graph.
+	tp := tapeOf(be)
+	wasRecording := tp != nil && tp.IsRecording()
+	if wasRecording {
+		tp.StopRecording()
+	}
+	defer func() {
+		if wasRecording {
+			tp.StartRecording()
+		}
+	}()
 	var total float64
 	for _, b := range bindings {
-		if g := gradOf(b); g != nil {
-			for _, v := range g.AsFloat32() {
-				total += float64(v) * float64(v)
-			}
+		g := gradOf(b)
+		if g == nil {
+			continue
 		}
+		sq := be.Mul(g, g)
+		sumRaw := be.Sum(sq)
+		total += rawScalarFloat64(sumRaw)
 	}
 	norm := float32(math.Sqrt(total))
 	if norm == 0 || norm <= maxNorm {
 		return norm, nil
 	}
-	scale := maxNorm / norm
+	scale := float64(maxNorm / norm)
+	replacements := make(map[*tensor.RawTensor]*tensor.RawTensor, len(bindings))
 	for _, b := range bindings {
-		if g := gradOf(b); g != nil {
-			s := g.AsFloat32()
-			for i := range s {
-				s[i] *= scale
+		key := b.Param.Tensor().Raw()
+		g := grads[key]
+		if g == nil {
+			continue
+		}
+		scaled := be.MulScalar(g, scalarForDType(mlDTypeOf(g.DType()), scale))
+		grads[key] = scaled
+		replacements[g] = scaled
+	}
+	if len(replacements) > 0 {
+		for _, tt := range liveLeaves() {
+			if tt.grad == nil {
+				continue
+			}
+			if scaled, ok := replacements[tt.grad.t.Raw()]; ok {
+				tt.grad = wrapRaw(be, scaled)
+			}
+		}
+		for _, tt := range liveRetained() {
+			if tt.grad == nil {
+				continue
+			}
+			if scaled, ok := replacements[tt.grad.t.Raw()]; ok {
+				tt.grad = wrapRaw(be, scaled)
 			}
 		}
 	}
 	return norm, nil
+}
+
+func rawScalarFloat64(raw *tensor.RawTensor) float64 {
+	if raw == nil || raw.NumElements() == 0 {
+		return 0
+	}
+	switch raw.DType() {
+	case tensor.Float64:
+		return raw.AsFloat64()[0]
+	case tensor.Int32:
+		return float64(raw.AsInt32()[0])
+	case tensor.Int64:
+		return float64(raw.AsInt64()[0])
+	default:
+		return float64(raw.AsFloat32()[0])
+	}
+}
+
+func mlDTypeOf(dt tensor.DataType) DType {
+	switch dt {
+	case tensor.Float64:
+		return Float64
+	case tensor.Int32:
+		return Int32
+	case tensor.Int64:
+		return Int64
+	default:
+		return Float32
+	}
 }
 
 // LRSchedule computes a learning rate from a step, keeping scheduling as data

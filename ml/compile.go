@@ -23,6 +23,30 @@ func (g *Graph) Optimize() {
 	g.fused += g.fuseElementwise()
 	g.cse()
 	g.eliminateDead()
+	g.prepare()
+}
+
+// prepare caches the live node order and validates structural input ranges once
+// after optimisation so replay does not re-check them on every call.
+func (g *Graph) prepare() {
+	g.liveNodes = g.liveNodes[:0]
+	g.invalidErr = nil
+	for i := range g.nodes {
+		n := &g.nodes[i]
+		if n.dead {
+			continue
+		}
+		for _, in := range n.ins {
+			if in < 0 || in >= len(g.values) {
+				if g.invalidErr == nil {
+					g.invalidErr = fmt.Errorf("compile: op %q reads out-of-range value %d", n.op, in)
+				}
+				break
+			}
+		}
+		g.liveNodes = append(g.liveNodes, i)
+	}
+	g.prepared = true
 }
 
 // Stats reports the shape of the compiled graph.
@@ -42,11 +66,22 @@ func (g *Graph) Stats() string {
 func (g *Graph) Run(be tensor.Backend, input *tensor.RawTensor) (*tensor.RawTensor, error) {
 	// Shapes were baked in at capture time. Guard them rather than silently
 	// reusing a graph compiled for a different batch size.
+	if g.input < 0 || g.input >= len(g.values) {
+		return nil, fmt.Errorf("compile: graph has no valid input value")
+	}
 	in := g.values[g.input]
 	if !input.Shape().Equal(in.shape) {
 		return nil, fmt.Errorf("compile: graph captured for input shape %v, got %v", in.shape, input.Shape())
 	}
-	return g.RunWithLeaves(be, map[int]*tensor.RawTensor{g.input: input})
+	slots, err := g.replayInputSlots(be, input)
+	if err != nil {
+		return nil, err
+	}
+	out := slots[g.output]
+	if out == nil {
+		return nil, fmt.Errorf("compile: graph value %d was not produced", g.output)
+	}
+	return out, nil
 }
 
 // RunWithLeaves replays the graph with explicit bindings for its input slots.
@@ -69,6 +104,29 @@ func (g *Graph) RunWithLeavesOutput(be tensor.Backend, leaves map[int]*tensor.Ra
 	return out, nil
 }
 
+// replayInputSlots replays a single-input forward graph without allocating a
+// leaves map.
+func (g *Graph) replayInputSlots(be tensor.Backend, input *tensor.RawTensor) ([]*tensor.RawTensor, error) {
+	slots := make([]*tensor.RawTensor, len(g.values))
+	for i := range g.values {
+		v := &g.values[i]
+		switch {
+		case v.param != nil:
+			slots[i] = v.param.Tensor().Raw()
+		case v.raw != nil:
+			slots[i] = v.raw
+		}
+	}
+	if g.input < 0 || g.input >= len(slots) {
+		return nil, fmt.Errorf("compile: graph input %d is out of range", g.input)
+	}
+	slots[g.input] = input
+	if err := g.replayInto(be, slots); err != nil {
+		return nil, err
+	}
+	return slots, nil
+}
+
 // replaySlots runs the graph and returns every value slot, so callers (like a
 // backward replay) can read activations as well as the output.
 func (g *Graph) replaySlots(be tensor.Backend, leaves map[int]*tensor.RawTensor) ([]*tensor.RawTensor, error) {
@@ -76,8 +134,6 @@ func (g *Graph) replaySlots(be tensor.Backend, leaves map[int]*tensor.RawTensor)
 	for i := range g.values {
 		v := &g.values[i]
 		switch {
-		case v.input:
-			slots[i] = leaves[i]
 		case v.param != nil:
 			slots[i] = v.param.Tensor().Raw()
 		case v.raw != nil:
@@ -89,27 +145,35 @@ func (g *Graph) replaySlots(be tensor.Backend, leaves map[int]*tensor.RawTensor)
 			slots[i] = r
 		}
 	}
-	for i := range g.nodes {
-		n := &g.nodes[i]
-		if n.dead {
-			continue
-		}
-		for _, in := range n.ins {
-			if in < 0 || in >= len(slots) {
-				return nil, fmt.Errorf("compile: op %q reads out-of-range value %d", n.op, in)
-			}
-			if slots[in] == nil {
-				return nil, fmt.Errorf("compile: op %q reads unbound value %d", n.op, in)
-			}
-		}
-		if err := g.runNode(be, n, slots); err != nil {
-			return nil, err
-		}
+	if err := g.replayInto(be, slots); err != nil {
+		return nil, err
 	}
 	return slots, nil
 }
 
-func (g *Graph) runNode(be tensor.Backend, n *graphNode, slots []*tensor.RawTensor) error {
+func (g *Graph) replayInto(be tensor.Backend, slots []*tensor.RawTensor) error {
+	if !g.prepared {
+		g.prepare()
+	}
+	if g.invalidErr != nil {
+		return g.invalidErr
+	}
+	var scratch []*tensor.RawTensor
+	for _, idx := range g.liveNodes {
+		n := &g.nodes[idx]
+		for _, in := range n.ins {
+			if slots[in] == nil {
+				return fmt.Errorf("compile: op %q reads unbound value %d", n.op, in)
+			}
+		}
+		if err := g.runNode(be, n, slots, &scratch); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (g *Graph) runNode(be tensor.Backend, n *graphNode, slots []*tensor.RawTensor, scratch *[]*tensor.RawTensor) error {
 	in := func(i int) *tensor.RawTensor {
 		if i < 0 || i >= len(n.ins) {
 			return nil
@@ -221,7 +285,7 @@ func (g *Graph) runNode(be tensor.Backend, n *graphNode, slots []*tensor.RawTens
 	case "cast":
 		out = be.Cast(in(0), n.dtype)
 	case "elementwise":
-		out = runElementwise(be, n, slots)
+		out = runElementwise(be, n, slots, scratch)
 	default:
 		return fmt.Errorf("compile: cannot replay unknown op %q", n.op)
 	}

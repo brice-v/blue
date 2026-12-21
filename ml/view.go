@@ -91,6 +91,54 @@ func (t *Tensor) stridedData() []float32 {
 	return out
 }
 
+// ContiguousRaw returns a row-major contiguous raw tensor with the tensor's
+// dtype. A contiguous tensor's own raw buffer is returned without copying; a
+// strided view is materialized into a fresh buffer. Callers must treat the
+// result as read-only.
+func (t *Tensor) ContiguousRaw() *tensor.RawTensor {
+	raw := t.t.Raw()
+	if t.isRawContiguous() {
+		return raw
+	}
+	out, err := tensor.NewRaw(t.t.Shape(), raw.DType(), raw.Device())
+	if err != nil {
+		return raw
+	}
+	t.copyLogicalBytes(out)
+	return out
+}
+
+func (t *Tensor) copyLogicalBytes(dst *tensor.RawTensor) {
+	raw := t.t.Raw()
+	shape := t.t.Shape()
+	n := t.Numel()
+	if n == 0 {
+		return
+	}
+	size := raw.DType().Size()
+	_ = raw.Data()
+	base := raw
+	if raw.Offset() != 0 {
+		base = raw.ViewAs(shape, raw.Strides(), 0)
+	}
+	src := base.Data()
+	out := dst.Data()
+	offset := raw.Offset() / size
+	strides := raw.Strides()
+	row := rowMajorStrides(shape)
+	for flat := range n {
+		rem := flat
+		srcIdx := offset
+		for i := range shape {
+			c := rem / row[i]
+			rem %= row[i]
+			srcIdx += c * strides[i]
+		}
+		off := srcIdx * size
+		copy(out[flat*size:(flat+1)*size], src[off:off+size])
+	}
+}
+
 func rowMajorStrides(shape []int) []int {
 	out := make([]int, len(shape))
 	acc := 1

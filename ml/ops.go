@@ -2,6 +2,7 @@ package ml
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"blue/borncgo/tensor"
@@ -122,7 +123,7 @@ func Pow(a, b *Tensor) (out *Tensor, err error) {
 	}
 	// General case needs log(a). borncgo's Log panics on non-positive input, so
 	// reject it rather than crash.
-	if minFloat(a.ContiguousData()) <= 0 {
+	if minFloatRaw(a.ContiguousRaw()) <= 0 {
 		return nil, fmt.Errorf("pow: a non-integer exponent with a non-positive base is unsupported")
 	}
 	m := b.t.Mul(a.t.Log())
@@ -130,33 +131,154 @@ func Pow(a, b *Tensor) (out *Tensor, err error) {
 }
 
 // uniformIntExponent reports whether every element of b is the same
-// non-negative integer.
+// non-negative integer, reading the contiguous raw buffer without materialising
+// a converted float32 slice.
 func uniformIntExponent(b *Tensor) (int, bool) {
-	data := b.ContiguousData()
-	if len(data) == 0 {
+	raw := b.ContiguousRaw()
+	n := raw.NumElements()
+	if n == 0 {
 		return 0, false
 	}
-	v := data[0]
-	if v < 0 || v != float32(int64(v)) {
-		return 0, false
-	}
-	for _, x := range data {
-		if x != v {
-			return 0, false
+	var first float32
+	check := func(i int, v float32) bool {
+		if i == 0 {
+			first = v
+			return v >= 0 && v == float32(int64(v))
 		}
+		return v == first
 	}
-	return int(v), true
+	switch raw.DType() {
+	case tensor.Float32:
+		data := raw.AsFloat32()
+		for i, v := range data {
+			if i == 0 && !check(i, v) {
+				return 0, false
+			}
+			if i > 0 && v != first {
+				return 0, false
+			}
+		}
+	case tensor.Float64:
+		data := raw.AsFloat64()
+		for i, v := range data {
+			fv := float32(v)
+			if i == 0 {
+				if !check(i, fv) {
+					return 0, false
+				}
+				continue
+			}
+			if fv != first {
+				return 0, false
+			}
+		}
+	case tensor.Int32:
+		data := raw.AsInt32()
+		for i, v := range data {
+			fv := float32(v)
+			if i == 0 {
+				if !check(i, fv) {
+					return 0, false
+				}
+				continue
+			}
+			if fv != first {
+				return 0, false
+			}
+		}
+	case tensor.Int64:
+		data := raw.AsInt64()
+		for i, v := range data {
+			fv := float32(v)
+			if i == 0 {
+				if !check(i, fv) {
+					return 0, false
+				}
+				continue
+			}
+			if fv != first {
+				return 0, false
+			}
+		}
+	case tensor.Uint8:
+		data := raw.AsUint8()
+		for i, v := range data {
+			fv := float32(v)
+			if i == 0 {
+				if !check(i, fv) {
+					return 0, false
+				}
+				continue
+			}
+			if fv != first {
+				return 0, false
+			}
+		}
+	case tensor.Bool:
+		data := raw.AsBool()
+		for i, v := range data {
+			fv := float32(0)
+			if v {
+				fv = 1
+			}
+			if i == 0 {
+				if !check(i, fv) {
+					return 0, false
+				}
+				continue
+			}
+			if fv != first {
+				return 0, false
+			}
+		}
+	default:
+		return 0, false
+	}
+	return int(first), true
 }
 
-func minFloat(data []float32) float32 {
-	if len(data) == 0 {
+func minFloatRaw(raw *tensor.RawTensor) float32 {
+	n := raw.NumElements()
+	if n == 0 {
 		return 0
 	}
-	m := data[0]
-	for _, v := range data {
+	m := float32(math.MaxFloat32)
+	update := func(v float32) {
 		if v < m {
 			m = v
 		}
+	}
+	switch raw.DType() {
+	case tensor.Float32:
+		for _, v := range raw.AsFloat32() {
+			update(v)
+		}
+	case tensor.Float64:
+		for _, v := range raw.AsFloat64() {
+			update(float32(v))
+		}
+	case tensor.Int32:
+		for _, v := range raw.AsInt32() {
+			update(float32(v))
+		}
+	case tensor.Int64:
+		for _, v := range raw.AsInt64() {
+			update(float32(v))
+		}
+	case tensor.Uint8:
+		for _, v := range raw.AsUint8() {
+			update(float32(v))
+		}
+	case tensor.Bool:
+		for _, v := range raw.AsBool() {
+			if v {
+				update(1)
+			} else {
+				update(0)
+			}
+		}
+	default:
+		return 0
 	}
 	return m
 }
@@ -239,6 +361,31 @@ func Sqrt(a *Tensor) (out *Tensor, err error) {
 	return wrap(a.contig().t.Sqrt()), nil
 }
 
+func Rsqrt(a *Tensor) (out *Tensor, err error) {
+	defer recoverAsError(&err)
+	a = a.contig()
+	return wrapRaw(a.be, a.be.Rsqrt(a.t.Raw())), nil
+}
+
+func AddScalar(a *Tensor, v float64) (out *Tensor, err error) {
+	defer recoverAsError(&err)
+	a = a.contig()
+	return wrapRaw(a.be, a.be.AddScalar(a.t.Raw(), scalarForDType(a.dtype, v))), nil
+}
+
+func scalarForDType(dtype DType, v float64) any {
+	switch dtype {
+	case Float64:
+		return v
+	case Int32:
+		return int32(v)
+	case Int64:
+		return int64(v)
+	default:
+		return float32(v)
+	}
+}
+
 func Abs(a *Tensor) (out *Tensor, err error) {
 	defer recoverAsError(&err)
 	return wrap(a.contig().t.Abs()), nil
@@ -265,6 +412,152 @@ func Tanh(a *Tensor) (out *Tensor, err error) {
 func Softmax(a *Tensor, dim int) (out *Tensor, err error) {
 	defer recoverAsError(&err)
 	return wrap(a.contig().t.Softmax(dim)), nil
+}
+
+const dropoutChunkSize = 4096
+
+func dropoutNeedsMask(a *Tensor) bool {
+	return needsGradient(a)
+}
+
+func Dropout(a *Tensor, p float64, training bool) (out *Tensor, err error) {
+	defer recoverAsError(&err)
+	if !training || p <= 0 {
+		return a, nil
+	}
+	if p > 1 {
+		return nil, fmt.Errorf("dropout: p must be in [0, 1], got %v", p)
+	}
+	if a.dtype == Bool {
+		return nil, fmt.Errorf("dropout: unsupported dtype %s", a.dtype)
+	}
+	if a.dtype != Float32 && a.dtype != Float64 {
+		a, err = a.Cast(Float32)
+		if err != nil {
+			return nil, err
+		}
+	}
+	a = a.contig()
+	if p == 1 {
+		if dropoutNeedsMask(a) {
+			mask, merr := NewTensorWithFill(a.Shape(), a.dtype, a.Device(), func(raw *tensor.RawTensor) {
+				fillDropoutZero(raw)
+			})
+			if merr != nil {
+				return nil, merr
+			}
+			return Mul(a, mask)
+		}
+		return NewTensorWithFill(a.Shape(), a.dtype, a.Device(), nil)
+	}
+	p32 := float32(p)
+	divisor := 1.0 - p
+	if dropoutNeedsMask(a) {
+		mask, merr := NewTensorWithFill(a.Shape(), a.dtype, a.Device(), func(raw *tensor.RawTensor) {
+			fillDropoutMask(raw, p32, divisor, a.be)
+		})
+		if merr != nil {
+			return nil, merr
+		}
+		return Mul(a, mask)
+	}
+	src := a.ContiguousRaw()
+	return NewTensorWithFill(a.Shape(), a.dtype, a.Device(), func(raw *tensor.RawTensor) {
+		fillDropoutOutput(raw, src, p32, divisor, a.be)
+	})
+}
+
+func fillDropoutZero(raw *tensor.RawTensor) {
+	if raw.NumElements() == 0 {
+		return
+	}
+	switch raw.DType() {
+	case tensor.Float32:
+		s := raw.AsFloat32()
+		clear(s)
+	case tensor.Float64:
+		s := raw.AsFloat64()
+		clear(s)
+	}
+}
+
+func fillDropoutMask(raw *tensor.RawTensor, p float32, divisor float64, be tensor.Backend) {
+	n := raw.NumElements()
+	if n == 0 {
+		return
+	}
+	var f32 []float32
+	var f64 []float64
+	switch raw.DType() {
+	case tensor.Float32:
+		f32 = raw.AsFloat32()
+	case tensor.Float64:
+		f64 = raw.AsFloat64()
+	default:
+		return
+	}
+	scale32 := float32(1 / divisor)
+	for off := 0; off < n; off += dropoutChunkSize {
+		size := min(dropoutChunkSize, n-off)
+		chunk := tensor.Rand[float32](tensor.Shape{size}, be).Raw().AsFloat32()
+		for j, r := range chunk {
+			keep := r > p
+			idx := off + j
+			if f32 != nil {
+				if keep {
+					f32[idx] = scale32
+				} else {
+					f32[idx] = 0
+				}
+			} else {
+				if keep {
+					f64[idx] = 1 / divisor
+				} else {
+					f64[idx] = 0
+				}
+			}
+		}
+	}
+}
+
+func fillDropoutOutput(raw, src *tensor.RawTensor, p float32, divisor float64, be tensor.Backend) {
+	n := raw.NumElements()
+	if n == 0 {
+		return
+	}
+	switch raw.DType() {
+	case tensor.Float32:
+		dst := raw.AsFloat32()
+		data := src.AsFloat32()
+		div := float32(divisor)
+		for off := 0; off < n; off += dropoutChunkSize {
+			size := min(dropoutChunkSize, n-off)
+			chunk := tensor.Rand[float32](tensor.Shape{size}, be).Raw().AsFloat32()
+			for j, r := range chunk {
+				idx := off + j
+				if r > p {
+					dst[idx] = data[idx] / div
+				} else {
+					dst[idx] = 0
+				}
+			}
+		}
+	case tensor.Float64:
+		dst := raw.AsFloat64()
+		data := src.AsFloat64()
+		for off := 0; off < n; off += dropoutChunkSize {
+			size := min(dropoutChunkSize, n-off)
+			chunk := tensor.Rand[float32](tensor.Shape{size}, be).Raw().AsFloat32()
+			for j, r := range chunk {
+				idx := off + j
+				if r > p {
+					dst[idx] = data[idx] / divisor
+				} else {
+					dst[idx] = 0
+				}
+			}
+		}
+	}
 }
 
 // Comparisons promote to a common dtype, then return borncgo bool tensors, so
@@ -318,33 +611,144 @@ func Le(a, b *Tensor) (*Tensor, error) {
 
 // Sum reduces dims, or every dim when dims is nil. keepdim keeps reduced dims as 1.
 func Sum(a *Tensor, dims []int, keepdim bool) (*Tensor, error) {
-	return reduce(a, dims, keepdim, func(x *Tensor, d int) *Tensor {
-		return wrapRaw(x.be, x.be.SumDim(x.t.Raw(), d, keepdim))
-	})
+	return reduce(a, dims, keepdim, true)
 }
 
 // Mean is borncgo's MeanDim applied per dim.
 func Mean(a *Tensor, dims []int, keepdim bool) (*Tensor, error) {
-	return reduce(a, dims, keepdim, func(x *Tensor, d int) *Tensor {
-		return wrapRaw(x.be, x.be.MeanDim(x.t.Raw(), d, keepdim))
-	})
+	return reduce(a, dims, keepdim, false)
 }
 
-func reduce(a *Tensor, dims []int, keepdim bool, f func(*Tensor, int) *Tensor) (out *Tensor, err error) {
+func reduce(a *Tensor, dims []int, keepdim bool, isSum bool) (out *Tensor, err error) {
 	defer recoverAsError(&err)
 	x := asFloat(a)
-	ds, err := normalizeDims(x.Shape(), dims)
+	shape := x.Shape()
+	ds, err := normalizeDims(shape, dims)
 	if err != nil {
 		return nil, err
 	}
 	if len(ds) == 0 {
 		return x.Clone(), nil
 	}
-	out = x
-	for _, d := range descendingDims(ds) {
-		out = f(out, d)
+	// Collapse a set of dims to unique indices; duplicate dims are reduced once.
+	selected := make(map[int]bool, len(ds))
+	for _, d := range ds {
+		selected[d] = true
 	}
-	return out, nil
+	apply := func(cur *Tensor, d int, keep bool) *Tensor {
+		if isSum {
+			return wrapRaw(cur.be, cur.be.SumDim(cur.t.Raw(), d, keep))
+		}
+		return wrapRaw(cur.be, cur.be.MeanDim(cur.t.Raw(), d, keep))
+	}
+
+	if len(selected) == len(shape) && len(shape) > 0 {
+		canSkipTape := !isRecordingBackend(x.be) || !hasLiveTrackedLeaf()
+		if canSkipTape && !isTracerBackend(x.be) && x.Numel() > 0 {
+			var cur *Tensor
+			if isSum {
+				cur = wrapRaw(x.be, x.be.Sum(x.t.Raw()))
+			} else {
+				scale := 1 / float64(x.Numel())
+				cur = wrapRaw(x.be, x.be.MulScalar(x.be.Sum(x.t.Raw()), scalarForDType(x.dtype, scale)))
+			}
+			if keepdim {
+				ones := make(tensor.Shape, len(shape))
+				for i := range ones {
+					ones[i] = 1
+				}
+				cur = wrapRaw(cur.be, cur.be.Reshape(cur.t.Raw(), ones))
+			}
+			return cur, nil
+		}
+		cur := x
+		for _, d := range descendingDims(ds) {
+			cur = apply(cur, d, keepdim)
+		}
+		return cur, nil
+	}
+
+	collapsedShape, reduced := collapseReductionDims(shape, selected)
+	cur := x
+	reshaped := len(collapsedShape) != len(shape)
+	if reshaped {
+		for i := range collapsedShape {
+			if collapsedShape[i] != shape[i] {
+				reshaped = true
+				break
+			}
+		}
+	}
+	if reshaped {
+		cur = wrapRaw(cur.be, cur.be.Reshape(cur.t.Raw(), collapsedShape))
+	}
+	useKeep := keepdim || reshaped || len(reduced) > 1
+	for _, d := range descendingDims(reduced) {
+		cur = apply(cur, d, useKeep)
+	}
+	if reshaped || (len(reduced) > 1 && !keepdim) {
+		expected := reductionResultShape(shape, selected, keepdim)
+		if !slices.Equal(expected, []int(cur.Shape())) {
+			cur = wrapRaw(cur.be, cur.be.Reshape(cur.t.Raw(), expected))
+		}
+	}
+	return cur, nil
+}
+
+func isTracerBackend(be tensor.Backend) bool {
+	_, ok := be.(*Tracer)
+	return ok
+}
+
+func isRecordingBackend(be tensor.Backend) bool {
+	tp := tapeOf(be)
+	return tp != nil && tp.IsRecording()
+}
+
+func collapseReductionDims(shape []int, selected map[int]bool) (tensor.Shape, []int) {
+	out := make(tensor.Shape, 0, len(shape))
+	reduced := make([]int, 0, len(selected))
+	var runReduced bool
+	var runSize int
+	for i, s := range shape {
+		isReduced := selected[i]
+		if i == 0 {
+			runReduced = isReduced
+			runSize = s
+			continue
+		}
+		if isReduced == runReduced {
+			runSize *= s
+			continue
+		}
+		if runReduced {
+			reduced = append(reduced, len(out))
+		}
+		out = append(out, runSize)
+		runReduced = isReduced
+		runSize = s
+	}
+	if len(shape) > 0 {
+		if runReduced {
+			reduced = append(reduced, len(out))
+		}
+		out = append(out, runSize)
+	}
+	return out, reduced
+}
+
+func reductionResultShape(shape []int, selected map[int]bool, keepdim bool) tensor.Shape {
+	out := make(tensor.Shape, 0, len(shape))
+	for i, s := range shape {
+		if selected[i] {
+			if keepdim {
+				out = append(out, 1)
+			}
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
 }
 
 // Max/Min are computed on the host because borncgo has no max reduction.
@@ -661,7 +1065,57 @@ func IndexSelect(a *Tensor, dim int, index *Tensor) (*Tensor, error) {
 
 // MaskedFill replaces elements where mask is true with value, matching
 // torch.Tensor.masked_fill.
-func MaskedFill(a *Tensor, mask *Tensor, value float32) (*Tensor, error) {
+func MaskedFill(a *Tensor, mask *Tensor, value float32) (out *Tensor, err error) {
+	if a.device == CPU && a.dtype == Float32 && !isRecordingBackend(a.be) && !isTracerBackend(a.be) && slices.Equal(a.Shape(), mask.Shape()) {
+		defer recoverAsError(&err)
+		src := a.contig()
+		cond := mask.contig()
+		dst, ferr := tensor.NewRaw(tensor.Shape(a.Shape()), tensor.Float32, a.be.Device())
+		if ferr != nil {
+			return nil, ferr
+		}
+		outData := dst.AsFloat32()
+		copy(outData, src.Raw().AsFloat32())
+		switch cond.dtype {
+		case Bool:
+			for i, on := range cond.Raw().AsBool() {
+				if on {
+					outData[i] = value
+				}
+			}
+		case Float32:
+			for i, v := range cond.Raw().AsFloat32() {
+				if v != 0 {
+					outData[i] = value
+				}
+			}
+		case Float64:
+			for i, v := range cond.Raw().AsFloat64() {
+				if v != 0 {
+					outData[i] = value
+				}
+			}
+		case Int32:
+			for i, v := range cond.Raw().AsInt32() {
+				if v != 0 {
+					outData[i] = value
+				}
+			}
+		case Int64:
+			for i, v := range cond.Raw().AsInt64() {
+				if v != 0 {
+					outData[i] = value
+				}
+			}
+		case Uint8:
+			for i, v := range cond.Raw().AsUint8() {
+				if v != 0 {
+					outData[i] = value
+				}
+			}
+		}
+		return wrapRaw(a.be, dst), nil
+	}
 	fill := tensor.Full[float32](tensor.Shape(a.Shape()), value, a.be)
 	return Where(mask, wrap(fill), a)
 }

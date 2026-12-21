@@ -6,6 +6,37 @@ import (
 	"blue/borncgo/tensor"
 )
 
+type crossEntropyOpBackend interface {
+	CrossEntropy(logits, targets *tensor.RawTensor) *tensor.RawTensor
+}
+
+// crossEntropyBackend runs the backend's fused mean cross-entropy when it has
+// one. The engine's autodiff backend records a single CrossEntropyOp so the
+// backward stays a single formula instead of a chain of log-softmax ops.
+func crossEntropyBackend(logits, target *Tensor) (out *Tensor, used bool, err error) {
+	cb, ok := logits.be.(crossEntropyOpBackend)
+	if !ok {
+		return nil, false, nil
+	}
+	if logits.dtype != Float32 && logits.dtype != Float64 {
+		return nil, false, nil
+	}
+	func() {
+		defer recoverAsError(&err)
+		targetRaw := target.contig().Raw()
+		if targetRaw.DType() != tensor.Int32 {
+			targetRaw = logits.be.Cast(targetRaw, tensor.Int32)
+		}
+		raw := cb.CrossEntropy(logits.contig().Raw(), targetRaw)
+		if raw == nil {
+			err = fmt.Errorf("cross_entropy: backend produced no output")
+			return
+		}
+		out = wrapRaw(logits.be, raw)
+	}()
+	return out, true, err
+}
+
 // CrossEntropy is the mean cross-entropy over logits [batch, classes] and
 // integer targets [batch]. It is the default-reduction case of CrossEntropyWith,
 // so there is one implementation.
@@ -36,26 +67,120 @@ func CrossEntropyGrad(logits, target *Tensor) (*Tensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	// onehot(targets) as a constant tensor on logits' backend.
-	labels := target.ContiguousData()
-	oh := make([]float32, batch*classes)
-	for i := 0; i < batch && i < len(labels); i++ {
-		c := int(labels[i])
-		if c < 0 || c >= classes {
-			return nil, fmt.Errorf("cross_entropy_grad: target %d out of range for %d classes", c, classes)
+	raw := probs.Raw()
+	if logits.Device() == CPU {
+		if err := subtractTargetsCPU(raw, target, batch, classes); err != nil {
+			return nil, err
 		}
-		oh[i*classes+c] = 1
+	} else {
+		oneHot, err := oneHotForTargets(raw.DType(), logits.be.Device(), logits.be, target, classes)
+		if err != nil {
+			return nil, err
+		}
+		raw = logits.be.Sub(raw, oneHot)
 	}
-	ohT, err := tensor.FromSlice[float32](oh, tensor.Shape{batch, classes}, logits.be)
+	var scale any = float32(1) / float32(batch)
+	if raw.DType() == tensor.Float64 {
+		scale = 1 / float64(batch)
+	}
+	return wrapRaw(logits.be, logits.be.MulScalar(raw, scale)), nil
+}
+
+// subtractTargetsCPU subtracts one from each row's target column directly in
+// the probability buffer, avoiding a full host one-hot matrix and upload.
+func subtractTargetsCPU(probsRaw *tensor.RawTensor, target *Tensor, batch, classes int) error {
+	targetRaw := target.ContiguousRaw()
+	n := min(batch, targetRaw.NumElements())
+	subtract := func(i, c int) error {
+		if c < 0 || c >= classes {
+			return fmt.Errorf("cross_entropy_grad: target %d out of range for %d classes", c, classes)
+		}
+		idx := i*classes + c
+		switch probsRaw.DType() {
+		case tensor.Float32:
+			probsRaw.AsFloat32()[idx] -= 1
+		case tensor.Float64:
+			probsRaw.AsFloat64()[idx] -= 1
+		default:
+			return fmt.Errorf("cross_entropy_grad: unsupported logits dtype %s", probsRaw.DType())
+		}
+		return nil
+	}
+	switch targetRaw.DType() {
+	case tensor.Float32:
+		for i, v := range targetRaw.AsFloat32()[:n] {
+			if err := subtract(i, int(v)); err != nil {
+				return err
+			}
+		}
+	case tensor.Float64:
+		for i, v := range targetRaw.AsFloat64()[:n] {
+			if err := subtract(i, int(v)); err != nil {
+				return err
+			}
+		}
+	case tensor.Int32:
+		for i, v := range targetRaw.AsInt32()[:n] {
+			if err := subtract(i, int(v)); err != nil {
+				return err
+			}
+		}
+	case tensor.Int64:
+		for i, v := range targetRaw.AsInt64()[:n] {
+			if err := subtract(i, int(v)); err != nil {
+				return err
+			}
+		}
+	case tensor.Uint8:
+		for i, v := range targetRaw.AsUint8()[:n] {
+			if err := subtract(i, int(v)); err != nil {
+				return err
+			}
+		}
+	case tensor.Bool:
+		for i, v := range targetRaw.AsBool()[:n] {
+			c := 0
+			if v {
+				c = 1
+			}
+			if err := subtract(i, c); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("cross_entropy_grad: unsupported target dtype %s", targetRaw.DType())
+	}
+	return nil
+}
+
+// oneHotForTargets builds the target one-hot matrix on device by embedding rows
+// of an identity matrix, so only classes*classes scalars are initialised on the
+// host and the batch never crosses the bus.
+func oneHotForTargets(dtype tensor.DataType, device tensor.Device, be tensor.Backend, target *Tensor, classes int) (*tensor.RawTensor, error) {
+	identity, err := tensor.NewRaw(tensor.Shape{classes, classes}, dtype, device)
 	if err != nil {
 		return nil, err
 	}
-	diff, err := Sub(probs, wrap(ohT))
-	if err != nil {
-		return nil, err
+	switch dtype {
+	case tensor.Float32:
+		d := identity.AsFloat32()
+		for i := range classes {
+			d[i*classes+i] = 1
+		}
+	case tensor.Float64:
+		d := identity.AsFloat64()
+		for i := range classes {
+			d[i*classes+i] = 1
+		}
+	default:
+		return nil, fmt.Errorf("cross_entropy_grad: unsupported logits dtype %s", dtype)
 	}
-	scale := 1.0 / float32(batch)
-	return wrapRaw(logits.be, logits.be.MulScalar(diff.t.Raw(), scale)), nil
+	idx := target.ContiguousRaw()
+	if idx.DType() != tensor.Int32 {
+		idx = be.Cast(idx, tensor.Int32)
+	}
+	idx = be.Reshape(idx, tensor.Shape{idx.NumElements()})
+	return be.Embedding(identity, idx), nil
 }
 
 // MSE is composed from ops rather than borncgo's nn.MSELoss, because that loss
