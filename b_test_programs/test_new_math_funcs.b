@@ -32,3 +32,21 @@ var items = [10, 20, 30];
 var weights = [1.0, 1.0, 1.0];
 var chosen = math.weighted_choice(items, weights);
 println("weighted choice:", chosen);
+
+assert(math.max(2, 5) == 5);
+assert(math.max(2.0, 5) == 5.0);
+assert(math.max(2, 5.0) == 5.0);
+assert(math.min(2, 5) == 2);
+assert(math.min(2.5, 1.5) == 1.5);
+assert(math.abs(-7) == 7);
+assert(math.abs(-2.5) == 2.5);
+assert(math.sqrt(81) == 9.0);
+assert(math.sqrt(2.25) == 1.5);
+assert(math.sum([1, 2, 3, 4]) == 10);
+assert(math.sum([1.5, 2.0]) == 3.5);
+assert(math.sum([0u1, 0u2]) == 0u3);
+
+val big = 2 ** 100;
+assert(math.max(big, 5) == big);
+assert(math.abs(-big) == big);
+assert(math.sum([big, 1]) == big + 1);

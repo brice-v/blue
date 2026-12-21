@@ -87,57 +87,11 @@ val signum = _signum;
 val seed = _seed;
 val gauss = _gauss;
 val weighted_choice = _weighted_choice;
-
-fun max(x, y) {
-    ## `max` will return the max of the 2 numbers passed in
-    ##
-    ## max(x: num, y: num) -> num
-    if (x > y) {
-        x
-    } else {
-        y
-    }
-}
-
-fun min(x, y) {
-    ## `min` will return the min of the 2 numbers passed in
-    ##
-    ## min(x: num, y: num) -> num
-    if (x < y) {
-        x
-    } else {
-        y
-    }
-}
-
-fun abs(x) {
-    ## `abs` will return the absolute value of the number passed in
-    ##
-    ## abs(x: num) -> num
-    if (x < 0) {
-        x * -1
-    } else {
-        x
-    }
-}
-
-fun sqrt(x) {
-    ## `sqrt` will return the square root of the number passed in
-    ##
-    ## sqrt(x: num) -> num
-    x ** 0.5
-}
-
-fun sum(x) {
-    ## `sum` will add up all the numbers of the list passed in
-    ##
-    ## sum(x: list[num]) -> num
-    var _sum = 0;
-    for (i in x) {
-        _sum += i;
-    }
-    return _sum;
-}
+val max = _max;
+val min = _min;
+val abs = _abs;
+val sqrt = _sqrt;
+val sum = _sum;
 
 fun rand() {
     ## `rand` returns a random float between 0 and 1

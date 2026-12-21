@@ -1,7 +1,9 @@
 package object
 
 import (
+	"github.com/shopspring/decimal"
 	"math"
+	"math/big"
 	"strings"
 	"testing"
 )
@@ -293,7 +295,7 @@ func TestMathErrorPaths(t *testing.T) {
 		if _, ok := res.(*Error); !ok {
 			t.Errorf("%s() with no args should error, got %T %s", b.Name, res, res.Inspect())
 		}
-		if b.Name == "_inf" || b.Name == "_seed" {
+		if b.Name == "_inf" || b.Name == "_seed" || b.Name == "_abs" || b.Name == "_sqrt" {
 			continue
 		}
 		res = b.Fun(in(1))
@@ -388,5 +390,103 @@ func TestNewMathBuiltins(t *testing.T) {
 		if f.Value != sc.want {
 			t.Errorf("%s(%v) = %v, want %v", sc.name, sc.args, f.Value, sc.want)
 		}
+	}
+}
+func TestMathNativeNumericHelpers(t *testing.T) {
+	maxFn := mathBuiltinFn(t, "_max")
+	minFn := mathBuiltinFn(t, "_min")
+	absFn := mathBuiltinFn(t, "_abs")
+	sqrtFn := mathBuiltinFn(t, "_sqrt")
+	sumFn := mathBuiltinFn(t, "_sum")
+
+	if got := maxFn(in(3), in(9)).Inspect(); got != "9" {
+		t.Errorf("_max(3,9) = %s, want 9", got)
+	}
+	if got := maxFn(fl(3), fl(9)).Inspect(); got != "9.0" {
+		t.Errorf("_max(3.0,9.0) = %s, want 9.0", got)
+	}
+	if got := maxFn(in(3), fl(2.5)).Inspect(); got != "3" {
+		t.Errorf("_max(3,2.5) = %s, want 3", got)
+	}
+	if got := minFn(in(3), in(9)).Inspect(); got != "3" {
+		t.Errorf("_min(3,9) = %s, want 3", got)
+	}
+	if got := minFn(fl(3), fl(9)).Inspect(); got != "3.0" {
+		t.Errorf("_min(3.0,9.0) = %s, want 3.0", got)
+	}
+
+	bigA := &BigInteger{Value: big.NewInt(100)}
+	bigB := &BigInteger{Value: big.NewInt(200)}
+	if got := maxFn(bigA, bigB); got != bigB {
+		t.Errorf("_max(bigint,bigint) = %s, want bigB", got.Inspect())
+	}
+	bigFloat := &BigFloat{Value: decimal.RequireFromString("12.5")}
+	if got := maxFn(bigFloat, in(3)); got != bigFloat {
+		t.Errorf("_max(bigfloat,int) = %s, want bigfloat", got.Inspect())
+	}
+	uintObj := &UInteger{Value: 7}
+	if got := minFn(uintObj, &UInteger{Value: 9}); got != uintObj {
+		t.Errorf("_min(uint,uint) = %s, want uint 7", got.Inspect())
+	}
+
+	if got := absFn(in(-5)).Inspect(); got != "5" {
+		t.Errorf("_abs(-5) = %s, want 5", got)
+	}
+	if got := absFn(fl(-2.5)).Inspect(); got != "2.5" {
+		t.Errorf("_abs(-2.5) = %s, want 2.5", got)
+	}
+	if got := absFn(&BigInteger{Value: big.NewInt(-9)}).Inspect(); got != "9" {
+		t.Errorf("_abs(bigint(-9)) = %s, want 9", got)
+	}
+	if got := absFn(&BigFloat{Value: decimal.RequireFromString("-3.25")}).Inspect(); got != "3.25" {
+		t.Errorf("_abs(bigfloat(-3.25)) = %s, want 3.25", got)
+	}
+	if got := absFn(uintObj); got != uintObj {
+		t.Errorf("_abs(uint) should return original uint, got %s", got.Inspect())
+	}
+	if got := absFn(in(math.MinInt64)).Inspect(); got != "9223372036854775808" {
+		t.Errorf("_abs(min int) = %s, want big integer", got)
+	}
+
+	for _, v := range []float64{0, 1, 4, 2.25, 100} {
+		if got := sqrtFn(fl(v)).(*Float).Value; math.Abs(got-math.Sqrt(v)) > 1e-12 {
+			t.Errorf("_sqrt(%v) = %v, want %v", v, got, math.Sqrt(v))
+		}
+	}
+	if got := sqrtFn(in(100)).(*Float).Value; got != 10 {
+		t.Errorf("_sqrt(100) = %v, want 10.0", got)
+	}
+	if got := sqrtFn(&UInteger{Value: 16}).(*Float).Value; got != 4 {
+		t.Errorf("_sqrt(16u) = %v, want 4.0", got)
+	}
+	if got := sqrtFn(&BigFloat{Value: decimal.RequireFromString("9")}); got.Type() != BIG_FLOAT_OBJ {
+		t.Errorf("_sqrt(bigfloat) type = %s, want BIG_FLOAT", got.Type())
+	}
+
+	if got := sumFn(&List{Elements: intObjs(1, 2, 3, 4)}).Inspect(); got != "10" {
+		t.Errorf("_sum(ints) = %s, want 10", got)
+	}
+	if got := sumFn(&List{Elements: []Object{fl(1.5), fl(2.5)}}).Inspect(); got != "4.0" {
+		t.Errorf("_sum(floats) = %s, want 4.0", got)
+	}
+	if got := sumFn(&List{Elements: []Object{&UInteger{Value: 1}, &UInteger{Value: 2}}}).Inspect(); got != "3" {
+		t.Errorf("_sum(uints) = %s, want 3", got)
+	}
+	overflow := sumFn(&List{Elements: []Object{in(math.MaxInt64), in(1)}})
+	bi, ok := overflow.(*BigInteger)
+	if !ok || bi.Value.String() != "9223372036854775808" {
+		t.Errorf("_sum overflow = %T %s, want big integer", overflow, overflow.Inspect())
+	}
+	mixed := sumFn(&List{Elements: []Object{in(1), &BigInteger{Value: big.NewInt(2)}, &BigFloat{Value: decimal.NewFromInt(3)}}})
+	if mixed.Type() != BIG_FLOAT_OBJ || mixed.Inspect() != "6" {
+		t.Errorf("_sum mixed big = %s %s, want bigfloat 6", mixed.Type(), mixed.Inspect())
+	}
+	if got := sumFn(&List{}).Inspect(); got != "0" {
+		t.Errorf("_sum(empty) = %s, want 0", got)
+	}
+
+	bad := sumFn(&List{Elements: []Object{in(1), &Stringo{Value: "x"}}})
+	if _, ok := bad.(*Error); !ok {
+		t.Errorf("_sum(non-number) = %s, want error", bad.Inspect())
 	}
 }

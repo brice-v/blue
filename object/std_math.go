@@ -1,6 +1,11 @@
 package object
 
-import "math"
+import (
+	"math"
+	"math/big"
+
+	"github.com/shopspring/decimal"
+)
 
 // greatest common divisor (GCD) via Euclidean algorithm
 func gcd(a, b int64) int64 {
@@ -19,6 +24,302 @@ func lcm(a, b int64, integers ...int64) int64 {
 		result = lcm(result, integers[i])
 	}
 	return result
+}
+
+func compareFloatValues(a, b float64) int {
+	if math.IsNaN(a) || math.IsNaN(b) {
+		return 0
+	}
+	if a > b {
+		return 1
+	}
+	if a < b {
+		return -1
+	}
+	return 0
+}
+
+func compareUintValues(a, b uint64) int {
+	if a > b {
+		return 1
+	}
+	if a < b {
+		return -1
+	}
+	return 0
+}
+
+func compareIntValues(a, b int64) int {
+	if a > b {
+		return 1
+	}
+	if a < b {
+		return -1
+	}
+	return 0
+}
+
+func compareNumericObjects(a, b Object) (int, bool) {
+	switch x := a.(type) {
+	case *Float:
+		switch y := b.(type) {
+		case *Float:
+			return compareFloatValues(x.Value, y.Value), true
+		case *Integer:
+			return compareFloatValues(x.Value, float64(y.Value)), true
+		case *UInteger:
+			return compareFloatValues(x.Value, float64(y.Value)), true
+		case *BigInteger:
+			return decimal.NewFromFloat(x.Value).Cmp(decimal.NewFromBigInt(y.Value, 0)), true
+		case *BigFloat:
+			return decimal.NewFromFloat(x.Value).Cmp(y.Value), true
+		}
+	case *Integer:
+		switch y := b.(type) {
+		case *Integer:
+			return compareIntValues(x.Value, y.Value), true
+		case *UInteger:
+			if x.Value < 0 {
+				return -1, true
+			}
+			return compareUintValues(uint64(x.Value), y.Value), true
+		case *Float:
+			return compareFloatValues(float64(x.Value), y.Value), true
+		case *BigInteger:
+			return new(big.Int).SetInt64(x.Value).Cmp(y.Value), true
+		case *BigFloat:
+			return decimal.NewFromInt(x.Value).Cmp(y.Value), true
+		}
+	case *UInteger:
+		switch y := b.(type) {
+		case *UInteger:
+			return compareUintValues(x.Value, y.Value), true
+		case *Integer:
+			if y.Value < 0 {
+				return 1, true
+			}
+			return compareUintValues(x.Value, uint64(y.Value)), true
+		case *Float:
+			return compareFloatValues(float64(x.Value), y.Value), true
+		case *BigInteger:
+			return new(big.Int).SetUint64(x.Value).Cmp(y.Value), true
+		case *BigFloat:
+			return decimal.NewFromBigInt(new(big.Int).SetUint64(x.Value), 0).Cmp(y.Value), true
+		}
+	case *BigInteger:
+		switch y := b.(type) {
+		case *BigInteger:
+			return x.Value.Cmp(y.Value), true
+		case *Integer:
+			return x.Value.Cmp(new(big.Int).SetInt64(y.Value)), true
+		case *UInteger:
+			return x.Value.Cmp(new(big.Int).SetUint64(y.Value)), true
+		case *Float:
+			return decimal.NewFromBigInt(x.Value, 0).Cmp(decimal.NewFromFloat(y.Value)), true
+		case *BigFloat:
+			return decimal.NewFromBigInt(x.Value, 0).Cmp(y.Value), true
+		}
+	case *BigFloat:
+		switch y := b.(type) {
+		case *BigFloat:
+			return x.Value.Cmp(y.Value), true
+		case *Integer:
+			return x.Value.Cmp(decimal.NewFromInt(y.Value)), true
+		case *UInteger:
+			return x.Value.Cmp(decimal.NewFromBigInt(new(big.Int).SetUint64(y.Value), 0)), true
+		case *Float:
+			return x.Value.Cmp(decimal.NewFromFloat(y.Value)), true
+		case *BigInteger:
+			return x.Value.Cmp(decimal.NewFromBigInt(y.Value, 0)), true
+		}
+	}
+	return 0, false
+}
+
+func compareMaxMinObjects(a, b Object) (int, bool) {
+	if cmp, ok := compareNumericObjects(a, b); ok {
+		return cmp, true
+	}
+	if x, ok := a.(*Stringo); ok {
+		if y, ok := b.(*Stringo); ok {
+			if x.Value > y.Value {
+				return 1, true
+			}
+			if x.Value < y.Value {
+				return -1, true
+			}
+			return 0, true
+		}
+	}
+	return 0, false
+}
+
+func isMathNumber(o Object) bool {
+	switch o.(type) {
+	case *Integer, *UInteger, *Float, *BigInteger, *BigFloat:
+		return true
+	}
+	return false
+}
+
+func addIntegerValues(a, b int64) Object {
+	if (b > 0 && a > math.MaxInt64-b) || (b < 0 && a < math.MinInt64-b) {
+		sum := new(big.Int).Add(new(big.Int).SetInt64(a), new(big.Int).SetInt64(b))
+		return &BigInteger{Value: sum}
+	}
+	return NewInteger(a + b)
+}
+
+func addNumericObjects(a, b Object) (Object, bool) {
+	switch x := a.(type) {
+	case *Integer:
+		switch y := b.(type) {
+		case *Integer:
+			return addIntegerValues(x.Value, y.Value), true
+		case *UInteger:
+			if x.Value < 0 {
+				return nil, false
+			}
+			return &UInteger{Value: uint64(x.Value) + y.Value}, true
+		case *Float:
+			return &Float{Value: float64(x.Value) + y.Value}, true
+		case *BigInteger:
+			return &BigInteger{Value: new(big.Int).Add(new(big.Int).SetInt64(x.Value), y.Value)}, true
+		case *BigFloat:
+			return &BigFloat{Value: decimal.NewFromInt(x.Value).Add(y.Value)}, true
+		}
+	case *UInteger:
+		switch y := b.(type) {
+		case *Integer:
+			if y.Value < 0 {
+				return nil, false
+			}
+			return &UInteger{Value: x.Value + uint64(y.Value)}, true
+		case *UInteger:
+			return &UInteger{Value: x.Value + y.Value}, true
+		case *Float:
+			return &Float{Value: float64(x.Value) + y.Value}, true
+		case *BigInteger:
+			return &BigInteger{Value: new(big.Int).Add(new(big.Int).SetUint64(x.Value), y.Value)}, true
+		case *BigFloat:
+			return &BigFloat{Value: decimal.NewFromBigInt(new(big.Int).SetUint64(x.Value), 0).Add(y.Value)}, true
+		}
+	case *Float:
+		switch y := b.(type) {
+		case *Integer:
+			return &Float{Value: x.Value + float64(y.Value)}, true
+		case *UInteger:
+			return &Float{Value: x.Value + float64(y.Value)}, true
+		case *Float:
+			return &Float{Value: x.Value + y.Value}, true
+		case *BigInteger:
+			return &BigFloat{Value: decimal.NewFromFloat(x.Value).Add(decimal.NewFromBigInt(y.Value, 0))}, true
+		case *BigFloat:
+			return &BigFloat{Value: decimal.NewFromFloat(x.Value).Add(y.Value)}, true
+		}
+	case *BigInteger:
+		switch y := b.(type) {
+		case *Integer:
+			return &BigInteger{Value: new(big.Int).Add(x.Value, new(big.Int).SetInt64(y.Value))}, true
+		case *UInteger:
+			return &BigInteger{Value: new(big.Int).Add(x.Value, new(big.Int).SetUint64(y.Value))}, true
+		case *BigInteger:
+			return &BigInteger{Value: new(big.Int).Add(x.Value, y.Value)}, true
+		case *Float:
+			return &BigFloat{Value: decimal.NewFromBigInt(x.Value, 0).Add(decimal.NewFromFloat(y.Value))}, true
+		case *BigFloat:
+			return &BigFloat{Value: decimal.NewFromBigInt(x.Value, 0).Add(y.Value)}, true
+		}
+	case *BigFloat:
+		switch y := b.(type) {
+		case *Integer:
+			return &BigFloat{Value: x.Value.Add(decimal.NewFromInt(y.Value))}, true
+		case *UInteger:
+			return &BigFloat{Value: x.Value.Add(decimal.NewFromBigInt(new(big.Int).SetUint64(y.Value), 0))}, true
+		case *Float:
+			return &BigFloat{Value: x.Value.Add(decimal.NewFromFloat(y.Value))}, true
+		case *BigInteger:
+			return &BigFloat{Value: x.Value.Add(decimal.NewFromBigInt(y.Value, 0))}, true
+		case *BigFloat:
+			return &BigFloat{Value: x.Value.Add(y.Value)}, true
+		}
+	}
+	return nil, false
+}
+
+func sumMathNumbers(elems []Object) (Object, bool) {
+	if len(elems) == 0 {
+		return NewInteger(0), true
+	}
+	switch elems[0].(type) {
+	case *Integer:
+		var intSum int64
+		var bigSum *big.Int
+		allInts := true
+		for _, e := range elems {
+			v, ok := e.(*Integer)
+			if !ok {
+				allInts = false
+				break
+			}
+			if bigSum != nil {
+				bigSum.Add(bigSum, new(big.Int).SetInt64(v.Value))
+				continue
+			}
+			if (v.Value > 0 && intSum > math.MaxInt64-v.Value) || (v.Value < 0 && intSum < math.MinInt64-v.Value) {
+				bigSum = new(big.Int).SetInt64(intSum)
+				bigSum.Add(bigSum, new(big.Int).SetInt64(v.Value))
+				continue
+			}
+			intSum += v.Value
+		}
+		if allInts {
+			if bigSum != nil {
+				return &BigInteger{Value: bigSum}, true
+			}
+			return NewInteger(intSum), true
+		}
+	case *Float:
+		var floatSum float64
+		allFloats := true
+		for _, e := range elems {
+			v, ok := e.(*Float)
+			if !ok {
+				allFloats = false
+				break
+			}
+			floatSum += v.Value
+		}
+		if allFloats {
+			return &Float{Value: floatSum}, true
+		}
+	case *UInteger:
+		var uintSum uint64
+		allUints := true
+		for _, e := range elems {
+			v, ok := e.(*UInteger)
+			if !ok {
+				allUints = false
+				break
+			}
+			uintSum += v.Value
+		}
+		if allUints {
+			return &UInteger{Value: uintSum}, true
+		}
+	}
+	var sum Object = NewInteger(0)
+	for _, e := range elems {
+		if !isMathNumber(e) {
+			return nil, false
+		}
+		var ok bool
+		sum, ok = addNumericObjects(sum, e)
+		if !ok {
+			return nil, false
+		}
+	}
+	return sum, true
 }
 
 var MathBuiltins = []*Builtin{
@@ -1306,6 +1607,149 @@ var MathBuiltins = []*Builtin{
 			signature:   "weighted_choice(items: list, weights: list[float]) -> any",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "weighted_choice([10,20,30],[1,1,1]) => 20",
+		},
+	},
+	{
+		Name: "_max",
+		Fun: func(args ...Object) Object {
+			if len(args) != 2 {
+				return newInvalidArgCountError("max", len(args), 2, "")
+			}
+			cmp, ok := compareMaxMinObjects(args[0], args[1])
+			if !ok {
+				if _, ok := compareMaxMinObjects(args[0], args[0]); !ok {
+					return newPositionalTypeError("max", 1, "number", args[0].Type())
+				}
+				return newPositionalTypeError("max", 2, "number", args[1].Type())
+			}
+			if cmp > 0 {
+				return args[0]
+			}
+			return args[1]
+		},
+		help: helpStrArgs{
+			explanation: "`max` returns the larger of the 2 values passed in",
+			signature:   "max(x: num, y: num) -> num",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "max(1, 2) => 2",
+		},
+	},
+	{
+		Name: "_min",
+		Fun: func(args ...Object) Object {
+			if len(args) != 2 {
+				return newInvalidArgCountError("min", len(args), 2, "")
+			}
+			cmp, ok := compareMaxMinObjects(args[0], args[1])
+			if !ok {
+				if _, ok := compareMaxMinObjects(args[0], args[0]); !ok {
+					return newPositionalTypeError("min", 1, "number", args[0].Type())
+				}
+				return newPositionalTypeError("min", 2, "number", args[1].Type())
+			}
+			if cmp < 0 {
+				return args[0]
+			}
+			return args[1]
+		},
+		help: helpStrArgs{
+			explanation: "`min` returns the smaller of the 2 values passed in",
+			signature:   "min(x: num, y: num) -> num",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "min(1, 2) => 1",
+		},
+	},
+	{
+		Name: "_abs",
+		Fun: func(args ...Object) Object {
+			if len(args) != 1 {
+				return newInvalidArgCountError("abs", len(args), 1, "")
+			}
+			switch v := args[0].(type) {
+			case *Integer:
+				if v.Value >= 0 {
+					return args[0]
+				}
+				if v.Value == math.MinInt64 {
+					return &BigInteger{Value: new(big.Int).Abs(big.NewInt(v.Value))}
+				}
+				return NewInteger(-v.Value)
+			case *UInteger:
+				return args[0]
+			case *Float:
+				if v.Value < 0 {
+					return &Float{Value: -v.Value}
+				}
+				return args[0]
+			case *BigInteger:
+				if v.Value.Sign() < 0 {
+					return &BigInteger{Value: new(big.Int).Abs(v.Value)}
+				}
+				return args[0]
+			case *BigFloat:
+				if v.Value.IsNegative() {
+					return &BigFloat{Value: v.Value.Neg()}
+				}
+				return args[0]
+			default:
+				return newPositionalTypeError("abs", 1, "number", args[0].Type())
+			}
+		},
+		help: helpStrArgs{
+			explanation: "`abs` returns the absolute value of the number passed in",
+			signature:   "abs(x: num) -> num",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "abs(-2) => 2",
+		},
+	},
+	{
+		Name: "_sqrt",
+		Fun: func(args ...Object) Object {
+			if len(args) != 1 {
+				return newInvalidArgCountError("sqrt", len(args), 1, "")
+			}
+			switch v := args[0].(type) {
+			case *Float:
+				return &Float{Value: math.Sqrt(v.Value)}
+			case *Integer:
+				return &Float{Value: math.Sqrt(float64(v.Value))}
+			case *UInteger:
+				return &Float{Value: math.Sqrt(float64(v.Value))}
+			case *BigInteger:
+				return &BigFloat{Value: decimal.NewFromBigInt(v.Value, 0).Pow(decimal.NewFromFloat(0.5))}
+			case *BigFloat:
+				return &BigFloat{Value: v.Value.Pow(decimal.NewFromFloat(0.5))}
+			default:
+				return newPositionalTypeError("sqrt", 1, "number", args[0].Type())
+			}
+		},
+		help: helpStrArgs{
+			explanation: "`sqrt` returns the square root of the number passed in",
+			signature:   "sqrt(x: num) -> num",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "sqrt(4) => 2.0",
+		},
+	},
+	{
+		Name: "_sum",
+		Fun: func(args ...Object) Object {
+			if len(args) != 1 {
+				return newInvalidArgCountError("sum", len(args), 1, "")
+			}
+			if args[0].Type() != LIST_OBJ {
+				return newPositionalTypeError("sum", 1, LIST_OBJ, args[0].Type())
+			}
+			sum, ok := sumMathNumbers(args[0].(*List).Elements)
+			if !ok {
+				return newError("`sum` error: list contains a non-number or incompatible numeric value")
+			}
+			return sum
+		},
+		help: helpStrArgs{
+			explanation: "`sum` adds up all the numbers of the list passed in",
+			signature:   "sum(x: list[num]) -> num",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "sum([1, 2, 3]) => 6",
 		},
 	},
 }
