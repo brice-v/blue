@@ -4,7 +4,6 @@ TODO:
 - [ ] Compiler Errors look like it has additional new line in the output, compare to regular vm errors, make it consistent
 - [ ] Support string interpolation helper to print out objects
     - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
-- [ ] Reverse for maps/sets/etc.
 - [ ] Sort operations on maps/sets/etc.
     - Sort by keys (ints/floats/etc.)
     - custom sorts
@@ -643,7 +642,7 @@ COMPLETED TASKS:
         ```
 - [x] When a variable is used in list comp, it needs to be allowed to shadow any others
     - for instance: var x = 90; var y = [x ** 2 for x in 1..5]; y will be [] here because x is not in 1..5, its 90
-    - more specifically, when theres a variable in use for a for statement, that must allowed to shadow if there is no 
+    - more specifically, when theres a variable in use for a for statement, that must allowed to shadow if there is no
 - [x] ExecStringCommand should have capture stderr properly if command retuns non-0 exit code
 - [x] Support nested comprehensions
     - [x] Add multi for support in comprehensions (see test_flatten)
@@ -823,7 +822,7 @@ COMPLETED TASKS:
     - [x] Add compression
     - [x] Add limiter
     - [x] Add encrypt cookie
-- [-] Support range assignment for strings (so if the length of the range matches the length of the string to assign it wil work)   
+- [-] Support range assignment for strings (so if the length of the range matches the length of the string to assign it wil work)
     - What I mean by this is var s = "hello"; s[0..2] = "ab"; s; => 'abllo'
     - but lots of code required for this and it wouldnt fit for lists of other types really so dont think ill add
 - [x] Add filepath.walk type function
@@ -839,3 +838,4 @@ COMPLETED TASKS:
     - CreateObjectFromDbInterface currently creates string from it (can get a time.Time from duckdb)
 - [x] Support println() to just print out endline
 - [x] from math import {max} <= this hover on max should show me the docs, as well as the hover on math
+- [x] Reverse for maps/sets/etc.

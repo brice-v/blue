@@ -555,24 +555,39 @@ var Builtins = []*Builtin{
 			if len(args) != 1 {
 				return newInvalidArgCountError("reverse", len(args), 1, "")
 			}
-			if args[0].Type() != LIST_OBJ && args[0].Type() != STRING_OBJ {
-				return newPositionalTypeError("reverse", 1, LIST_OBJ+" or STRING", args[0].Type())
+			if args[0].Type() != LIST_OBJ && args[0].Type() != STRING_OBJ && args[0].Type() != SET_OBJ && args[0].Type() != MAP_OBJ && args[0].Type() != BLUE_STRUCT_OBJ {
+				return newPositionalTypeError("reverse", 1, LIST_OBJ+", STRING, SET, MAP, or STRUCT", args[0].Type())
 			}
-			if args[0].Type() == STRING_OBJ {
-				s := args[0].(*Stringo).Value
-				return &Stringo{Value: xstrings.Reverse(s)}
+			switch args[0].Type() {
+			case STRING_OBJ:
+				s := args[0].(*Stringo)
+				s.Value = xstrings.Reverse(s.Value)
+				return s
+			case LIST_OBJ:
+				l := args[0].(*List)
+				slices.Reverse(l.Elements)
+				return l
+			case MAP_OBJ:
+				m := args[0].(*Map)
+				m.Pairs.Reverse()
+				return m
+			case SET_OBJ:
+				s := args[0].(*Set)
+				s.Elements.Reverse()
+				return s
+			case BLUE_STRUCT_OBJ:
+				s := args[0].(*BlueStruct)
+				s.Fields = slices.Clone(s.Fields)
+				slices.Reverse(s.Fields)
+				slices.Reverse(s.Values)
+				s.fieldIndex.Store(blueStructSchemaForFields(s.Fields))
+				return s
 			}
-			l := args[0].(*List)
-			length := len(l.Elements)
-			newl := make([]Object, length)
-			for i := range l.Elements {
-				newl[length-i-1] = l.Elements[i]
-			}
-			return &List{Elements: newl}
+			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`reverse` reverse a string or list",
-			signature:   "reverse(arg: list[any]|str) -> list[any]|str",
+			explanation: "`reverse` reverse a string, list, set, map, struct in place and returns itself",
+			signature:   "reverse(arg: any) -> any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "reverse([1,2,3]) => [3,2,1]",
 		},

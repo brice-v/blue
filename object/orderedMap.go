@@ -99,6 +99,13 @@ func (o *OrderedMap2[K, V]) promote() {
 	o.vals = nil
 }
 
+func (o *OrderedMap2[K, V]) Reverse() {
+	slices.Reverse(o.Keys)
+	if o.store == nil {
+		slices.Reverse(o.vals)
+	}
+}
+
 // Delete will remove the key and its associated value.
 func (o *OrderedMap2[K, V]) Delete(key K) {
 	if o.store == nil {

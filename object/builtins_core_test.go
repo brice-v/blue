@@ -406,6 +406,11 @@ func TestListMutatingBuiltins(t *testing.T) {
 	runBuiltinTests(t, "reverse", []builtinTestCase{
 		{name: "reverse list", args: []Object{&List{Elements: intObjs(1, 2, 3)}}, want: "[3, 2, 1]"},
 		{name: "reverse string", args: []Object{&Stringo{Value: "abc"}}, want: "cba"},
+		{name: "reverse small set", args: []Object{newTestSet(intObjs(1, 2, 3)...)}, want: "{3, 2, 1}"},
+		{name: "reverse large set", args: []Object{newTestSet(intObjs(1, 2, 3, 4, 5, 6, 7, 8, 9)...)}, want: "{9, 8, 7, 6, 5, 4, 3, 2, 1}"},
+		{name: "reverse small map", args: []Object{newTestMap(intObjs(1, 2, 3, 4)...)}, want: "{3: 4, 1: 2}"},
+		{name: "reverse large map", args: []Object{newTestMap(intObjs(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)...)}, want: "{17: 18, 15: 16, 13: 14, 11: 12, 9: 10, 7: 8, 5: 6, 3: 4, 1: 2}"},
+		{name: "reverse struct", args: []Object{&BlueStruct{Fields: []string{"a", "b"}, Values: intObjs(1, 2)}}, want: "@{b: 2, a: 1}"},
 		{name: "wrong type", args: []Object{&Integer{Value: 1}}, err: "PositionalTypeError"},
 		{name: "wrong arg count", args: []Object{}, err: "InvalidArgCountError"},
 	})
@@ -414,6 +419,36 @@ func TestListMutatingBuiltins(t *testing.T) {
 		if res := fn(&Stringo{Value: "ab"}, &Integer{Value: 1}); !isError(res) {
 			t.Errorf("%s on non-list should error, got %s", name, res.Inspect())
 		}
+	}
+}
+
+func TestReverseStructRefreshesFieldIndex(t *testing.T) {
+	fields := []string{"a", "b", "c"}
+	obj, err := NewBlueStruct(fields, intObjs(1, 2, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bs := obj.(*BlueStruct)
+	if v, idx := bs.Get("a"); idx != 0 || v.Inspect() != "1" {
+		t.Fatalf("Get(a) before reverse = %v, %d", v, idx)
+	}
+
+	got := coreBuiltinFn(t, "reverse")(bs)
+	if got != obj {
+		t.Fatalf("reverse returned %v, want the same struct object", got)
+	}
+	if got.Inspect() != "@{c: 3, b: 2, a: 1}" {
+		t.Fatalf("reversed struct = %s", got.Inspect())
+	}
+	wantValues := []string{"3", "2", "1"}
+	for i, field := range []string{"c", "b", "a"} {
+		v, idx := bs.Get(field)
+		if idx != i || v.Inspect() != wantValues[i] {
+			t.Fatalf("Get(%s) after reverse = %v, %d", field, v, idx)
+		}
+	}
+	if fields[0] != "a" || fields[1] != "b" || fields[2] != "c" {
+		t.Fatalf("reverse mutated the caller's fields slice: %v", fields)
 	}
 }
 
