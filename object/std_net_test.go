@@ -369,50 +369,6 @@ func TestNetReadLengthAfterLineUsesBufferedBytes(t *testing.T) {
 		t.Fatalf("net_read buffered bytes = %s, want 'abcd'", rest.Inspect())
 	}
 }
-func TestDbColumnKindNormalizePrecomputesSortedFields(t *testing.T) {
-	raw := `STRUCT(z INTEGER, a VARCHAR, m DOUBLE)`
-	kind := parseDbColumnKind(raw)
-	kind.name = raw
-	kind.normalize()
-	if kind.normalizedName != "STRUCT(Z INTEGER, A VARCHAR, M DOUBLE)" {
-		t.Errorf("normalizedName = %q", kind.normalizedName)
-	}
-	if len(kind.sortedFields) != 3 || kind.sortedFields[0] != "a" || kind.sortedFields[1] != "m" || kind.sortedFields[2] != "z" {
-		t.Fatalf("sortedFields = %v, want [a m z]", kind.sortedFields)
-	}
-	input := map[string]any{
-		"z": int64(3),
-		"a": "hello",
-		"m": float64(1.5),
-	}
-	for range 2 {
-		obj := createObjectFromDbInterface(input, kind)
-		bs, ok := obj.(*BlueStruct)
-		if !ok {
-			t.Fatalf("struct conversion returned %T", obj)
-		}
-		want := []string{"a", "m", "z"}
-		if len(bs.Fields) != len(want) {
-			t.Fatalf("fields = %v, want %v", bs.Fields, want)
-		}
-		for i := range want {
-			if bs.Fields[i] != want[i] {
-				t.Fatalf("fields = %v, want %v", bs.Fields, want)
-			}
-		}
-	}
-}
-
-func TestDbNormalizedKindNameUsedForTimeFormatting(t *testing.T) {
-	ts := time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)
-	kind := dbColumnKind{base: dbColString, name: " timestamp "}
-	kind.normalize()
-	obj := createObjectFromDbInterface(ts, kind)
-	s, ok := obj.(*Stringo)
-	if !ok || s.Value != "2024-01-02 03:04:05" {
-		t.Fatalf("timestamp conversion = %s, want 2024-01-02 03:04:05", obj.Inspect())
-	}
-}
 func dbQueryTestBuiltinFn(t *testing.T, name string) BuiltinFunction {
 	t.Helper()
 	for _, b := range DbBuiltins {

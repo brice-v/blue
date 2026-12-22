@@ -129,7 +129,6 @@ var nondeterministicFiles = map[string]bool{
 	"test_import_std.b":         true, // local http server; fiber banner interleaves nondeterministically
 	"test_http_response_full.b": true, // local http server; Date header and fiber banner interleave
 	"test_db.b":                 true,
-	"test_db_duckdb.b":          true,
 	"test_psutil.b":             true,
 	"test_pids.b":               true,
 	"test_lots_of_processes.b":  true,

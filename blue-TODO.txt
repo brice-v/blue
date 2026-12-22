@@ -21,8 +21,6 @@ TODO:
     - [ ] Add pack/unpack/calcsize (and pack_into/unpack_from) or a small binary/struct module.
 - [ ] FEAT: Optimize: Add list with 2 elements, does this benefit at all? Might need to be specifically type based, could be done with generics?
     - thinking for things like for [i, v] in z, or val a = [1,2], etc. (if less than 2 optimize)
-- [ ] FEAT: Better support time.Time struct in general
-    - CreateObjectFromDbInterface currently creates string from it (can get a time.Time from duckdb)
 - [ ] FIX: Vscode extension breaks a bit with heavy use of string interpolation, even when valid
     - Need to investigate, seemed to recover after a restart but still
 - [ ] FIX: Figure out ui content fill strategies, what works correctly
@@ -839,3 +837,5 @@ COMPLETED TASKS:
     - [x] MAYBE FEAT: Update to support n on 'split' for regex (or update so that we can do something like split_n)
     - [x] TASK: Add tests in string builtins
 - [x] add to_fixed() similar to js
+- [-] FEAT: Better support time.Time struct in general
+    - CreateObjectFromDbInterface currently creates string from it (can get a time.Time from duckdb)
