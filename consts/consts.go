@@ -9,7 +9,7 @@ import (
 )
 
 // versionNumber is the current version #
-const versionNumber = "0.5.0"
+const versionNumber = "0.5.1"
 
 var VERSION = versionFn()
 
