@@ -1,6 +1,6 @@
 TODO:
 
-- [ ] Support string interpolation helper to print out objects
+- [ ] FEAT: Support string interpolation helper to print out objects
     - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
 - [ ] Sort operations on maps/sets/etc.
     - Sort by keys (ints/floats/etc.)
@@ -9,8 +9,6 @@ TODO:
 - [ ] FEAT: Add a binary pack/unpack equivalent to python's struct.pack/unpack
     - blue has bytes plus to_bytes/encode/decode (hex/base64/base32) and crypto, but no way to pack typed values (int/float/bool, signed/unsigned, endianness) into bytes or read them back
     - [ ] Add pack/unpack/calcsize (and pack_into/unpack_from) or a small binary/struct module.
-- [ ] FIX: Vscode extension breaks a bit with heavy use of string interpolation, even when valid
-    - Need to investigate, seemed to recover after a restart but still
 - [ ] FIX: Figure out ui content fill strategies, what works correctly
 - [ ] MAYBE: Build pseduo jupyter style notebook for blue via `blue nb` or `blue notebook` using ui and other things?
 - [ ] FEAT: Would be good to have an error hint for this pattern
@@ -43,6 +41,7 @@ TODO:
 - [ ] Add a fix for interface maps to use ordered so we can translate back and forth from blue <-> go <-> blue objects
     - Assuming this doesnt break any existing areas its much more consistent for sorting objects
 - Shell Supoort:
+	- Integrate with https://github.com/charmbracelet/turtle
     - [x] Using `` to call cmd on computer - returning the output of that command
     - [ ] Add support for piped output
     - [ ] Parse command with strings, pipes, &&, etc so this can work more like a proper shell?
@@ -52,7 +51,7 @@ TODO:
     - This will allow us to also add a script runner
     - And by this time we can add a `blue init` command to generate the initial scaffolding
         - maybe allow it to accept some sort of template (or have options for type of project)
-- [ ] Add serialization lib (optional path for kv to write it to file? like kv in deno)
+- [ ] Add serialization lib (optional path for kv to write it to file? like kv in deno [rip])
 - [ ] Add variadic arguments (...)
 - [ ] Add formatting options for string interpolation?
     - [ ] Add debug printing that works like ic to evaluator
@@ -71,7 +70,8 @@ TODO:
     - [x] UUID somewhere
     - [ ] TUI (charm.sh?) - maybe even tui game lib?
     - [ ] Selenium/Playright integration?
-    - [ ] Video/Audio library
+    - [-] Video/Audio library
+    	- raylib kind of has this already
     - [ ] Add time related functions (and expand stdlb)
     - [ ] Look to add the following libraries
         - https://github.com/gobwas/ws (for use in net/tcp ws lib)
@@ -841,3 +841,6 @@ COMPLETED TASKS:
 - [x] Compiler Errors look like it has additional new line in the output, compare to regular vm errors, make it consistent
 - [x] FIX: NaN should just have single object (like NULL/TRUE/etc.) so fix up all uses of &Float so that is gets set correctly for equal operations
     - Check if BigFloat can have the same problem
+- [x] FIX: Vscode extension breaks a bit with heavy use of string interpolation, even when valid
+    - Need to investigate, seemed to recover after a restart but still
+    - leaving as is
