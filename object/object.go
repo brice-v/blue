@@ -1077,6 +1077,18 @@ func (bs *BlueStruct) Get(name string) (Object, int) {
 	return bs.Values[index], index
 }
 
+func (bs *BlueStruct) ReorderFields(order []int) {
+	fields := make([]string, len(order))
+	values := make([]Object, len(order))
+	for i, idx := range order {
+		fields[i] = bs.Fields[idx]
+		values[i] = bs.Values[idx]
+	}
+	bs.Fields = fields
+	bs.Values = values
+	bs.fieldIndex.Store(blueStructSchemaForFields(fields))
+}
+
 func (bs *BlueStruct) Set(index int, val Object) error {
 	existingValue := bs.Values[index]
 	if existingValue != nil && existingValue.Type() != val.Type() {

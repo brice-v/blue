@@ -89,6 +89,10 @@ func compareIntValues(a, b int64) int {
 	return 0
 }
 
+func CompareNumericObjects(a, b Object) (int, bool) {
+	return compareNumericObjects(a, b)
+}
+
 func compareNumericObjects(a, b Object) (int, bool) {
 	switch x := a.(type) {
 	case *Float:

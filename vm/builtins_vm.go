@@ -53,11 +53,11 @@ func printHelper(vm *VM, useLn bool, args ...object.Object) object.Object {
 			fmt.Print(inspectedStr)
 		}
 		if useLn {
-		    fmt.Println()
+			fmt.Println()
 		}
 	}
 	if len(args) == 0 && useLn {
-	    fmt.Println()
+		fmt.Println()
 	}
 	return object.NULL
 }
@@ -99,12 +99,14 @@ func createToNumBuiltinFun() func(args ...object.Object) object.Object {
 	}
 }
 
-func getSortedListHelper(vm *VM, args ...object.Object) object.Object {
+func validateSortArgs(args []object.Object) *object.Error {
 	if len(args) != 3 {
 		return newInvalidArgCountError("sort", len(args), 3, "")
 	}
-	if args[0].Type() != object.LIST_OBJ {
-		return newPositionalTypeError("sort", 1, object.LIST_OBJ, args[0].Type())
+	switch args[0].Type() {
+	case object.LIST_OBJ, object.MAP_OBJ, object.SET_OBJ, object.BLUE_STRUCT_OBJ, object.STRING_OBJ:
+	default:
+		return newPositionalTypeError("sort", 1, object.Type("LIST, MAP, SET, STRUCT, or STRING"), args[0].Type())
 	}
 	if args[1].Type() != object.BOOLEAN_OBJ {
 		return newPositionalTypeError("sort", 2, object.BOOLEAN_OBJ, args[1].Type())
@@ -112,216 +114,542 @@ func getSortedListHelper(vm *VM, args ...object.Object) object.Object {
 	if args[2].Type() != object.NULL_OBJ && args[2].Type() != object.CLOSURE && args[2].Type() != object.LIST_OBJ {
 		return newPositionalTypeError("sort", 3, object.CLOSURE+" or null", args[2].Type())
 	}
-	l := args[0].(*object.List)
-	shouldReverse := args[1].(*object.Boolean).Value
-	if args[2].Type() == object.NULL_OBJ {
-		allInts := true
-		allFloats := true
-		allStrings := true
-		for _, e := range l.Elements {
-			allInts = allInts && e.Type() == object.INTEGER_OBJ
-			allFloats = allFloats && e.Type() == object.FLOAT_OBJ
-			allStrings = allStrings && e.Type() == object.STRING_OBJ
-		}
-		if !allStrings && !allFloats && !allInts {
-			return newError("`sort` error: all elements in list must be STRING, INTEGER, or FLOAT")
-		}
-		newElems := make([]object.Object, len(l.Elements))
-		if allStrings {
-			strs := make([]string, len(l.Elements))
-			for i, e := range l.Elements {
-				strs[i] = e.(*object.Stringo).Value
-			}
-			if shouldReverse {
-				sort.Stable(sort.Reverse(sort.StringSlice(strs)))
-			} else {
-				sort.Strings(strs)
-			}
-			for i, e := range strs {
-				newElems[i] = &object.Stringo{Value: e}
-			}
-		}
-		if allInts {
-			ints := make([]int, len(l.Elements))
-			for i, e := range l.Elements {
-				ints[i] = int(e.(*object.Integer).Value)
-			}
-			if shouldReverse {
-				sort.Stable(sort.Reverse(sort.IntSlice(ints)))
-			} else {
-				sort.Ints(ints)
-			}
-			for i, e := range ints {
-				newElems[i] = object.NewInteger(int64(e))
-			}
-		}
-		if allFloats {
-			floats := make([]float64, len(l.Elements))
-			for i, e := range l.Elements {
-				floats[i] = e.(*object.Float).Value
-			}
-			if shouldReverse {
-				sort.Stable(sort.Reverse(sort.Float64Slice(floats)))
-			} else {
-				sort.Float64s(floats)
-			}
-			for i, e := range floats {
-				newElems[i] = &object.Float{Value: e}
-			}
-		}
-		return &object.List{Elements: newElems}
-	}
-	var funs []*object.Closure
-	if args[2].Type() == object.LIST_OBJ {
-		ll := args[2].(*object.List)
-		funs = make([]*object.Closure, len(ll.Elements))
-		for i, e := range ll.Elements {
-			if e.Type() != object.CLOSURE {
-				return newError("`sort` key error: all elemments must be function")
-			}
-			fun := e.(*object.Closure)
-			if len(fun.Fun.Parameters) != 1 {
-				return newError("`sort` key error: each key function must take 1 arg. got=%d for index %d", len(fun.Fun.Parameters), i)
-			}
-			funs[i] = fun
-		}
-	} else {
-		fun := args[2].(*object.Closure)
-		funs = []*object.Closure{fun}
-		if len(fun.Fun.Parameters) != 1 {
-			return newError("`sort` key error: key function must take 1 arg. got=%d", len(fun.Fun.Parameters))
-		}
-	}
-	// Using custom comparator.
-	//
-	// Decorate-sort-undecorate: evaluate every key function exactly ONCE
-	// per element up front, then sort by the precomputed keys. Key
-	// functions receive the original elements (matching Python's sorted
-	// key semantics) and the result list reuses those same objects, so no
-	// blue <-> Go conversion round-trips are needed. The single-key case
-	// (the common one) stores its key inline to avoid a per-element slice.
-	type keyedElem struct {
-		obj  object.Object
-		key  object.Object
-		keys []object.Object
-	}
-	singleKey := len(funs) == 1
-	elems := make([]keyedElem, len(l.Elements))
-	for i, e := range l.Elements {
-		if singleKey {
-			keyObj := vm.applyFunctionFast(funs[0], e)
-			if isError(keyObj) {
-				errMsg := keyObj.(*object.Error).Message
-				return newError("`sort` key error: %s", errMsg)
-			}
-			if keyObj.Type() != object.FLOAT_OBJ && keyObj.Type() != object.INTEGER_OBJ && keyObj.Type() != object.STRING_OBJ {
-				return newError("`sort` key error: key function must return INTEGER, STRING, or FLOAT. got = %T (%s)", keyObj, keyObj.Inspect())
-			}
-			elems[i] = keyedElem{obj: e, key: keyObj}
-			continue
-		}
-		keys := make([]object.Object, len(funs))
-		for k := range funs {
-			keyObj := vm.applyFunctionFast(funs[k], e)
-			if isError(keyObj) {
-				errMsg := keyObj.(*object.Error).Message
-				return newError("`sort` key error: %s", errMsg)
-			}
-			if keyObj.Type() != object.FLOAT_OBJ && keyObj.Type() != object.INTEGER_OBJ && keyObj.Type() != object.STRING_OBJ {
-				return newError("`sort` key error: key function must return INTEGER, STRING, or FLOAT. got = %T (%s)", keyObj, keyObj.Inspect())
-			}
-			keys[k] = keyObj
-		}
-		elems[i] = keyedElem{obj: e, keys: keys}
-	}
-
-	sort.SliceStable(elems, func(i, j int) bool {
-		a := elems[i].key
-		b := elems[j].key
-		var ak, bk []object.Object
-		if a == nil {
-			ak = elems[i].keys
-			bk = elems[j].keys
-			for k := range ak {
-				c := compareSortKeys(ak[k], bk[k])
-				if c == 0 && k != len(ak)-1 {
-					continue
-				}
-				if shouldReverse {
-					return c > 0
-				}
-				return c < 0
-			}
-			return false
-		}
-		c := compareSortKeys(a, b)
-		if shouldReverse {
-			return c > 0
-		}
-		return c < 0
-	})
-
-	newObjs := make([]object.Object, len(l.Elements))
-	for i := range elems {
-		newObjs[i] = elems[i].obj
-	}
-	return &object.List{Elements: newObjs}
+	return nil
 }
 
-// compareSortKeys compares two precomputed sort keys that have already been
-// validated as INTEGER, FLOAT, or STRING. Keys of different kinds (including
-// int vs float) are treated as equal, mirroring the old comparator's
-// mismatch fall-through which returned false for such pairs.
-func compareSortKeys(a, b object.Object) int {
-	switch left := a.(type) {
-	case *object.Integer:
-		if right, ok := b.(*object.Integer); ok {
-			switch {
-			case left.Value < right.Value:
-				return -1
-			case left.Value > right.Value:
-				return 1
-			}
+func getSortedCollectionHelper(vm *VM, args ...object.Object) object.Object {
+	if errObj := validateSortArgs(args); errObj != nil {
+		return errObj
+	}
+	reverse := args[1].(*object.Boolean).Value
+	keyArg := args[2]
+	switch target := args[0].(type) {
+	case *object.List:
+		return sortList(vm, target, reverse, keyArg)
+	case *object.Map:
+		return sortMap(vm, target, reverse, keyArg)
+	case *object.Set:
+		return sortSet(vm, target, reverse, keyArg)
+	case *object.BlueStruct:
+		obj, _, errObj := sortStruct(vm, target, reverse, keyArg)
+		if errObj != nil {
+			return errObj
 		}
-	case *object.Float:
-		if right, ok := b.(*object.Float); ok {
-			switch {
-			case left.Value < right.Value:
-				return -1
-			case left.Value > right.Value:
-				return 1
-			}
-		}
+		return obj
 	case *object.Stringo:
-		if right, ok := b.(*object.Stringo); ok {
-			switch {
-			case left.Value < right.Value:
-				return -1
-			case left.Value > right.Value:
-				return 1
+		return sortString(vm, target, reverse, keyArg)
+	}
+	return object.NULL
+}
+
+func sortCategory(o object.Object) int {
+	if o == nil {
+		return -1
+	}
+	switch o.Type() {
+	case object.NULL_OBJ:
+		return 0
+	case object.BOOLEAN_OBJ:
+		return 1
+	case object.INTEGER_OBJ, object.UINTEGER_OBJ, object.BIG_INTEGER_OBJ, object.FLOAT_OBJ, object.BIG_FLOAT_OBJ:
+		return 2
+	case object.STRING_OBJ:
+		return 3
+	default:
+		return -1
+	}
+}
+
+func validateDefaultSortElements(elems []object.Object) bool {
+	category := 0
+	for _, e := range elems {
+		c := sortCategory(e)
+		if c < 0 {
+			return false
+		}
+		if c == 0 {
+			continue
+		}
+		if category == 0 {
+			category = c
+		} else if category != c {
+			return false
+		}
+	}
+	return true
+}
+
+func isSortableScalar(o object.Object) bool {
+	return sortCategory(o) >= 0
+}
+
+func keyFunctionArityValid(fun *object.Closure, allowTwoArgs bool) bool {
+	n := len(fun.Fun.Parameters)
+	if allowTwoArgs {
+		return n == 1 || n == 2
+	}
+	return n == 1
+}
+
+func parseSortKeyFuns(keyArg object.Object, allowTwoArgs bool) ([]*object.Closure, *object.Error) {
+	if keyArg.Type() == object.CLOSURE {
+		fun := keyArg.(*object.Closure)
+		if !keyFunctionArityValid(fun, allowTwoArgs) {
+			if allowTwoArgs {
+				return nil, newError("`sort` key error: key function must take 1 or 2 args. got=%d", len(fun.Fun.Parameters))
 			}
+			return nil, newError("`sort` key error: key function must take 1 arg. got=%d", len(fun.Fun.Parameters))
+		}
+		return []*object.Closure{fun}, nil
+	}
+	ll, ok := keyArg.(*object.List)
+	if !ok {
+		return nil, newError("`sort` key error: key must be a function, list of functions, or null")
+	}
+	funs := make([]*object.Closure, len(ll.Elements))
+	for i, e := range ll.Elements {
+		if e.Type() != object.CLOSURE {
+			return nil, newError("`sort` key error: all elements must be function")
+		}
+		fun := e.(*object.Closure)
+		if !keyFunctionArityValid(fun, allowTwoArgs) {
+			if allowTwoArgs {
+				return nil, newError("`sort` key error: each key function must take 1 or 2 args. got=%d for index %d", len(fun.Fun.Parameters), i)
+			}
+			return nil, newError("`sort` key error: each key function must take 1 arg. got=%d for index %d", len(fun.Fun.Parameters), i)
+		}
+		funs[i] = fun
+	}
+	return funs, nil
+}
+
+func callSortKey(vm *VM, fun *object.Closure, keyObj, valueObj object.Object, passValue bool) object.Object {
+	if passValue && len(fun.Fun.Parameters) == 2 {
+		return vm.applyFunctionFastWithMultipleArgs(fun, []object.Object{keyObj, valueObj})
+	}
+	return vm.applyFunctionFast(fun, keyObj)
+}
+
+func validateSortKeyResult(keyObj object.Object) *object.Error {
+	if keyObj == nil {
+		return newError("`sort` key error: key function returned nil")
+	}
+	if isError(keyObj) {
+		return newError("`sort` key error: %s", keyObj.(*object.Error).Message)
+	}
+	if !isSortableScalar(keyObj) {
+		return newError("`sort` key error: key function must return INTEGER, FLOAT, STRING, BOOLEAN, or NULL. got = %T (%s)", keyObj, keyObj.Inspect())
+	}
+	return nil
+}
+
+type keyedSortEntry struct {
+	key  object.Object
+	keys []object.Object
+	idx  int
+}
+
+func compareSortKeys(a, b object.Object) int {
+	if a == nil || b == nil {
+		return 0
+	}
+	aNull := a.Type() == object.NULL_OBJ
+	bNull := b.Type() == object.NULL_OBJ
+	if aNull || bNull {
+		switch {
+		case aNull && bNull:
+			return 0
+		case aNull:
+			return 1
+		default:
+			return -1
+		}
+	}
+	if a.Type() == object.BOOLEAN_OBJ && b.Type() == object.BOOLEAN_OBJ {
+		av := a.(*object.Boolean).Value
+		bv := b.(*object.Boolean).Value
+		if av == bv {
+			return 0
+		}
+		if !av {
+			return -1
+		}
+		return 1
+	}
+	if c, ok := object.CompareNumericObjects(a, b); ok {
+		return c
+	}
+	if a.Type() == object.STRING_OBJ && b.Type() == object.STRING_OBJ {
+		left := a.(*object.Stringo).Value
+		right := b.(*object.Stringo).Value
+		switch {
+		case left < right:
+			return -1
+		case left > right:
+			return 1
 		}
 	}
 	return 0
 }
 
+func sortKeyedEntries(entries []keyedSortEntry, singleKey, reverse bool) {
+	sort.SliceStable(entries, func(i, j int) bool {
+		a, b := entries[i], entries[j]
+		if singleKey {
+			c := compareSortKeys(a.key, b.key)
+			if reverse {
+				return c > 0
+			}
+			return c < 0
+		}
+		for k := range a.keys {
+			c := compareSortKeys(a.keys[k], b.keys[k])
+			if c == 0 && k != len(a.keys)-1 {
+				continue
+			}
+			if reverse {
+				return c > 0
+			}
+			return c < 0
+		}
+		return false
+	})
+}
+
+func buildElementSortEntries(vm *VM, elems []object.Object, keyArg object.Object) ([]keyedSortEntry, bool, *object.Error) {
+	entries := make([]keyedSortEntry, len(elems))
+	if keyArg.Type() == object.NULL_OBJ {
+		for i, e := range elems {
+			entries[i] = keyedSortEntry{key: e, idx: i}
+		}
+		return entries, true, nil
+	}
+	funs, errObj := parseSortKeyFuns(keyArg, false)
+	if errObj != nil {
+		return nil, false, errObj
+	}
+	singleKey := len(funs) == 1
+	for i, e := range elems {
+		if singleKey {
+			keyObj := callSortKey(vm, funs[0], e, nil, false)
+			if errObj := validateSortKeyResult(keyObj); errObj != nil {
+				return nil, false, errObj
+			}
+			entries[i] = keyedSortEntry{key: keyObj, idx: i}
+			continue
+		}
+		keys := make([]object.Object, len(funs))
+		for k := range funs {
+			keyObj := callSortKey(vm, funs[k], e, nil, false)
+			if errObj := validateSortKeyResult(keyObj); errObj != nil {
+				return nil, false, errObj
+			}
+			keys[k] = keyObj
+		}
+		entries[i] = keyedSortEntry{keys: keys, idx: i}
+	}
+	return entries, singleKey, nil
+}
+
+func sortElementOrder(vm *VM, elems []object.Object, reverse bool, keyArg object.Object) ([]int, *object.Error) {
+	entries, singleKey, errObj := buildElementSortEntries(vm, elems, keyArg)
+	if errObj != nil {
+		return nil, errObj
+	}
+	sortKeyedEntries(entries, singleKey, reverse)
+	order := make([]int, len(entries))
+	for i := range entries {
+		order[i] = entries[i].idx
+	}
+	return order, nil
+}
+
+func fastSortDefaultElements(elems []object.Object, reverse bool) ([]object.Object, bool) {
+	if len(elems) == 0 {
+		return []object.Object{}, true
+	}
+	allInts := true
+	allFloats := true
+	allStrings := true
+	for _, e := range elems {
+		allInts = allInts && e.Type() == object.INTEGER_OBJ
+		allFloats = allFloats && e.Type() == object.FLOAT_OBJ
+		allStrings = allStrings && e.Type() == object.STRING_OBJ
+	}
+	newElems := make([]object.Object, len(elems))
+	if allStrings {
+		strs := make([]string, len(elems))
+		for i, e := range elems {
+			strs[i] = e.(*object.Stringo).Value
+		}
+		if reverse {
+			sort.Stable(sort.Reverse(sort.StringSlice(strs)))
+		} else {
+			sort.Strings(strs)
+		}
+		for i, e := range strs {
+			newElems[i] = &object.Stringo{Value: e}
+		}
+		return newElems, true
+	}
+	if allInts {
+		ints := make([]int, len(elems))
+		for i, e := range elems {
+			ints[i] = int(e.(*object.Integer).Value)
+		}
+		if reverse {
+			sort.Stable(sort.Reverse(sort.IntSlice(ints)))
+		} else {
+			sort.Ints(ints)
+		}
+		for i, e := range ints {
+			newElems[i] = object.NewInteger(int64(e))
+		}
+		return newElems, true
+	}
+	if allFloats {
+		floats := make([]float64, len(elems))
+		for i, e := range elems {
+			floats[i] = e.(*object.Float).Value
+		}
+		if reverse {
+			sort.Stable(sort.Reverse(sort.Float64Slice(floats)))
+		} else {
+			sort.Float64s(floats)
+		}
+		for i, e := range floats {
+			newElems[i] = &object.Float{Value: e}
+		}
+		return newElems, true
+	}
+	return nil, false
+}
+
+func sortList(vm *VM, l *object.List, reverse bool, keyArg object.Object) object.Object {
+	if keyArg.Type() == object.NULL_OBJ {
+		if !validateDefaultSortElements(l.Elements) {
+			return newError("`sort` error: all elements in list must be STRING, INTEGER, or FLOAT")
+		}
+		if newElems, ok := fastSortDefaultElements(l.Elements, reverse); ok {
+			return &object.List{Elements: newElems}
+		}
+	}
+	order, errObj := sortElementOrder(vm, l.Elements, reverse, keyArg)
+	if errObj != nil {
+		return errObj
+	}
+	newElems := make([]object.Object, len(order))
+	for i, idx := range order {
+		newElems[i] = l.Elements[idx]
+	}
+	return &object.List{Elements: newElems}
+}
+
+func sortString(vm *VM, s *object.Stringo, reverse bool, keyArg object.Object) object.Object {
+	chars := make([]object.Object, 0, len(s.Value))
+	for _, r := range s.Value {
+		chars = append(chars, object.NewString(string(r)))
+	}
+	order, errObj := sortElementOrder(vm, chars, reverse, keyArg)
+	if errObj != nil {
+		return errObj
+	}
+	var b strings.Builder
+	b.Grow(len(s.Value))
+	for _, idx := range order {
+		b.WriteString(chars[idx].(*object.Stringo).Value)
+	}
+	return object.NewString(b.String())
+}
+
+func sortMap(vm *VM, m *object.Map, reverse bool, keyArg object.Object) object.Object {
+	pairs := make([]object.MapPair, 0, m.Pairs.Len())
+	for _, k := range m.Pairs.Keys {
+		pair, ok := m.Pairs.Get(k)
+		if !ok {
+			continue
+		}
+		pairs = append(pairs, pair)
+	}
+	entries := make([]keyedSortEntry, len(pairs))
+	singleKey := true
+	if keyArg.Type() == object.NULL_OBJ {
+		keys := make([]object.Object, len(pairs))
+		for i := range pairs {
+			keys[i] = pairs[i].Key
+		}
+		if !validateDefaultSortElements(keys) {
+			return newError("`sort` error: all map keys must be STRING, INTEGER, FLOAT, BOOLEAN, or NULL")
+		}
+		for i := range pairs {
+			entries[i] = keyedSortEntry{key: pairs[i].Key, idx: i}
+		}
+	} else {
+		funs, errObj := parseSortKeyFuns(keyArg, true)
+		if errObj != nil {
+			return errObj
+		}
+		singleKey = len(funs) == 1
+		for i := range pairs {
+			if singleKey {
+				keyObj := callSortKey(vm, funs[0], pairs[i].Key, pairs[i].Value, true)
+				if errObj := validateSortKeyResult(keyObj); errObj != nil {
+					return errObj
+				}
+				entries[i] = keyedSortEntry{key: keyObj, idx: i}
+				continue
+			}
+			entryKeys := make([]object.Object, len(funs))
+			for k := range funs {
+				keyObj := callSortKey(vm, funs[k], pairs[i].Key, pairs[i].Value, true)
+				if errObj := validateSortKeyResult(keyObj); errObj != nil {
+					return errObj
+				}
+				entryKeys[k] = keyObj
+			}
+			entries[i] = keyedSortEntry{keys: entryKeys, idx: i}
+		}
+	}
+	sortKeyedEntries(entries, singleKey, reverse)
+	newMap := object.NewMapWithSize(len(pairs))
+	newMap.IsEnvBuiltin = m.IsEnvBuiltin
+	newMap.IsHTTPAction = m.IsHTTPAction
+	for _, entry := range entries {
+		pair := pairs[entry.idx]
+		hk := object.HashKey{Type: pair.Key.Type(), Value: object.HashObject(pair.Key)}
+		newMap.Pairs.Set(hk, pair)
+	}
+	return newMap
+}
+
+func sortSet(vm *VM, s *object.Set, reverse bool, keyArg object.Object) object.Object {
+	hashes := make([]uint64, 0, s.Elements.Len())
+	pairs := make([]object.SetPair, 0, s.Elements.Len())
+	for _, k := range s.Elements.Keys {
+		pair, ok := s.Elements.Get(k)
+		if !ok {
+			continue
+		}
+		hashes = append(hashes, k)
+		pairs = append(pairs, pair)
+	}
+	elems := make([]object.Object, len(pairs))
+	for i := range pairs {
+		elems[i] = pairs[i].Value
+	}
+	if keyArg.Type() == object.NULL_OBJ && !validateDefaultSortElements(elems) {
+		return newError("`sort` error: all elements in set must be STRING, INTEGER, FLOAT, BOOLEAN, or NULL")
+	}
+	order, errObj := sortElementOrder(vm, elems, reverse, keyArg)
+	if errObj != nil {
+		return errObj
+	}
+	newSet := &object.Set{Elements: object.NewSetElementsWithSize(len(order))}
+	for _, idx := range order {
+		newSet.Elements.Set(hashes[idx], pairs[idx])
+	}
+	return newSet
+}
+
+func sortStructOrder(vm *VM, bs *object.BlueStruct, reverse bool, keyArg object.Object) ([]int, *object.Error) {
+	entries := make([]keyedSortEntry, len(bs.Fields))
+	singleKey := true
+	if keyArg.Type() == object.NULL_OBJ {
+		for i, f := range bs.Fields {
+			entries[i] = keyedSortEntry{key: object.NewString(f), idx: i}
+		}
+	} else {
+		funs, errObj := parseSortKeyFuns(keyArg, true)
+		if errObj != nil {
+			return nil, errObj
+		}
+		singleKey = len(funs) == 1
+		for i, f := range bs.Fields {
+			fieldObj := object.NewString(f)
+			if singleKey {
+				keyObj := callSortKey(vm, funs[0], fieldObj, bs.Values[i], true)
+				if errObj := validateSortKeyResult(keyObj); errObj != nil {
+					return nil, errObj
+				}
+				entries[i] = keyedSortEntry{key: keyObj, idx: i}
+				continue
+			}
+			keys := make([]object.Object, len(funs))
+			for k := range funs {
+				keyObj := callSortKey(vm, funs[k], fieldObj, bs.Values[i], true)
+				if errObj := validateSortKeyResult(keyObj); errObj != nil {
+					return nil, errObj
+				}
+				keys[k] = keyObj
+			}
+			entries[i] = keyedSortEntry{keys: keys, idx: i}
+		}
+	}
+	sortKeyedEntries(entries, singleKey, reverse)
+	order := make([]int, len(entries))
+	for i := range entries {
+		order[i] = entries[i].idx
+	}
+	return order, nil
+}
+
+func sortStruct(vm *VM, bs *object.BlueStruct, reverse bool, keyArg object.Object) (*object.BlueStruct, []int, *object.Error) {
+	order, errObj := sortStructOrder(vm, bs, reverse, keyArg)
+	if errObj != nil {
+		return nil, nil, errObj
+	}
+	fields := make([]string, len(order))
+	values := make([]object.Object, len(order))
+	for i, idx := range order {
+		fields[i] = bs.Fields[idx]
+		values[i] = bs.Values[idx]
+	}
+	obj, err := object.NewBlueStruct(fields, values)
+	if err != nil {
+		return nil, nil, newError("`sort` error: %s", err.Error())
+	}
+	result, ok := obj.(*object.BlueStruct)
+	if !ok {
+		return nil, nil, newError("`sort` error: expected struct result")
+	}
+	return result, order, nil
+}
+
 func createSortBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 	return func(args ...object.Object) object.Object {
-		return getSortedListHelper(vm, args...)
+		return getSortedCollectionHelper(vm, args...)
 	}
 }
 
 func createSortedBuiltinFun(vm *VM) func(args ...object.Object) object.Object {
 	return func(args ...object.Object) object.Object {
-		o := getSortedListHelper(vm, args...)
+		if errObj := validateSortArgs(args); errObj != nil {
+			return errObj
+		}
+		reverse := args[1].(*object.Boolean).Value
+		keyArg := args[2]
+		if bs, ok := args[0].(*object.BlueStruct); ok {
+			order, errObj := sortStructOrder(vm, bs, reverse, keyArg)
+			if errObj != nil {
+				return errObj
+			}
+			bs.ReorderFields(order)
+			return object.NULL
+		}
+		o := getSortedCollectionHelper(vm, args...)
 		if isError(o) {
 			return o
 		}
-		l, ok := o.(*object.List)
-		if !ok {
-			return l
+		switch target := args[0].(type) {
+		case *object.List:
+			target.Elements = o.(*object.List).Elements
+		case *object.Map:
+			target.Pairs = o.(*object.Map).Pairs
+		case *object.Set:
+			target.Elements = o.(*object.Set).Elements
+		case *object.Stringo:
+			target.Value = o.(*object.Stringo).Value
 		}
-		args[0].(*object.List).Elements = l.Elements
 		return object.NULL
 	}
 }

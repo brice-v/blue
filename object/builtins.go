@@ -556,38 +556,36 @@ var Builtins = []*Builtin{
 			if len(args) != 1 {
 				return newInvalidArgCountError("reverse", len(args), 1, "")
 			}
-			if args[0].Type() != LIST_OBJ && args[0].Type() != STRING_OBJ && args[0].Type() != SET_OBJ && args[0].Type() != MAP_OBJ && args[0].Type() != BLUE_STRUCT_OBJ {
-				return newPositionalTypeError("reverse", 1, LIST_OBJ+", STRING, SET, MAP, or STRUCT", args[0].Type())
-			}
 			switch args[0].Type() {
-			case STRING_OBJ:
-				s := args[0].(*Stringo)
-				return NewString(xstrings.Reverse(s.Value))
 			case LIST_OBJ:
-				l := args[0].(*List)
+				l := args[0].Clone().(*List)
 				slices.Reverse(l.Elements)
 				return l
-			case MAP_OBJ:
-				m := args[0].(*Map)
-				m.Pairs.Reverse()
-				return m
+			case STRING_OBJ:
+				s := args[0].(*Stringo)
+				return &Stringo{Value: xstrings.Reverse(s.Value)}
 			case SET_OBJ:
-				s := args[0].(*Set)
+				s := args[0].Clone().(*Set)
 				s.Elements.Reverse()
 				return s
+			case MAP_OBJ:
+				m := args[0].Clone().(*Map)
+				m.Pairs.Reverse()
+				return m
 			case BLUE_STRUCT_OBJ:
-				s := args[0].(*BlueStruct)
+				s := args[0].Clone().(*BlueStruct)
 				s.Fields = slices.Clone(s.Fields)
 				slices.Reverse(s.Fields)
 				slices.Reverse(s.Values)
 				s.fieldIndex.Store(blueStructSchemaForFields(s.Fields))
 				return s
+			default:
+				return newPositionalTypeError("reverse", 1, LIST_OBJ+", STRING, SET, MAP, or STRUCT", args[0].Type())
 			}
-			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`reverse` reverse a string, list, set, map, struct in place and returns itself, except string",
-			signature:   "reverse(arg: any) -> any",
+			explanation: "`reverse` returns a cloned reversed version of a string, list, set, map, or struct",
+			signature:   "reverse(arg: list[any]|str|set[any]|map[any:any]|struct) -> list[any]|str|set[any]|map[any:any]|struct",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "reverse([1,2,3]) => [3,2,1]",
 		},
@@ -3995,14 +3993,14 @@ var Builtins = []*Builtin{
 		example:     "to_num('1') => 1",
 	}},
 	{Name: "_sort", Fun: nil, help: helpStrArgs{
-		explanation: "`sort` sorts the given list, if its ints, floats, or strings no custom key is needed, otherwise a function returning the key to sort should be returned (ie. a str, float, or int)",
-		signature:   "sort(l: list[int|float|str|any], reverse: bool=false, key: null|fun(e: list[any])=>int|str|float=null) -> list[int|float|str|any] (sorted)",
+		explanation: "`sort` returns a sorted copy of a list, map, set, struct, or string, sorting lists, sets, and strings by value, maps by key, and structs by field name unless key functions are provided; booleans and nulls are also sortable, with null sorting last",
+		signature:   "sort(arg: list[any]|map[any:any]|set[any]|struct|str, reverse: bool=false, key: null|fun(e: any)=>int|float|str|bool|null=null) -> list[any]|map[any:any]|set[any]|struct|str (sorted)",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "sort(['c','b','a']) => ['a','b','c']",
 	}},
 	{Name: "_sorted", Fun: nil, help: helpStrArgs{
-		explanation: "`sorted` sorts the given list, if its ints, floats, or strings no custom key is needed, otherwise a function returning the key to sort should be returned (ie. a str, float, or int). This function Mutates the underlying List",
-		signature:   "sorted(l: list[int|float|str|any], reverse: bool=false, key: null|fun(e: list[any])=>int|str|float=null) -> list[int|float|str|any] (sorted)",
+		explanation: "`sorted` sorts the given list, map, set, struct, or string in place, sorting lists, sets, and strings by value, maps by key, and structs by field name unless key functions are provided; booleans and nulls are also sortable, with null sorting last",
+		signature:   "sorted(arg: list[any]|map[any:any]|set[any]|struct|str, reverse: bool=false, key: null|fun(e: any)=>int|float|str|bool|null=null) -> null",
 		errors:      "InvalidArgCount,PositionalType,CustomError",
 		example:     "sorted(['c','b','a']) => null => side effect ['a','b','c']",
 	}},
@@ -4140,6 +4138,46 @@ var Builtins = []*Builtin{
 			return val
 		},
 		help: recvHelp,
+	},
+	{
+		Name: "reversed",
+		Fun: func(args ...Object) Object {
+			if len(args) != 1 {
+				return newInvalidArgCountError("reversed", len(args), 1, "")
+			}
+			switch args[0].Type() {
+			case STRING_OBJ:
+				s := args[0].(*Stringo)
+				return NewString(xstrings.Reverse(s.Value))
+			case LIST_OBJ:
+				l := args[0].(*List)
+				slices.Reverse(l.Elements)
+				return l
+			case MAP_OBJ:
+				m := args[0].(*Map)
+				m.Pairs.Reverse()
+				return m
+			case SET_OBJ:
+				s := args[0].(*Set)
+				s.Elements.Reverse()
+				return s
+			case BLUE_STRUCT_OBJ:
+				s := args[0].(*BlueStruct)
+				s.Fields = slices.Clone(s.Fields)
+				slices.Reverse(s.Fields)
+				slices.Reverse(s.Values)
+				s.fieldIndex.Store(blueStructSchemaForFields(s.Fields))
+				return s
+			default:
+				return newPositionalTypeError("reversed", 1, LIST_OBJ+", STRING, SET, MAP, or STRUCT", args[0].Type())
+			}
+		},
+		help: helpStrArgs{
+			explanation: "`reversed` reverses a string, list, set, map, or struct in place and returns the collection, except strings which return a reversed copy",
+			signature:   "reversed(arg: list[any]|str|set[any]|map[any:any]|struct) -> list[any]|str|set[any]|map[any:any]|struct",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "reversed([1,2,3]) => [3,2,1]",
+		},
 	},
 }
 

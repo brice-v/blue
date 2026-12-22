@@ -1,11 +1,8 @@
 TODO:
 
+- [ ] FEAT: Take another look at crypto, ensure "post quantum" things supported properly
 - [ ] FEAT: Support string interpolation helper to print out objects
     - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
-- [ ] Sort operations on maps/sets/etc.
-    - Sort by keys (ints/floats/etc.)
-    - custom sorts
-    - Basically allow it to not be a list
 - [ ] FEAT: Add a binary pack/unpack equivalent to python's struct.pack/unpack
     - blue has bytes plus to_bytes/encode/decode (hex/base64/base32) and crypto, but no way to pack typed values (int/float/bool, signed/unsigned, endianness) into bytes or read them back
     - [ ] Add pack/unpack/calcsize (and pack_into/unpack_from) or a small binary/struct module.
@@ -26,8 +23,6 @@ TODO:
 - [ ] Write up full docs in html
 - [ ] See if its possible to remove *ast.StringLiteral and just directly use *object.Stringo
 - Tmp
-- [ ] FEAT: sort doesnt work when nulls are in collections (realistically we can put at beginning or end)
-    - by fixing this we might as well add true and false to be sortable in collection as well?
 - [ ] Ensure destructuring works in more places (possibly update imports to work like they do in JS)
     - [ ] Aliasing for destructuring
     - [ ] Spread operator from JS
@@ -844,3 +839,9 @@ COMPLETED TASKS:
 - [x] FIX: Vscode extension breaks a bit with heavy use of string interpolation, even when valid
     - Need to investigate, seemed to recover after a restart but still
     - leaving as is
+- [x] Sort operations on maps/sets/etc.
+    - Sort by keys (ints/floats/etc.)
+    - custom sorts
+    - Basically allow it to not be a list
+- [x] FEAT: sort doesnt work when nulls are in collections (realistically we can put at beginning or end)
+    - by fixing this we might as well add true and false to be sortable in collection as well?

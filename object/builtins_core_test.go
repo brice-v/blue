@@ -415,6 +415,17 @@ func TestListMutatingBuiltins(t *testing.T) {
 		{name: "wrong type", args: []Object{&Integer{Value: 1}}, err: "PositionalTypeError"},
 		{name: "wrong arg count", args: []Object{}, err: "InvalidArgCountError"},
 	})
+	runBuiltinTests(t, "reversed", []builtinTestCase{
+		{name: "reversed list", args: []Object{&List{Elements: intObjs(1, 2, 3)}}, want: "[3, 2, 1]"},
+		{name: "reversed string", args: []Object{&Stringo{Value: "abc"}}, want: "cba"},
+		{name: "reversed small set", args: []Object{newTestSet(intObjs(1, 2, 3)...)}, want: "{3, 2, 1}"},
+		{name: "reversed large set", args: []Object{newTestSet(intObjs(1, 2, 3, 4, 5, 6, 7, 8, 9)...)}, want: "{9, 8, 7, 6, 5, 4, 3, 2, 1}"},
+		{name: "reversed small map", args: []Object{newTestMap(intObjs(1, 2, 3, 4)...)}, want: "{3: 4, 1: 2}"},
+		{name: "reversed large map", args: []Object{newTestMap(intObjs(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18)...)}, want: "{17: 18, 15: 16, 13: 14, 11: 12, 9: 10, 7: 8, 5: 6, 3: 4, 1: 2}"},
+		{name: "reversed struct", args: []Object{&BlueStruct{Fields: []string{"a", "b"}, Values: intObjs(1, 2)}}, want: "@{b: 2, a: 1}"},
+		{name: "wrong type", args: []Object{&Integer{Value: 1}}, err: "PositionalTypeError"},
+		{name: "wrong arg count", args: []Object{}, err: "InvalidArgCountError"},
+	})
 	for _, name := range []string{"push", "pop", "unshift", "shift"} {
 		fn := coreBuiltinFn(t, name)
 		if res := fn(&Stringo{Value: "ab"}, &Integer{Value: 1}); !isError(res) {
@@ -423,7 +434,7 @@ func TestListMutatingBuiltins(t *testing.T) {
 	}
 }
 
-func TestReverseStructRefreshesFieldIndex(t *testing.T) {
+func TestReversedStructRefreshesFieldIndex(t *testing.T) {
 	fields := []string{"a", "b", "c"}
 	obj, err := NewBlueStruct(fields, intObjs(1, 2, 3))
 	if err != nil {
@@ -434,9 +445,9 @@ func TestReverseStructRefreshesFieldIndex(t *testing.T) {
 		t.Fatalf("Get(a) before reverse = %v, %d", v, idx)
 	}
 
-	got := coreBuiltinFn(t, "reverse")(bs)
+	got := coreBuiltinFn(t, "reversed")(bs)
 	if got != obj {
-		t.Fatalf("reverse returned %v, want the same struct object", got)
+		t.Fatalf("reversed returned %v, want the same struct object", got)
 	}
 	if got.Inspect() != "@{c: 3, b: 2, a: 1}" {
 		t.Fatalf("reversed struct = %s", got.Inspect())
@@ -445,11 +456,117 @@ func TestReverseStructRefreshesFieldIndex(t *testing.T) {
 	for i, field := range []string{"c", "b", "a"} {
 		v, idx := bs.Get(field)
 		if idx != i || v.Inspect() != wantValues[i] {
-			t.Fatalf("Get(%s) after reverse = %v, %d", field, v, idx)
+			t.Fatalf("Get(%s) after reversed = %v, %d", field, v, idx)
 		}
 	}
 	if fields[0] != "a" || fields[1] != "b" || fields[2] != "c" {
-		t.Fatalf("reverse mutated the caller's fields slice: %v", fields)
+		t.Fatalf("reversed mutated the caller's fields slice: %v", fields)
+	}
+}
+
+func TestReverseClonesCollections(t *testing.T) {
+	reversedFn := coreBuiltinFn(t, "reverse")
+
+	nested := &List{Elements: intObjs(1, 2)}
+	origList := &List{Elements: []Object{nested, NewInteger(3)}}
+	gotList, ok := reversedFn(origList).(*List)
+	if !ok || gotList == origList {
+		t.Fatalf("reversed list = %T %v", reversedFn(origList), reversedFn(origList))
+	}
+	if gotList.Inspect() != "[3, [1, 2]]" || origList.Inspect() != "[[1, 2], 3]" {
+		t.Fatalf("list reverse mismatch: got %s original %s", gotList.Inspect(), origList.Inspect())
+	}
+	gotList.Elements[1].(*List).Elements[0] = NewInteger(99)
+	if nested.Elements[0].Inspect() != "1" {
+		t.Fatal("reversed list did not deep clone nested elements")
+	}
+
+	inner := &List{Elements: intObjs(7)}
+	origMap := newTestMap(NewString("a"), inner, NewString("b"), NewInteger(2))
+	gotMap, ok := reversedFn(origMap).(*Map)
+	if !ok || gotMap == origMap {
+		t.Fatalf("reversed map = %T", reversedFn(origMap))
+	}
+	if gotMap.Inspect() != "{b: 2, a: [7]}" || origMap.Inspect() != "{a: [7], b: 2}" {
+		t.Fatalf("map reverse mismatch: got %s original %s", gotMap.Inspect(), origMap.Inspect())
+	}
+	if pair, ok := gotMap.Get(NewString("a")); ok {
+		pair.Value.(*List).Elements[0] = NewInteger(88)
+	} else {
+		t.Fatal("reversed map missing key a")
+	}
+	if inner.Elements[0].Inspect() != "7" {
+		t.Fatal("reversed map did not deep clone values")
+	}
+
+	origSet := newTestSet(intObjs(1, 2, 3)...)
+	gotSet, ok := reversedFn(origSet).(*Set)
+	if !ok || gotSet == origSet {
+		t.Fatalf("reversed set = %T", reversedFn(origSet))
+	}
+	if gotSet.Inspect() != "{3, 2, 1}" || origSet.Inspect() != "{1, 2, 3}" {
+		t.Fatalf("set reverse mismatch: got %s original %s", gotSet.Inspect(), origSet.Inspect())
+	}
+
+	fields := []string{"a", "b"}
+	nestedStructValue := &List{Elements: intObjs(7)}
+	obj, err := NewBlueStruct(fields, []Object{NewInteger(1), nestedStructValue})
+	if err != nil {
+		t.Fatal(err)
+	}
+	origStruct := obj.(*BlueStruct)
+	gotStruct, ok := reversedFn(origStruct).(*BlueStruct)
+	if !ok || gotStruct == origStruct {
+		t.Fatalf("reversed struct = %T", reversedFn(origStruct))
+	}
+	if gotStruct.Inspect() != "@{b: [7], a: 1}" || origStruct.Inspect() != "@{a: 1, b: [7]}" {
+		t.Fatalf("struct reverse mismatch: got %s original %s", gotStruct.Inspect(), origStruct.Inspect())
+	}
+	if v, idx := gotStruct.Get("b"); idx != 0 || v.Inspect() != "[7]" {
+		t.Fatalf("reversed struct Get(b) = %v, %d", v, idx)
+	}
+	if v, _ := gotStruct.Get("b"); v != nil {
+		v.(*List).Elements[0] = NewInteger(88)
+	}
+	if nestedStructValue.Elements[0].Inspect() != "7" {
+		t.Fatal("reversed struct did not deep clone values")
+	}
+	if fields[0] != "a" || fields[1] != "b" {
+		t.Fatalf("reversed struct mutated caller fields: %v", fields)
+	}
+
+	origString := &Stringo{Value: "abc"}
+	gotString, ok := reversedFn(origString).(*Stringo)
+	if !ok || gotString == origString {
+		t.Fatalf("reversed string = %T", reversedFn(origString))
+	}
+	if gotString.Value != "cba" || origString.Value != "abc" {
+		t.Fatalf("string reverse mismatch: got %q original %q", gotString.Value, origString.Value)
+	}
+}
+
+func TestReversedMutatesInPlace(t *testing.T) {
+	reversedFn := coreBuiltinFn(t, "reversed")
+
+	list := &List{Elements: intObjs(1, 2, 3)}
+	if got := reversedFn(list); got != list || list.Inspect() != "[3, 2, 1]" {
+		t.Fatalf("reversed list = %v, want same list mutated to [3, 2, 1]", got)
+	}
+
+	m := newTestMap(NewString("a"), NewInteger(1), NewString("b"), NewInteger(2))
+	if got := reversedFn(m); got != m || m.Inspect() != "{b: 2, a: 1}" {
+		t.Fatalf("reversed map = %v, want same map mutated to {b: 2, a: 1}", got)
+	}
+
+	set := newTestSet(intObjs(1, 2, 3)...)
+	if got := reversedFn(set); got != set || set.Inspect() != "{3, 2, 1}" {
+		t.Fatalf("reversed set = %v, want same set mutated to {3, 2, 1}", got)
+	}
+
+	s := &Stringo{Value: "abc"}
+	gotString := reversedFn(s)
+	if gotString == s || s.Value != "abc" || gotString.Inspect() != "cba" {
+		t.Fatalf("reversed string = %v, original %q", gotString, s.Value)
 	}
 }
 

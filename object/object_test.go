@@ -876,6 +876,24 @@ func TestBlueStructSharedFieldSchema(t *testing.T) {
 	}
 }
 
+func TestBlueStructReorderFieldsRefreshesIndex(t *testing.T) {
+	obj, err := NewBlueStruct([]string{"c", "a", "b"}, []Object{NewInteger(3), NewInteger(1), NewInteger(2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bs := obj.(*BlueStruct)
+	bs.ReorderFields([]int{1, 2, 0})
+	if got := bs.Inspect(); got != "@{a: 1, b: 2, c: 3}" {
+		t.Fatalf("reordered struct = %s", got)
+	}
+	for i, name := range []string{"a", "b", "c"} {
+		v, idx := bs.Get(name)
+		if idx != i || v.Inspect() != []string{"1", "2", "3"}[i] {
+			t.Fatalf("Get(%s) after reorder = %v, %d", name, v, idx)
+		}
+	}
+}
+
 func TestSmallMapReadersAndOperations(t *testing.T) {
 	m := &Map{Pairs: NewPairsMap()}
 	const n = smallMapThreshold

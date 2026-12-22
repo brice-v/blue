@@ -104,3 +104,52 @@ println("obj_float_key_sorted = #{obj_float_key_sorted}")
 assert(obj_float_key_sorted == [{19.5: "Rajeev"},{20.8: "John"},{57.4: "Amanda"},{176.8: "Monica"}]);
 assert(obj_float_key.sorted(key=|e| => e.keys()[0]) == null);
 assert(obj_float_key == obj_float_key_sorted);
+
+val direct_map = {'b': 2, 'a': 1, 'c': 3};
+assert(direct_map.sort().keys() == ['a', 'b', 'c']);
+assert(direct_map.keys() == ['b', 'a', 'c']);
+assert(direct_map.sort(reverse=true).keys() == ['c', 'b', 'a']);
+var direct_map_mut = new(direct_map);
+assert(direct_map_mut.sorted() == null);
+assert(direct_map_mut.keys() == ['a', 'b', 'c']);
+var direct_map_rev = new(direct_map);
+assert(direct_map_rev.sorted(reverse=true) == null);
+assert(direct_map_rev.keys() == ['c', 'b', 'a']);
+val map_by_value = {'a': 3, 'b': 1, 'c': 2};
+assert(map_by_value.sort(key=|k| => map_by_value[k]).keys() == ['b', 'c', 'a']);
+assert(map_by_value.sort(key=fun(k, v) { return v }).keys() == ['b', 'c', 'a']);
+assert(map_by_value.sort(key=fun(k, v) { return v }, reverse=true).keys() == ['a', 'c', 'b']);
+val map_multi = {'a': 2, 'b': 1, 'c': 2};
+assert(map_multi.sort(key=[|k| => map_multi[k], |k| => k]).keys() == ['b', 'a', 'c']);
+
+val direct_set = {3, 1, 2};
+assert(to_list(direct_set.sort()) == [1, 2, 3]);
+assert(to_list(direct_set) == [3, 1, 2]);
+assert(to_list(direct_set.sort(reverse=true)) == [3, 2, 1]);
+assert(to_list(direct_set.sort(key=|e| => -e)) == [3, 2, 1]);
+var direct_set_mut = new(direct_set);
+assert(direct_set_mut.sorted() == null);
+assert(to_list(direct_set_mut) == [1, 2, 3]);
+var direct_set_rev = new(direct_set);
+assert(direct_set_rev.sorted(reverse=true) == null);
+assert(to_list(direct_set_rev) == [3, 2, 1]);
+
+val direct_struct = @{c: 3, a: 1, b: 2};
+val direct_struct_sorted = direct_struct.sort();
+assert("#{direct_struct_sorted}" == "@{a: 1, b: 2, c: 3}");
+assert("#{direct_struct}" == "@{c: 3, a: 1, b: 2}");
+var direct_struct_mut = @{c: 3, a: 1, b: 2};
+assert(direct_struct_mut.sorted() == null);
+assert("#{direct_struct_mut}" == "@{a: 1, b: 2, c: 3}");
+assert(direct_struct_mut.a == 1);
+val direct_struct_value_sorted = @{a: 3, b: 1}.sort(key=fun(f, v) { return v });
+assert("#{direct_struct_value_sorted}" == "@{b: 1, a: 3}");
+
+val direct_string = "cba";
+assert(direct_string.sort() == "abc");
+assert(direct_string == "cba");
+assert(direct_string.sort(reverse=true) == "cba");
+assert("aBc".sort(key=|c| => c) == "Bac");
+var direct_string_mut = "cba" + "d";
+assert(direct_string_mut.sorted() == null);
+assert(direct_string_mut == "abcd");

@@ -1,8 +1,8 @@
 #VM IGNORE
 val x = help(sort);
 println(x);
-val xx = """`sort` sorts the given list, if its ints, floats, or strings no custom key is needed, otherwise a function returning the key to sort should be returned (ie. a str, float, or int)
-    Signature:  sort(l: list[int|float|str|any], reverse: bool=false, key: null|fun(e: list[any])=>int|str|float=null) -> list[int|float|str|any] (sorted)
+val xx = """`sort` returns a sorted copy of a list, map, set, struct, or string, sorting lists, sets, and strings by value, maps by key, and structs by field name unless key functions are provided; booleans and nulls are also sortable, with null sorting last
+    Signature:  sort(arg: list[any]|map[any:any]|set[any]|struct|str, reverse: bool=false, key: null|fun(e: any)=>int|float|str|bool|null=null) -> list[any]|map[any:any]|set[any]|struct|str (sorted)
     Error(s):   InvalidArgCount,PositionalType,CustomError
     Example(s): sort(['c','b','a']) => ['a','b','c']
 
