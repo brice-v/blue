@@ -514,3 +514,20 @@ func TestDocstringForPreservesOrder(t *testing.T) {
 		t.Fatalf("docstring lines are not in source order: %q", decl.doc)
 	}
 }
+
+func TestTokenizeRegexWithFlags(t *testing.T) {
+	src := newDocSource("t.b", "val r = r/abc/igm\n")
+	tokens := tokenize(src.runes)
+	found := false
+	for _, tok := range tokens {
+		if tok.kind == kString && tok.text == "r/abc/igm" {
+			found = true
+		}
+		if tok.kind == kIdent && (tok.text == "igm" || tok.text == "i") {
+			t.Fatalf("regex flags leaked as identifier: %q", tok.text)
+		}
+	}
+	if !found {
+		t.Fatal("regex literal with flags was not tokenized as one string token")
+	}
+}

@@ -820,6 +820,37 @@ func TestNextTokenRegexWithEscapedSlash(t *testing.T) {
 	}
 }
 
+func TestNextTokenRegexFlags(t *testing.T) {
+	input := `r/abc/igm + 1`
+	l := New(input, "<internal:test>")
+	tok := l.NextToken()
+	if tok.Type != token.REGEX {
+		t.Fatalf("expected REGEX, got %v", tok.Type)
+	}
+	if tok.Literal != "abc" {
+		t.Errorf("expected regex literal abc, got %q", tok.Literal)
+	}
+	if tok.Flags != "igm" {
+		t.Errorf("expected regex flags igm, got %q", tok.Flags)
+	}
+	next := l.NextToken()
+	if next.Type != token.PLUS {
+		t.Fatalf("expected PLUS after regex flags, got %v", next.Type)
+	}
+}
+
+func TestNextTokenRegexNoFlags(t *testing.T) {
+	input := `r/abc/ + 1`
+	l := New(input, "<internal:test>")
+	tok := l.NextToken()
+	if tok.Type != token.REGEX {
+		t.Fatalf("expected REGEX, got %v", tok.Type)
+	}
+	if tok.Flags != "" {
+		t.Errorf("expected no regex flags, got %q", tok.Flags)
+	}
+}
+
 func TestNextTokenRegexUnfinished(t *testing.T) {
 	input := `r/unclosed`
 	l := New(input, "<internal:test>")

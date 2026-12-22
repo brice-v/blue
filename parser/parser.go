@@ -1527,6 +1527,7 @@ func (p *Parser) parseRegexLiteral() ast.Expression {
 	return &ast.RegexLiteral{
 		Token: p.curToken,
 		Value: p.curToken.Literal,
+		Flags: p.curToken.Flags,
 	}
 }
 

@@ -243,6 +243,7 @@ func writeNode(b *strings.Builder, node Node) {
 		b.WriteString("r/")
 		b.WriteString(strings.ReplaceAll(n.Value, "\\", "\\\\"))
 		b.WriteByte('/')
+		b.WriteString(n.Flags)
 	case *ByteStringLiteral:
 		val := fmt.Sprintf("%q", n.Value)
 		if n.Token.Type == token.BYTE_STRING_DOUBLE_QUOTE {

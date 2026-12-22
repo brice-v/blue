@@ -15,6 +15,7 @@ type Type string
 type Token struct {
 	Type    Type
 	Literal string
+	Flags   string
 
 	Filepath       string
 	LineNumber     int

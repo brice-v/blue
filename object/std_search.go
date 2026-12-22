@@ -89,7 +89,7 @@ var SearchBuiltins = []*Builtin{
 			var re *regexp.Regexp
 			if args[1].Type() == STRING_OBJ {
 				strQuery := args[1].(*Stringo).Value
-				re1, err := regexp.Compile(strQuery)
+				re1, err := compileRegexCached(strQuery)
 				if err != nil {
 					return newError("`by_regex` error: failed to compile regexp %q", strQuery)
 				}

@@ -560,17 +560,63 @@ func (g *GoObjectGob) Help() string {
 
 // Regex is the string oject struct which contains a string value
 type Regex struct {
-	Value *regexp.Regexp
+	Value   *regexp.Regexp
+	Pattern string
+	Flags   string
 }
 
 // Type returns the string object type
 func (r *Regex) Type() Type { return REGEX_OBJ }
 
 // Inspect returns the string value
-func (r *Regex) Inspect() string { return "/" + r.Value.String() + "/" }
+func (r *Regex) Inspect() string {
+	pattern := r.Pattern
+	if pattern == "" && r.Flags == "" && r.Value != nil && r.Value.String() != "" {
+		pattern = r.Value.String()
+	}
+	return "/" + pattern + "/" + r.Flags
+}
 
 func (r *Regex) Help() string {
 	return createHelpStringForObject("Regex", "is the object that represents the Regex", r)
+}
+
+func normalizeRegexFlags(flags string) (string, string, error) {
+	var stored strings.Builder
+	var inline strings.Builder
+	seen := map[rune]struct{}{}
+	for _, flag := range flags {
+		if _, ok := seen[flag]; ok {
+			continue
+		}
+		seen[flag] = struct{}{}
+		switch flag {
+		case 'i', 'm', 's', 'U':
+			stored.WriteRune(flag)
+			inline.WriteRune(flag)
+		case 'g':
+			stored.WriteRune(flag)
+		default:
+			return "", "", fmt.Errorf("invalid regex flag %q", flag)
+		}
+	}
+	return stored.String(), inline.String(), nil
+}
+
+func CompileRegex(pattern, flags string) (*regexp.Regexp, string, error) {
+	normalizedFlags, inlineFlags, err := normalizeRegexFlags(flags)
+	if err != nil {
+		return nil, "", err
+	}
+	compiledPattern := pattern
+	if inlineFlags != "" {
+		compiledPattern = "(?" + inlineFlags + ")" + pattern
+	}
+	re, err := regexp.Compile(compiledPattern)
+	if err != nil {
+		return nil, "", err
+	}
+	return re, normalizedFlags, nil
 }
 
 // BuiltinFunction is the type that will allow us to support
@@ -1530,7 +1576,7 @@ func (c *Hasher) hash(obj Object) uint64 {
 	case GO_OBJ:
 		hasher.WriteString(obj.Inspect())
 	case REGEX_OBJ:
-		hasher.WriteString(obj.(*Regex).Value.String())
+		hasher.WriteString(obj.(*Regex).Inspect())
 	case PROCESS_OBJ:
 		hasher.WriteString(obj.Inspect())
 	case COMPILED_FUNCTION_OBJ:

@@ -211,6 +211,14 @@ func decodeFromType(t iType, data []byte, depth int) (Object, error) {
 		}
 		return x, nil
 	case i_REGEX_OBJ:
+		var enc struct {
+			Pattern  string
+			Flags    string
+			Compiled string
+		}
+		if err := cbor.Unmarshal(data, &enc); err == nil {
+			return &Regex{Value: regexp.MustCompile(enc.Compiled), Pattern: enc.Pattern, Flags: enc.Flags}, nil
+		}
 		var x string
 		diag("REGEX", data)
 		err := cbor.Unmarshal(data, &x)
@@ -476,8 +484,12 @@ func marshalObjectDepth(obj Object, depth int) (ObjectWrapper, error) {
 			Device: uint8(tt.Device()),
 		})
 	case i_REGEX_OBJ:
-		s := obj.(*Regex).Value.String()
-		data, err = cbor.Marshal(s)
+		r := obj.(*Regex)
+		data, err = cbor.Marshal(struct {
+			Pattern  string
+			Flags    string
+			Compiled string
+		}{Pattern: r.Pattern, Flags: r.Flags, Compiled: r.Value.String()})
 	case i_BYTES_OBJ:
 		bs := obj.(*Bytes).Value
 		data, err = cbor.Marshal(bs)

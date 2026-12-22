@@ -1,5 +1,6 @@
 TODO:
 
+- [ ] FEAT: Make brackets optional for single line lambda || => 1, or for match arms
 - [ ] FEAT: Take another look at crypto, ensure "post quantum" things supported properly
 - [ ] FEAT: Support string interpolation helper to print out objects
     - in above #{=VAR} will return a string with the VARNAME = VAR_AS_STRING
@@ -27,11 +28,6 @@ TODO:
     - [ ] Aliasing for destructuring
     - [ ] Spread operator from JS
     - [ ] Map on lambda with destructuring (for maps, lists, etc.)
-- [ ] Expand Regex functions and support https://pkg.go.dev/regexp
-    - https://pkg.go.dev/regexp/syntax
-    - [x] Add function like re('') to convert string to regex object
-    - Make regex literal work in match statement (kind of like what ruby does?)
-    - [ ] Add `igm` flags and support them in regex literal or re() function
 - [ ] Expand blueObjectToGoObject and goObjectToBlueObject to support all nested variations as well
 - [ ] Add a fix for interface maps to use ordered so we can translate back and forth from blue <-> go <-> blue objects
     - Assuming this doesnt break any existing areas its much more consistent for sorting objects
@@ -845,3 +841,8 @@ COMPLETED TASKS:
     - Basically allow it to not be a list
 - [x] FEAT: sort doesnt work when nulls are in collections (realistically we can put at beginning or end)
     - by fixing this we might as well add true and false to be sortable in collection as well?
+- [x] Expand Regex functions and support https://pkg.go.dev/regexp
+    - https://pkg.go.dev/regexp/syntax
+    - [x] Add function like re('') to convert string to regex object
+    - [x] Make regex literal work in match statement (kind of like what ruby does?)
+    - [x] Add `igm` flags and support them in regex literal or re() function

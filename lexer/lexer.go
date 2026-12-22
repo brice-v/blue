@@ -523,7 +523,7 @@ func (l *Lexer) readHexRunes(n int) (rune, error) {
 }
 
 // readRegexLiteral will consume tokens until the regex literal is fully read
-func (l *Lexer) readRegexLiteral() (string, error) {
+func (l *Lexer) readRegexLiteral() (string, string, error) {
 	b := &strings.Builder{}
 
 	for {
@@ -542,11 +542,17 @@ func (l *Lexer) readRegexLiteral() (string, error) {
 	}
 
 	if l.ch != '/' {
-		return "", fmt.Errorf("regex is not ended")
+		return "", "", fmt.Errorf("regex is not ended")
 	}
 	l.readChar()
 
-	return b.String(), nil
+	var flags strings.Builder
+	for isLetter(l.ch) {
+		flags.WriteRune(l.ch)
+		l.readChar()
+	}
+
+	return b.String(), flags.String(), nil
 }
 
 func isWs(ch rune) bool {
@@ -772,7 +778,7 @@ func (l *Lexer) NextToken() token.Token {
 	default:
 		if l.ch == 'r' && l.peekChar() == '/' {
 			tok = l.makeTwoCharToken(token.REGEX)
-			str, err := l.readRegexLiteral()
+			str, flags, err := l.readRegexLiteral()
 			if err != nil {
 				tok = l.newToken(token.ILLEGAL, l.prevCh)
 				tok.Filepath = l.fname
@@ -780,6 +786,7 @@ func (l *Lexer) NextToken() token.Token {
 				tok.PositionInLine = l.posInLine
 			}
 			tok.Literal = str
+			tok.Flags = flags
 			return tok
 		} else if l.ch == 'b' && (l.peekChar() == '\'' || l.peekChar() == '"') {
 			if l.peekChar() == '\'' {

@@ -923,6 +923,18 @@ func TestRegexLiteralStringWithBackslash(t *testing.T) {
 	}
 }
 
+func TestRegexLiteralStringWithFlags(t *testing.T) {
+	rl := &RegexLiteral{
+		Token: token.Token{Type: token.REGEX, Literal: "r/"},
+		Value: "^[a-z]+$",
+		Flags: "igm",
+	}
+	expected := `r/^[a-z]+$/igm`
+	if rl.String() != expected {
+		t.Errorf("String() = %q, want %q", rl.String(), expected)
+	}
+}
+
 func TestByteStringLiteralTokenLiteral(t *testing.T) {
 	for _, typ := range []token.Type{token.BYTE_STRING_DOUBLE_QUOTE, token.BYTE_STRING_SINGLE_QUOTE} {
 		bsl := &ByteStringLiteral{

@@ -3200,24 +3200,31 @@ var Builtins = []*Builtin{
 	{
 		Name: "re",
 		Fun: func(args ...Object) Object {
-			if len(args) != 1 {
-				return newInvalidArgCountError("re", len(args), 1, "")
+			if len(args) != 1 && len(args) != 2 {
+				return newInvalidArgCountError("re", len(args), 1, "or 2")
 			}
 			if args[0].Type() != STRING_OBJ {
 				return newPositionalTypeError("re", 1, STRING_OBJ, args[0].Type())
 			}
+			flags := ""
+			if len(args) == 2 {
+				if args[1].Type() != STRING_OBJ {
+					return newPositionalTypeError("re", 2, STRING_OBJ, args[1].Type())
+				}
+				flags = args[1].(*Stringo).Value
+			}
 			s := args[0].(*Stringo).Value
-			re, err := compileRegexCached(s)
+			re, normalizedFlags, err := compileRegexCachedFlags(s, flags)
 			if err != nil {
 				return newError("`re` error: %s", err.Error())
 			}
-			return &Regex{Value: re}
+			return &Regex{Value: re, Pattern: s, Flags: normalizedFlags}
 		},
 		help: helpStrArgs{
-			explanation: "`re` returns a regex object for the given string",
-			signature:   "re(arg: str) -> regex",
+			explanation: "`re` returns a regex object for the given pattern string and optional flags (i: case-insensitive, g: global, m: multi-line, s: dot matches newline, U: ungreedy)",
+			signature:   "re(pattern: str, flags: str='') -> regex",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
-			example:     "re('abc') => r/abc/",
+			example:     "re('abc', 'i') => r/abc/i",
 		},
 	},
 	{
@@ -4179,6 +4186,172 @@ var Builtins = []*Builtin{
 			example:     "reversed([1,2,3]) => [3,2,1]",
 		},
 	},
+	{
+		Name: "find_groups",
+		Fun: func(args ...Object) Object {
+			re, input, errObj := regexAndInput("find_groups", args)
+			if errObj != nil {
+				return errObj
+			}
+			matches := re.FindStringSubmatch(input)
+			if matches == nil {
+				return NULL
+			}
+			return &List{Elements: createStringList(matches)}
+		},
+		help: helpStrArgs{
+			explanation: "`find_groups` returns the first regex match and its capture groups as a list, or null when there is no match; accepts (str, regex|str) in either argument order",
+			signature:   "find_groups(str_to_search: str, query: str|regex) -> list[str]|null",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "find_groups('abc123', r/([a-z]+)([0-9]+)/) => ['abc123', 'abc', '123']",
+		},
+	},
+	{
+		Name: "find_all_groups",
+		Fun: func(args ...Object) Object {
+			re, input, errObj := regexAndInput("find_all_groups", args)
+			if errObj != nil {
+				return errObj
+			}
+			matches := re.FindAllStringSubmatch(input, -1)
+			results := make([]Object, len(matches))
+			for i, match := range matches {
+				results[i] = &List{Elements: createStringList(match)}
+			}
+			return &List{Elements: results}
+		},
+		help: helpStrArgs{
+			explanation: "`find_all_groups` returns a list of regex matches with their capture groups; accepts (str, regex|str) in either argument order",
+			signature:   "find_all_groups(str_to_search: str, query: str|regex) -> list[list[str]]",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "find_all_groups('a1 b2', r/([a-z])([0-9])/) => [['a1', 'a', '1'], ['b2', 'b', '2']]",
+		},
+	},
+	{
+		Name: "find_index",
+		Fun: func(args ...Object) Object {
+			re, input, errObj := regexAndInput("find_index", args)
+			if errObj != nil {
+				return errObj
+			}
+			index := re.FindStringIndex(input)
+			if index == nil {
+				return NULL
+			}
+			return &List{Elements: []Object{NewInteger(int64(index[0])), NewInteger(int64(index[1]))}}
+		},
+		help: helpStrArgs{
+			explanation: "`find_index` returns the byte start and end index of the first regex match as a two-element list, or null when there is no match; accepts (str, regex|str) in either argument order",
+			signature:   "find_index(str_to_search: str, query: str|regex) -> list[int]|null",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "find_index('abc123', r/[0-9]+/) => [3, 6]",
+		},
+	},
+	{
+		Name: "find_all_index",
+		Fun: func(args ...Object) Object {
+			re, input, errObj := regexAndInput("find_all_index", args)
+			if errObj != nil {
+				return errObj
+			}
+			indexes := re.FindAllStringIndex(input, -1)
+			results := make([]Object, len(indexes))
+			for i, index := range indexes {
+				results[i] = &List{Elements: []Object{NewInteger(int64(index[0])), NewInteger(int64(index[1]))}}
+			}
+			return &List{Elements: results}
+		},
+		help: helpStrArgs{
+			explanation: "`find_all_index` returns a list of byte start and end index pairs for all regex matches; accepts (str, regex|str) in either argument order",
+			signature:   "find_all_index(str_to_search: str, query: str|regex) -> list[list[int]]",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "find_all_index('a1b22', r/[0-9]+/) => [[1, 2], [3, 5]]",
+		},
+	},
+	{
+		Name: "subexp_names",
+		Fun: func(args ...Object) Object {
+			re, errObj := regexOnlyArg("subexp_names", args)
+			if errObj != nil {
+				return errObj
+			}
+			return &List{Elements: createStringList(re.SubexpNames())}
+		},
+		help: helpStrArgs{
+			explanation: "`subexp_names` returns the capture group names of a regex (the first entry is the full match and is empty)",
+			signature:   "subexp_names(pattern: regex|str) -> list[str]",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "subexp_names(r/(?P<word>[a-z]+)/) => ['', 'word']",
+		},
+	},
+	{
+		Name: "num_subexp",
+		Fun: func(args ...Object) Object {
+			re, errObj := regexOnlyArg("num_subexp", args)
+			if errObj != nil {
+				return errObj
+			}
+			return NewInteger(int64(re.NumSubexp()))
+		},
+		help: helpStrArgs{
+			explanation: "`num_subexp` returns the number of capturing groups in a regex",
+			signature:   "num_subexp(pattern: regex|str) -> int",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "num_subexp(r/(a)(b)/) => 2",
+		},
+	},
+	{
+		Name: "quote_regex",
+		Fun: func(args ...Object) Object {
+			if len(args) != 1 {
+				return newInvalidArgCountError("quote_regex", len(args), 1, "")
+			}
+			if args[0].Type() != STRING_OBJ {
+				return newPositionalTypeError("quote_regex", 1, STRING_OBJ, args[0].Type())
+			}
+			return NewString(regexp.QuoteMeta(args[0].(*Stringo).Value))
+		},
+		help: helpStrArgs{
+			explanation: "`quote_regex` returns a string with regex metacharacters escaped so it matches literally",
+			signature:   "quote_regex(arg: str) -> str",
+			errors:      "InvalidArgCount,PositionalType",
+			example:     "quote_regex('a.b') => 'a\\.b'",
+		},
+	},
+	{
+		Name: "replace_regex_literal",
+		Fun: func(args ...Object) Object {
+			if len(args) != 3 {
+				return newInvalidArgCountError("replace_regex_literal", len(args), 3, "")
+			}
+			if args[0].Type() != STRING_OBJ {
+				return newPositionalTypeError("replace_regex_literal", 1, STRING_OBJ, args[0].Type())
+			}
+			if args[2].Type() != STRING_OBJ {
+				return newPositionalTypeError("replace_regex_literal", 3, STRING_OBJ, args[2].Type())
+			}
+			var re *regexp.Regexp
+			switch args[1].Type() {
+			case REGEX_OBJ:
+				re = args[1].(*Regex).Value
+			case STRING_OBJ:
+				var err error
+				re, err = compileRegexCached(args[1].(*Stringo).Value)
+				if err != nil {
+					return newError("`replace_regex_literal` error: %s", err.Error())
+				}
+			default:
+				return newPositionalTypeError("replace_regex_literal", 2, "STRING or REGEX", args[1].Type())
+			}
+			return NewString(re.ReplaceAllLiteralString(args[0].(*Stringo).Value, args[2].(*Stringo).Value))
+		},
+		help: helpStrArgs{
+			explanation: "`replace_regex_literal` replaces all regex matches with a literal string, without expanding $1 or other replacement syntax",
+			signature:   "replace_regex_literal(str_to_replace: str, replacer: str|regex, replaced: str) -> str",
+			errors:      "InvalidArgCount,PositionalType,CustomError",
+			example:     "replace_regex_literal('a1b2', r/[0-9]/, '$') => 'a$b$'",
+		},
+	},
 }
 
 var sendHelp = helpStrArgs{
@@ -4391,23 +4564,71 @@ var regexCache = struct {
 	order  []string
 }{values: make(map[string]*regexp.Regexp, regexCacheMax)}
 
-func compileRegexCached(pattern string) (*regexp.Regexp, error) {
-	regexCache.Lock()
-	if re, ok := regexCache.values[pattern]; ok {
-		regexCache.Unlock()
+func regexAndInput(funName string, args []Object) (*regexp.Regexp, string, *Error) {
+	if len(args) != 2 {
+		return nil, "", newInvalidArgCountError(funName, len(args), 2, "")
+	}
+	switch {
+	case args[0].Type() == REGEX_OBJ && args[1].Type() == STRING_OBJ:
+		return args[0].(*Regex).Value, args[1].(*Stringo).Value, nil
+	case args[0].Type() == STRING_OBJ && args[1].Type() == REGEX_OBJ:
+		return args[1].(*Regex).Value, args[0].(*Stringo).Value, nil
+	case args[0].Type() == STRING_OBJ && args[1].Type() == STRING_OBJ:
+		re, err := compileRegexCached(args[1].(*Stringo).Value)
+		if err != nil {
+			return nil, "", newError("`%s` error: %s", funName, err.Error())
+		}
+		return re, args[0].(*Stringo).Value, nil
+	default:
+		return nil, "", newError("PositionalTypeError: `%s` expects (str, str|regex). got=(%s, %s)", funName, args[0].Type(), args[1].Type())
+	}
+}
+
+func regexOnlyArg(funName string, args []Object) (*regexp.Regexp, *Error) {
+	if len(args) != 1 {
+		return nil, newInvalidArgCountError(funName, len(args), 1, "")
+	}
+	switch args[0].Type() {
+	case REGEX_OBJ:
+		return args[0].(*Regex).Value, nil
+	case STRING_OBJ:
+		re, err := compileRegexCached(args[0].(*Stringo).Value)
+		if err != nil {
+			return nil, newError("`%s` error: %s", funName, err.Error())
+		}
 		return re, nil
+	default:
+		return nil, newError("PositionalTypeError: `%s` expects REGEX or STRING. got=%s", funName, args[0].Type())
+	}
+}
+
+func compileRegexCached(pattern string) (*regexp.Regexp, error) {
+	re, _, err := compileRegexCachedFlags(pattern, "")
+	return re, err
+}
+
+func compileRegexCachedFlags(pattern, flags string) (*regexp.Regexp, string, error) {
+	normalizedFlags, _, err := normalizeRegexFlags(flags)
+	if err != nil {
+		return nil, "", err
+	}
+	key := normalizedFlags + "\x00" + pattern
+	regexCache.Lock()
+	if re, ok := regexCache.values[key]; ok {
+		regexCache.Unlock()
+		return re, normalizedFlags, nil
 	}
 	regexCache.Unlock()
 
-	re, err := regexp.Compile(pattern)
+	re, normalized, err := CompileRegex(pattern, normalizedFlags)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	regexCache.Lock()
-	if existing, ok := regexCache.values[pattern]; ok {
+	if existing, ok := regexCache.values[key]; ok {
 		regexCache.Unlock()
-		return existing, nil
+		return existing, normalized, nil
 	}
 	if len(regexCache.order) >= regexCacheMax {
 		old := regexCache.order[0]
@@ -4415,8 +4636,8 @@ func compileRegexCached(pattern string) (*regexp.Regexp, error) {
 		copy(regexCache.order, regexCache.order[1:])
 		regexCache.order = regexCache.order[:len(regexCache.order)-1]
 	}
-	regexCache.values[pattern] = re
-	regexCache.order = append(regexCache.order, pattern)
+	regexCache.values[key] = re
+	regexCache.order = append(regexCache.order, key)
 	regexCache.Unlock()
-	return re, nil
+	return re, normalized, nil
 }

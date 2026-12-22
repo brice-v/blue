@@ -133,6 +133,12 @@ func isError(obj object.Object) bool {
 }
 
 func matches(left, right object.Object) bool {
+	if left.Type() == object.REGEX_OBJ && right.Type() == object.STRING_OBJ {
+		return left.(*object.Regex).Value.MatchString(right.(*object.Stringo).Value)
+	}
+	if left.Type() == object.STRING_OBJ && right.Type() == object.REGEX_OBJ {
+		return right.(*object.Regex).Value.MatchString(left.(*object.Stringo).Value)
+	}
 	if left.Type() != right.Type() {
 		return false
 	}
@@ -177,22 +183,7 @@ func matchMap(left, right *object.Map) bool {
 		if leftPair.Value == object.VM_IGNORE {
 			continue
 		}
-		if leftPair.Value.Type() != rightPair.Value.Type() {
-			return false
-		}
-		if isPrimitive(leftPair.Value.Type()) && matchPrimitive(leftPair.Value, rightPair.Value) {
-			continue
-		} else if leftPair.Value.Type() == object.MAP_OBJ && matchMap(leftPair.Value.(*object.Map), rightPair.Value.(*object.Map)) {
-			continue
-		} else if leftPair.Value.Type() == object.LIST_OBJ && matchList(leftPair.Value.(*object.List), rightPair.Value.(*object.List)) {
-			continue
-		} else if leftPair.Value.Type() == object.SET_OBJ && matchSet(leftPair.Value.(*object.Set), rightPair.Value.(*object.Set)) {
-			continue
-		} else if leftPair.Value.Type() == object.BLUE_STRUCT_OBJ && matchStruct(leftPair.Value.(*object.BlueStruct), rightPair.Value.(*object.BlueStruct)) {
-			continue
-		} else if object.HashObject(leftPair.Value) == object.HashObject(rightPair.Value) {
-			continue
-		} else {
+		if !matches(leftPair.Value, rightPair.Value) {
 			return false
 		}
 	}
@@ -209,22 +200,7 @@ func matchList(left, right *object.List) bool {
 		if leftElem == object.VM_IGNORE {
 			continue
 		}
-		if leftElem.Type() != rightElem.Type() {
-			return false
-		}
-		if isPrimitive(leftElem.Type()) && matchPrimitive(leftElem, rightElem) {
-			continue
-		} else if leftElem.Type() == object.MAP_OBJ && matchMap(leftElem.(*object.Map), rightElem.(*object.Map)) {
-			continue
-		} else if leftElem.Type() == object.LIST_OBJ && matchList(leftElem.(*object.List), rightElem.(*object.List)) {
-			continue
-		} else if leftElem.Type() == object.SET_OBJ && matchSet(leftElem.(*object.Set), rightElem.(*object.Set)) {
-			continue
-		} else if leftElem.Type() == object.BLUE_STRUCT_OBJ && matchStruct(leftElem.(*object.BlueStruct), rightElem.(*object.BlueStruct)) {
-			continue
-		} else if object.HashObject(leftElem) == object.HashObject(rightElem) {
-			continue
-		} else {
+		if !matches(leftElem, rightElem) {
 			return false
 		}
 	}
@@ -260,9 +236,6 @@ func matchStruct(left, right *object.BlueStruct) bool {
 		}
 		rightVal, _ := right.Get(field)
 		if rightVal == nil {
-			return false
-		}
-		if leftVal.Type() != rightVal.Type() {
 			return false
 		}
 		if !matches(leftVal, rightVal) {

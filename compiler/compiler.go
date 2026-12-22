@@ -15,7 +15,6 @@ import (
 	"log"
 	"math"
 	"os"
-	"regexp"
 	"sort"
 )
 
@@ -557,11 +556,11 @@ func (c *Compiler) Compile(node ast.Node) error {
 		literal := &object.BigFloat{Value: node.Value}
 		c.emit(code.OpConstant, c.addConstant(literal))
 	case *ast.RegexLiteral:
-		r, err := regexp.Compile(node.Token.Literal)
+		r, normalizedFlags, err := object.CompileRegex(node.Value, node.Flags)
 		if err != nil {
-			return fmt.Errorf("failed to create regex literal %q", node.TokenLiteral())
+			return fmt.Errorf("failed to create regex literal %q: %s", node.TokenLiteral(), err.Error())
 		}
-		literal := &object.Regex{Value: r}
+		literal := &object.Regex{Value: r, Pattern: node.Value, Flags: normalizedFlags}
 		c.emit(code.OpConstant, c.addConstant(literal))
 	case *ast.ByteStringLiteral:
 		literal := &object.Bytes{Value: []byte(node.Token.Literal)}

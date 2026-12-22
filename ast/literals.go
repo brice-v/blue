@@ -236,6 +236,7 @@ func (sl *StringLiteral) StringWithoutQuotes() string { return sl.Value }
 type RegexLiteral struct {
 	Token token.Token
 	Value string
+	Flags string
 }
 
 func (rl *RegexLiteral) expressionNode()         {}

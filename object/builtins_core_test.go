@@ -1026,3 +1026,196 @@ func TestKVConcurrentPutAndGet(t *testing.T) {
 		}
 	}
 }
+
+func mustRegex(t *testing.T, pattern, flags string) *Regex {
+	t.Helper()
+	obj := coreBuiltinFn(t, "re")(NewString(pattern), NewString(flags))
+	if isError(obj) {
+		t.Fatalf("re(%q, %q) error: %s", pattern, flags, obj.Inspect())
+	}
+	return obj.(*Regex)
+}
+
+func TestCompileRegexFlags(t *testing.T) {
+	re, flags, err := CompileRegex("abc", "igmi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if flags != "igm" {
+		t.Fatalf("normalized flags = %q, want igm", flags)
+	}
+	if !re.MatchString("ABC") {
+		t.Fatal("case-insensitive regex did not match uppercase")
+	}
+
+	multiline, _, err := CompileRegex("^foo$", "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !multiline.MatchString("bar\nfoo\nbaz") {
+		t.Fatal("multiline regex did not match line")
+	}
+	plain, _, err := CompileRegex("^foo$", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.MatchString("bar\nfoo\nbaz") {
+		t.Fatal("plain regex unexpectedly matched inner line")
+	}
+
+	if _, _, err := CompileRegex("abc", "z"); err == nil || !strings.Contains(err.Error(), "invalid regex flag") {
+		t.Fatalf("invalid flag error = %v", err)
+	}
+	if _, _, err := CompileRegex("(", ""); err == nil {
+		t.Fatal("invalid pattern should error")
+	}
+}
+
+func TestRegexBuiltinFlags(t *testing.T) {
+	fn := coreBuiltinFn(t, "re")
+	plain := fn(NewString("abc"))
+	if plain.Inspect() != "/abc/" {
+		t.Fatalf("plain regex inspect = %q", plain.Inspect())
+	}
+	flagged := fn(NewString("abc"), NewString("i"))
+	re, ok := flagged.(*Regex)
+	if !ok {
+		t.Fatalf("re returned %T", flagged)
+	}
+	if re.Pattern != "abc" || re.Flags != "i" || re.Inspect() != "/abc/i" {
+		t.Fatalf("regex metadata = %+v inspect=%q", re, re.Inspect())
+	}
+	if !re.Value.MatchString("ABC") {
+		t.Fatal("re('abc', 'i') did not match uppercase")
+	}
+	if got := fn(NewString("abc"), NewString("g")); isError(got) || got.Inspect() != "/abc/g" {
+		t.Fatalf("re('abc', 'g') = %v", got)
+	}
+	if got := fn(NewString("abc"), NewString("z")); !isError(got) || !strings.Contains(got.Inspect(), "invalid regex flag") {
+		t.Fatalf("re invalid flag = %v", got)
+	}
+	if got := fn(NewInteger(1)); !isError(got) {
+		t.Fatalf("re bad type = %v", got)
+	}
+	if got := fn(NewString("abc"), NewInteger(1)); !isError(got) {
+		t.Fatalf("re bad flags type = %v", got)
+	}
+	if got := fn(); !isError(got) {
+		t.Fatalf("re no args = %v", got)
+	}
+}
+
+func TestRegexExpansionBuiltins(t *testing.T) {
+	findGroups := coreBuiltinFn(t, "find_groups")
+	findAllGroups := coreBuiltinFn(t, "find_all_groups")
+	findIndex := coreBuiltinFn(t, "find_index")
+	findAllIndex := coreBuiltinFn(t, "find_all_index")
+	subexpNames := coreBuiltinFn(t, "subexp_names")
+	numSubexp := coreBuiltinFn(t, "num_subexp")
+	quoteRegex := coreBuiltinFn(t, "quote_regex")
+	replaceLiteral := coreBuiltinFn(t, "replace_regex_literal")
+
+	groupsRE := mustRegex(t, `([a-z]+)([0-9]+)`, "")
+	got := findGroups(NewString("abc123"), groupsRE)
+	if got.Inspect() != "[abc123, abc, 123]" {
+		t.Fatalf("find_groups = %s", got.Inspect())
+	}
+	if got := findGroups(groupsRE, NewString("abc123")); got.Inspect() != "[abc123, abc, 123]" {
+		t.Fatalf("find_groups regex-first = %s", got.Inspect())
+	}
+	if got := findGroups(NewString("abc"), groupsRE); got != NULL {
+		t.Fatalf("find_groups no match = %v", got)
+	}
+	if got := findGroups(NewString("abc123"), NewString(`([a-z]+)([0-9]+)`)); got.Inspect() != "[abc123, abc, 123]" {
+		t.Fatalf("find_groups string pattern = %s", got.Inspect())
+	}
+
+	allGroupsRE := mustRegex(t, `([a-z])([0-9])`, "")
+	got = findAllGroups(NewString("a1 b2"), allGroupsRE)
+	if got.Inspect() != "[[a1, a, 1], [b2, b, 2]]" {
+		t.Fatalf("find_all_groups = %s", got.Inspect())
+	}
+	if got := findAllGroups(NewString("abc"), allGroupsRE); got.Inspect() != "[]" {
+		t.Fatalf("find_all_groups no match = %s", got.Inspect())
+	}
+
+	digitsRE := mustRegex(t, `[0-9]+`, "")
+	got = findIndex(NewString("abc123"), digitsRE)
+	if got.Inspect() != "[3, 6]" {
+		t.Fatalf("find_index = %s", got.Inspect())
+	}
+	if got := findIndex(NewString("abc"), digitsRE); got != NULL {
+		t.Fatalf("find_index no match = %v", got)
+	}
+	got = findAllIndex(NewString("a1b22"), digitsRE)
+	if got.Inspect() != "[[1, 2], [3, 5]]" {
+		t.Fatalf("find_all_index = %s", got.Inspect())
+	}
+
+	namedRE := mustRegex(t, `(?P<word>[a-z]+)([0-9]+)`, "")
+	if got := subexpNames(namedRE); got.Inspect() != "[, word, ]" {
+		t.Fatalf("subexp_names = %s", got.Inspect())
+	}
+	if got := subexpNames(NewString(`(?P<word>[a-z]+)`)); got.Inspect() != "[, word]" {
+		t.Fatalf("subexp_names string = %s", got.Inspect())
+	}
+	if got := numSubexp(namedRE); got.Inspect() != "2" {
+		t.Fatalf("num_subexp = %s", got.Inspect())
+	}
+	if got := numSubexp(NewString(`[a-z]+`)); got.Inspect() != "0" {
+		t.Fatalf("num_subexp string = %s", got.Inspect())
+	}
+
+	if got := quoteRegex(NewString("a.b")); got.Inspect() != `a\.b` {
+		t.Fatalf("quote_regex = %q", got.Inspect())
+	}
+	if got := replaceLiteral(NewString("a1b2"), digitsRE, NewString("$1")); got.Inspect() != "a$1b$1" {
+		t.Fatalf("replace_regex_literal = %q", got.Inspect())
+	}
+	if got := replaceLiteral(NewString("a1b2"), NewString(`[0-9]`), NewString("$1")); got.Inspect() != "a$1b$1" {
+		t.Fatalf("replace_regex_literal string pattern = %q", got.Inspect())
+	}
+
+	for _, fnName := range []string{"find_groups", "find_all_groups", "find_index", "find_all_index", "subexp_names", "num_subexp"} {
+		fn := coreBuiltinFn(t, fnName)
+		if got := fn(); !isError(got) {
+			t.Errorf("%s() = %v, want error", fnName, got)
+		}
+		if got := fn(NewInteger(1), NewInteger(2)); !isError(got) {
+			t.Errorf("%s(int, int) = %v, want error", fnName, got)
+		}
+	}
+	if got := quoteRegex(); !isError(got) {
+		t.Fatalf("quote_regex() = %v", got)
+	}
+	if got := quoteRegex(NewInteger(1)); !isError(got) {
+		t.Fatalf("quote_regex(int) = %v", got)
+	}
+	if got := replaceLiteral(NewString("a"), digitsRE); !isError(got) {
+		t.Fatalf("replace_regex_literal too few args = %v", got)
+	}
+	if got := replaceLiteral(NewInteger(1), digitsRE, NewString("x")); !isError(got) {
+		t.Fatalf("replace_regex_literal bad input = %v", got)
+	}
+	if got := replaceLiteral(NewString("a"), digitsRE, NewInteger(1)); !isError(got) {
+		t.Fatalf("replace_regex_literal bad replacement = %v", got)
+	}
+	if got := replaceLiteral(NewString("a"), NewInteger(1), NewString("x")); !isError(got) {
+		t.Fatalf("replace_regex_literal bad pattern = %v", got)
+	}
+}
+
+func TestRegexEncodingAndClonePreserveFlags(t *testing.T) {
+	r := mustRegex(t, `^abc$`, "igm")
+	clone := r.Clone().(*Regex)
+	if clone.Pattern != r.Pattern || clone.Flags != r.Flags || clone.Inspect() != r.Inspect() {
+		t.Fatalf("clone = %+v inspect=%q, want %+v inspect=%q", clone, clone.Inspect(), r, r.Inspect())
+	}
+	round := roundTrip(t, r).(*Regex)
+	if round.Pattern != r.Pattern || round.Flags != r.Flags || round.Inspect() != r.Inspect() {
+		t.Fatalf("round-trip = %+v inspect=%q, want %+v inspect=%q", round, round.Inspect(), r, r.Inspect())
+	}
+	if !round.Value.MatchString("ABC") {
+		t.Fatal("round-tripped regex lost case-insensitive flag")
+	}
+}

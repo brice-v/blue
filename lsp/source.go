@@ -350,6 +350,9 @@ func tokenize(rs []rune) []scanToken {
 				}
 				if rs[j] == '/' {
 					j++
+					for j < len(rs) && unicode.IsLetter(rs[j]) {
+						j++
+					}
 					break
 				}
 				j++

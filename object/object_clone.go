@@ -311,7 +311,7 @@ func (x *GoObjectGob) Clone() Object {
 
 func (x *Regex) Clone() Object {
 	// Just copying as this shouldnt be able to change
-	return &Regex{Value: x.Value}
+	return &Regex{Value: x.Value, Pattern: x.Pattern, Flags: x.Flags}
 }
 
 func (x *Builtin) Clone() Object {

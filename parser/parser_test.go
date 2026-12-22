@@ -2286,6 +2286,27 @@ func TestRegexLiteral(t *testing.T) {
 	}
 }
 
+func TestRegexLiteralWithFlags(t *testing.T) {
+	input := `r/^[a-z]+$/igm;`
+
+	l := lexer.New(input, "<internal:test>")
+	p := New(l)
+	program := p.ParseProgram()
+	checkParserErrors(t, p)
+
+	stmt := program.Statements[0].(*ast.ExpressionStatement)
+	regex, ok := stmt.Expression.(*ast.RegexLiteral)
+	if !ok {
+		t.Fatalf("stmt.Expression is not *ast.RegexLiteral. got=%T", stmt.Expression)
+	}
+	if regex.Value != "^[a-z]+$" {
+		t.Errorf("regex.Value not ^[a-z]+$. got=%s", regex.Value)
+	}
+	if regex.Flags != "igm" {
+		t.Errorf("regex.Flags not igm. got=%s", regex.Flags)
+	}
+}
+
 func TestByteStringLiteral(t *testing.T) {
 	tests := []struct {
 		input         string
