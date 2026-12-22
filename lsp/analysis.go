@@ -415,6 +415,12 @@ func (s *session) hover(p textDocumentHoverParams) any {
 
 	wordRange := &rangeStruct{Start: c.src.positionOf(c.tok.start), End: c.src.positionOf(c.tok.end)}
 
+	// A name brought in by `from mod import {name}` resolves back to that
+	// module member, both in the import statement and where the name is used.
+	if res := s.importedMemberHover(c, word, wordRange); res != nil {
+		return res
+	}
+
 	// The module name itself, in its import statement or where code reaches for
 	// it, is explained by the docs the module writes about itself. This comes
 	// before the `module.member` branch below because a dotted import such as
@@ -482,6 +488,35 @@ func (s *session) hover(p textDocumentHoverParams) any {
 	}
 	return &hoverResult{
 		Contents: markupContent{Kind: hoverMarkdown, Value: declarationMarkdown(c.src.runes, decl)},
+		Range:    wordRange,
+	}
+}
+
+func (s *session) importedMemberHover(c editContext, word string, wordRange *rangeStruct) any {
+	if entry, name, ok := c.index.importedNameAt(c.offset); ok {
+		return s.moduleMemberHover(c, entry, name, wordRange)
+	}
+	if c.index.definitionFor(word, c.offset) != nil {
+		return nil
+	}
+	entry, ok := c.index.importedName(word)
+	if !ok {
+		return nil
+	}
+	return s.moduleMemberHover(c, entry, word, wordRange)
+}
+
+func (s *session) moduleMemberHover(c editContext, entry importEntry, name string, wordRange *rangeStruct) any {
+	module, ok := s.moduleEntryFor(c, entry.path)
+	if !ok || module == nil {
+		return nil
+	}
+	value := moduleMemberMarkdown(module, entry.path, name)
+	if value == "" {
+		return nil
+	}
+	return &hoverResult{
+		Contents: markupContent{Kind: hoverMarkdown, Value: value},
 		Range:    wordRange,
 	}
 }

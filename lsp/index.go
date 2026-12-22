@@ -85,12 +85,21 @@ type mapMember struct {
 }
 
 // importEntry is one `import`/`from ... import` statement.
+type importName struct {
+	name  string
+	start int
+	end   int
+}
+
 type importEntry struct {
 	path  string   // dotted module path such as "foo.bar"
 	alias string   // name the module is reachable as (alias or last segment)
 	names []string // explicit names for `from path import {a, b}`
-	start int
-	end   int
+	// Extent of each explicit name inside the import statement, so hover can
+	// tell a member name from the module path on the same line.
+	nameSpans []importName
+	start     int
+	end       int
 	// Extent of the part of the statement that names the module, which is the
 	// dotted path plus any alias after it. The names inside `from x import
 	// {a, b}` are members of the module rather than the module itself, so they
@@ -103,6 +112,15 @@ type importEntry struct {
 // statement that names the module.
 func (e importEntry) coversModuleName(off int) bool {
 	return e.nameStart <= off && off <= e.nameEnd
+}
+
+func (e importEntry) nameAt(off int) (string, bool) {
+	for _, name := range e.nameSpans {
+		if name.start <= off && off < name.end {
+			return name.name, true
+		}
+	}
+	return "", false
 }
 
 // fileIndex holds what the LSP knows about a document buffer. It comes from the
@@ -947,6 +965,11 @@ func parseImport(tokens []scanToken, idx int) (importEntry, int, bool) {
 	}
 	i++
 
+	addName := func(t scanToken) {
+		entry.names = append(entry.names, t.text)
+		entry.nameSpans = append(entry.nameSpans, importName{name: t.text, start: t.start, end: t.end})
+	}
+
 	switch {
 	case i < len(tokens) && isPunct(tokens[i], "*"):
 		entry.names = []string{"*"}
@@ -958,14 +981,14 @@ func parseImport(tokens []scanToken, idx int) (importEntry, int, bool) {
 		}
 		for _, t := range tokens[i+1 : closeBrace] {
 			if t.kind == kIdent {
-				entry.names = append(entry.names, t.text)
+				addName(t)
 			}
 		}
 		i = closeBrace + 1
 	default:
 		for i < len(tokens) && (tokens[i].kind == kIdent || isPunct(tokens[i], ",")) {
 			if tokens[i].kind == kIdent {
-				entry.names = append(entry.names, tokens[i].text)
+				addName(tokens[i])
 			}
 			i++
 		}
@@ -1075,6 +1098,32 @@ func (ix *fileIndex) importedModule(name string) (importEntry, bool) {
 	for _, imp := range ix.imports {
 		if imp.alias == name || imp.path == name {
 			return imp, true
+		}
+	}
+	return importEntry{}, false
+}
+
+// importedNameAt returns the explicit name an import statement binds under an
+// offset, if the offset sits on that name in the import itself.
+func (ix *fileIndex) importedNameAt(off int) (importEntry, string, bool) {
+	for _, imp := range ix.imports {
+		if imp.start <= off && off <= imp.end {
+			if name, ok := imp.nameAt(off); ok {
+				return imp, name, true
+			}
+			return importEntry{}, "", false
+		}
+	}
+	return importEntry{}, "", false
+}
+
+// importedName returns the selective import that binds name into this buffer.
+func (ix *fileIndex) importedName(name string) (importEntry, bool) {
+	for _, imp := range ix.imports {
+		for _, imported := range imp.names {
+			if imported == name && imported != "*" {
+				return imp, true
+			}
 		}
 	}
 	return importEntry{}, false

@@ -495,14 +495,46 @@ func TestHoverImportKeepsMemberDocs(t *testing.T) {
 		t.Errorf("hover over math.pi = %q, want pi's declaration", got)
 	}
 
-	// `style` is not bound in this buffer, so it gets no hover, but the module
-	// docs of its import statement must not stand in for it either.
-	if res := hoverAt(t, s, uri, text, 3, "style"); res != nil {
-		t.Errorf("hover over an imported name = %v, want nil", res)
+	for _, line := range []int{2, 3} {
+		got, ok := hoverValue(hoverAt(t, s, uri, text, line, "style"))
+		if !ok {
+			t.Fatalf("hover over style on line %d returned nothing", line)
+		}
+		if strings.Contains(got, "print to the console with colors") {
+			t.Errorf("hover over style on line %d = %q, want style's docs rather than the module's", line, got)
+		}
+		if !strings.Contains(got, "takes a text style") || !strings.Contains(got, "fun style(") {
+			t.Errorf("hover over style on line %d = %q, want the member's docs and signature", line, got)
+		}
 	}
 	if got, ok := hoverValue(hoverAt(t, s, uri, text, 2, "color")); !ok ||
 		!strings.Contains(got, "print to the console with colors") {
 		t.Errorf("hover over `from color import` = %q, want the color module's docs", got)
+	}
+}
+
+func TestHoverSelectiveImportMember(t *testing.T) {
+	text := "from math import {max}\nprint(max(1, 2))\n"
+	s, uri := openDoc(t, text)
+
+	for _, line := range []int{0, 1} {
+		got, ok := hoverValue(hoverAt(t, s, uri, text, line, "max"))
+		if !ok {
+			t.Fatalf("hover over max on line %d returned nothing", line)
+		}
+		if !strings.Contains(got, "**module** `math`") || !strings.Contains(got, "val max = _max;") {
+			t.Errorf("hover over max on line %d = %q, want math.max's declaration", line, got)
+		}
+		if !strings.Contains(got, "returns the larger of the 2 values") || !strings.Contains(got, "max(x: num, y: num) -> num") {
+			t.Errorf("hover over max on line %d = %q, want the wrapped builtin's docs", line, got)
+		}
+	}
+
+	shadowed := "from math import {max}\nval max = 1\nprint(max)\n"
+	s2, uri2 := openDoc(t, shadowed)
+	got, ok := hoverValue(hoverAt(t, s2, uri2, shadowed, 2, "max"))
+	if !ok || !strings.Contains(got, "val max = 1") {
+		t.Errorf("hover over locally shadowed max = %q, want its local declaration", got)
 	}
 }
 
