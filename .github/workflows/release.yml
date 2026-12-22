@@ -30,10 +30,10 @@ jobs:
         shell: bash
         run: bash scripts/fetch-wgpu-libs.sh
 
-      # cgo deps for fyne/GL tests (upx used by compress steps below is also here).
+      # cgo deps for fyne/GL tests.
       - name: Install dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y upx gcc libgl1-mesa-dev xorg-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
+        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
 
       # rgfw: raylib's windowing backend. Do NOT build raylib's bundled GLFW
       # alongside fyne's static GLFW (duplicate symbols).
@@ -54,14 +54,14 @@ jobs:
 
       - name: Compress Windows binaries
         if: matrix.os == 'windows-latest'
-        uses: svenstaro/upx-action@v2
+        uses: crazy-max/ghaction-upx@v4
         with:
           files: |
             blue.exe
 
       - name: Compress Linux binaries
         if: matrix.os == 'ubuntu-latest'
-        uses: svenstaro/upx-action@v2
+        uses: crazy-max/ghaction-upx@v4
         with:
           files: |
             blue
