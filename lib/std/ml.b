@@ -159,7 +159,7 @@ val device = {
 ## `gpu.is_available()` mirrors torch.cuda.is_available().
 ## `gpu.info()` reports the adapter blue would use (name, vendor, backend), so
 ## GPU execution can be verified without external tools. `available` is false in
-## static or non-cgo builds.
+## non-cgo builds.
 val gpu = {
     'is_available': fun() { __gpu_is_available(); },
     'info': fun() { __gpu_info(); },

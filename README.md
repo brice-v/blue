@@ -43,9 +43,6 @@ Note: Its **not** _blazingly fast_ but that was never the point.
   binary super small
   - small exe cmd =
     `go build -ldflags="-s -w -extldflags='-static'" && strip blue && upx blue`
-- Static build now available (with no CGO) making it much easier to cross
-  compile
-  - See `make_release_static.*` to see how its being built and tested locally
 - The `gg` builtins use raylib's RGFW backend via the `rgfw` build tag; without
   it raylib's bundled glfw collides with fyne's go-gl/glfw at link time
   (`multiple definition of _glfw...`). Set it once so all `go` commands pick it
@@ -53,8 +50,7 @@ Note: Its **not** _blazingly fast_ but that was never the point.
   - `go env -w GOFLAGS=-tags=rgfw` (undo with `go env -u GOFLAGS`)
   - note: this applies to every Go project on the machine; alternatively pass
     `-tags=rgfw` per command (`go build/test/vet -tags=rgfw ./...`)
-  - static builds (`static` tag) don't need it but combine fine with it, tags
-    from `GOFLAGS` and the command line are merged
+  - tags from `GOFLAGS` and the command line are merged
 - `govulncheck` via `go install golang.org/x/vuln/cmd/govulncheck@latest`
 - `golangci-lint` via `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest`
 
@@ -325,7 +321,7 @@ blue vm out.bluec                  # run it (no recompilation)
 Notes and limitations:
 
 - images are fingerprinted: they only load into a binary built from the same source
-  version, opcode set and flavor tags (`static`/`rgfw`). A mismatch prints an
+  version, opcode set and flavor tags (`rgfw`). A mismatch prints an
   actionable error instead of misexecuting
 - images compiled with `--no-tokens` are smaller but runtime error traces cannot show
   file/line pointers

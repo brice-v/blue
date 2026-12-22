@@ -92,9 +92,6 @@ func executeBlueTestFileWithVm(dir string, f fs.DirEntry, t *testing.T) {
 	if strings.HasPrefix(stringData, "#VM IGNORE") || strings.HasPrefix(stringData, "# VM IGNORE") {
 		t.Skip("ignored by header")
 	}
-	if staticBuild && (strings.HasPrefix(stringData, "#STATIC IGNORE") || strings.HasPrefix(stringData, "# STATIC IGNORE")) {
-		t.Skip("ignored in static builds")
-	}
 	// fail files with no assert() calls unless above.
 	if strings.Count(stringData, "assert(") == 0 {
 		if reason, ok := noAssertFiles[f.Name()]; ok {

@@ -16,8 +16,6 @@ test.b
 abc.b
 *.test
 *.out
-blues
-blues.exe
 /bluerun
 bluerun-darwin-*
 bluerun-linux-*

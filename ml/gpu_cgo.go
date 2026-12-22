@@ -1,4 +1,4 @@
-//go:build cgo && !static
+//go:build cgo
 
 package ml
 
@@ -8,8 +8,7 @@ import (
 	"blue/borncgo/tensor"
 )
 
-// newGPUEngine builds the WebGPU autodiff backend. Compiled in for cgo,
-// non-static builds, so static builds stay pure Go.
+// newGPUEngine builds the WebGPU autodiff backend. Compiled in for cgo builds.
 func newGPUEngine() (tensor.Backend, error) {
 	be, err := webgpu.New()
 	if err != nil {
@@ -25,7 +24,7 @@ func gpuIsAvailable() bool {
 
 // GPUInfo returns a description of the GPU adapter (name, vendor, device,
 // backend) for `ml.gpu.info()`. ok is false when no GPU backend is available,
-// which is the case for static and non-cgo builds.
+// which is the case for non-cgo builds.
 func GPUInfo() (map[string]string, bool) {
 	be := ensureGPU()
 	if be == nil {

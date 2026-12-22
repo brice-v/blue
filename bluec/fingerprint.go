@@ -17,7 +17,7 @@ import (
 // environment an image was compiled for. Loaders refuse mismatched images
 // because bytecode and constants are only valid for the exact opcode set,
 // reserved-constant layout, builtin surface and std sources they were
-// compiled against (build tags like `static`/`rgfw` swap those out).
+// compiled against (build tags like `rgfw` swap those out).
 
 // Fingerprint returns the fingerprint of the RUNNING build. Images encode
 // the fingerprint of their producing build; CheckEnvironment compares them.
@@ -79,7 +79,7 @@ func CheckEnvironment(fingerprint, blueVersion string) error {
 		return fmt.Errorf("%w: image was compiled with blue v%s, running v%s", ErrFingerprintMismatch, blueVersion, BlueVersion())
 	}
 	if fingerprint != Fingerprint() {
-		return fmt.Errorf("%w: image fingerprint mismatch (image: %s, build: %s). The image was compiled for a different build flavor (build tags like static/rgfw change the builtin and opcode surface), recompile the program with this same binary/flavor", ErrFingerprintMismatch, fingerprint, Fingerprint())
+		return fmt.Errorf("%w: image fingerprint mismatch (image: %s, build: %s). The image was compiled for a different build flavor (build tags like rgfw change the builtin and opcode surface), recompile the program with this same binary/flavor", ErrFingerprintMismatch, fingerprint, Fingerprint())
 	}
 	return nil
 }

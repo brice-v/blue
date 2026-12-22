@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: bash scripts/fetch-wgpu-libs.sh
 
-      # cgo deps for fyne/GL static tests (upx used by compress steps below is also here).
+      # cgo deps for fyne/GL tests (upx used by compress steps below is also here).
       - name: Install dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y upx gcc libgl1-mesa-dev xorg-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev
@@ -39,11 +39,6 @@ jobs:
       # alongside fyne's static GLFW (duplicate symbols).
       - name: Test
         run: go test -tags="rgfw" -race -parallel=8 -timeout=25m ./...
-
-      - name: Test Static
-        env:
-          CGO_ENABLED: 1
-        run: go test -tags="static" -race ./...
 
       - name: Build Windows
         if: matrix.os == 'windows-latest'
@@ -57,31 +52,12 @@ jobs:
         if: matrix.os == 'macos-latest'
         run: go build -tags="rgfw" -ldflags='-s -w' -o blue .
 
-      - name: Build Static Windows
-        if: matrix.os == 'windows-latest'
-        env:
-          CGO_ENABLED: 0
-        run: go build -tags="static" -ldflags='-s -w -extldflags "-static"' -o blues.exe .
-
-      - name: Build Static Linux
-        if: matrix.os == 'ubuntu-latest'
-        env:
-          CGO_ENABLED: 0
-        run: go build -tags="static" -ldflags='-s -w -extldflags "-static"' -o blues .
-
-      - name: Build Static Macos
-        if: matrix.os == 'macos-latest'
-        env:
-          CGO_ENABLED: 0
-        run: go build -tags="static" -ldflags='-s -w' -o blues .
-
       - name: Compress Windows binaries
         if: matrix.os == 'windows-latest'
         uses: svenstaro/upx-action@v2
         with:
           files: |
             blue.exe
-            blues.exe
 
       - name: Compress Linux binaries
         if: matrix.os == 'ubuntu-latest'
@@ -89,7 +65,6 @@ jobs:
         with:
           files: |
             blue
-            blues
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
@@ -97,9 +72,7 @@ jobs:
           name: binaries-${{ matrix.os }}
           path: |
             ./blue
-            ./blues
             ./blue.exe
-            ./blues.exe
           if-no-files-found: ignore
 
   vsix:
@@ -145,9 +118,9 @@ jobs:
       - name: Package binaries
         run: |
           mkdir -p ./zips && cd ./artifacts
-          (cd binaries-ubuntu-latest  && tar -czf ../../zips/blue-linux-amd64.tar.gz blue   && tar -czf ../../zips/blues-linux-amd64.tar.gz blues)
-          (cd binaries-windows-latest && zip -9q ../../zips/blue-windows-amd64.exe.zip blue.exe  && zip -9q ../../zips/blues-windows-amd64.exe.zip blues.exe)
-          (cd binaries-macos-latest   && tar -czf ../../zips/blue-macos-arm64.tar.gz blue     && tar -czf ../../zips/blues-macos-arm64.tar.gz blues)
+          (cd binaries-ubuntu-latest  && tar -czf ../../zips/blue-linux-amd64.tar.gz blue)
+          (cd binaries-windows-latest && zip -9q ../../zips/blue-windows-amd64.exe.zip blue.exe)
+          (cd binaries-macos-latest   && tar -czf ../../zips/blue-macos-arm64.tar.gz blue)
 
       - name: Release
         uses: softprops/action-gh-release@v3
@@ -156,10 +129,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             ./zips/blue-linux-amd64.tar.gz
-            ./zips/blues-linux-amd64.tar.gz
             ./zips/blue-windows-amd64.exe.zip
-            ./zips/blues-windows-amd64.exe.zip
             ./zips/blue-macos-arm64.tar.gz
-            ./zips/blues-macos-arm64.tar.gz
             ./artifacts/vsix/*.vsix
           draft: true

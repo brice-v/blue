@@ -33,11 +33,11 @@ var _std_mods = map[string]*StdModFile{
 	"csv":    {File: lib.ReadStdFileToString("csv.b")},
 	"psutil": {File: lib.ReadStdFileToString("psutil.b")},
 	"wasm":   {File: lib.ReadStdFileToString("wasm.b")},
-	"ui":     {File: lib.ReadStdFileToString("ui-static.b")},
-	"gg":     {File: lib.ReadStdFileToString("gg-static.b")},
+	"ui":     {File: lib.ReadStdFileToString("ui.b")},
+	"gg":     {File: lib.ReadStdFileToString("gg.b")},
 	"ml":     {File: lib.ReadStdFileToString("ml.b")},
 	"num":    {File: lib.ReadStdFileToString("num.b")},
-	"plot":   {File: lib.ReadStdFileToString("plot-static.b")},
+	"plot":   {File: lib.ReadStdFileToString("plot.b")},
 }
 
 func IsStd(name string) bool {
@@ -53,8 +53,7 @@ func StdModuleNames() []string {
 	return names
 }
 
-// StdModuleSource returns the blue source the compiler uses for a std module,
-// which is the variant (plain or -static) this build actually compiles.
+// StdModuleSource returns the blue source the compiler uses for a std module.
 func StdModuleSource(name string) (string, bool) {
 	fb, ok := _std_mods[name]
 	if !ok || fb == nil {

@@ -11,20 +11,21 @@ import (
 // versionNumber is the current version #
 const versionNumber = "0.4.4"
 
-// BaseVersion returns the bare version number without VCS or flavor
-// suffixes. Image fingerprints and the run cache key on this instead of
-// the full VERSION so builds from exported source trees (which carry no
-// git metadata) match builds from checkouts. Opcode, constant and tag
-// components still guard real incompatibilities.
+var VERSION = versionFn()
+
+// BaseVersion returns the bare version number without VCS suffixes. Image
+// fingerprints and the run cache key on this instead of the full VERSION so
+// builds from exported source trees (which carry no git metadata) match builds
+// from checkouts. Opcode, constant and tag components still guard real
+// incompatibilities.
 func BaseVersion() string {
 	return versionNumber
 }
 
-// ShortVersion returns the version without VCS metadata, keeping the
-// flavor suffix (e.g. "0.3.7-static"). This is the default `blue version`
-// output.
+// ShortVersion returns the version without VCS metadata. This is the default
+// `blue version` output.
 func ShortVersion() string {
-	return versionNumber + versionSuffix
+	return versionNumber
 }
 
 // FullVersion returns the version with VCS metadata when built from git
@@ -87,5 +88,3 @@ func DisableColorIfNoColorEnvVarSet() {
 		color.Disable()
 	}
 }
-
-const DuckDbLinkNote = "'duckdb' is not available in the static build of blue, use 'sqlite'"

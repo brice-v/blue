@@ -128,7 +128,7 @@ func setRecording(be tensor.Backend, on bool) {
 }
 
 // ensureGPU lazily creates the WebGPU autodiff backend. The implementation is
-// compiled in only for cgo, non-static builds (see gpu_cgo.go / gpu_stub.go).
+// compiled in only for cgo builds (see gpu_cgo.go / gpu_stub.go).
 func ensureGPU() tensor.Backend {
 	if gpuEngine != nil || gpuErr != nil {
 		return gpuEngine

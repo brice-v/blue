@@ -1,4 +1,3 @@
-# STATIC IGNORE
 import db
 import csv
 import time

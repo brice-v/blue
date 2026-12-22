@@ -31,7 +31,7 @@ Upstream: `https://github.com/born-ml/born` (also checked out at
    `MatMulBias` path and the tracer hooks) and re-apply them if upstream changed
    the same files.
 4. Run `go build ./...`, `go test ./ml/... ./object/...`, and
-   `/tmp/blue_static b_test_programs/test_ml.b`.
+   `/tmp/blue b_test_programs/test_ml.b`.
 
 This is a manual process on purpose: the engine is still moving, and a silent
 overwrite would break the blue-facing glue.

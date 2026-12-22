@@ -1,4 +1,4 @@
-//go:build !static && rgfw
+//go:build rgfw
 
 package object
 

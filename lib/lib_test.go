@@ -41,13 +41,10 @@ func TestReadStdFileToString(t *testing.T) {
 		"search.b",
 		"wasm.b",
 		"gg.b",
-		"gg-static.b",
 		"ui.b",
-		"ui-static.b",
 		"ml.b",
 		"num.b",
 		"plot.b",
-		"plot-static.b",
 	}
 
 	for _, fname := range tests {

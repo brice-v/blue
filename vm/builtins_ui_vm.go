@@ -1,5 +1,3 @@
-//go:build !static
-
 package vm
 
 import (
@@ -14,8 +12,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// getUIStdBuiltin resolves the vm backed std ui builtins. It lives behind
-// the !static constraint because static builds drop the fyne dependency.
+// getUIStdBuiltin resolves the vm backed std ui builtins.
 func getUIStdBuiltin(name string, vm *VM) *object.Builtin {
 	switch name {
 	case "_button":

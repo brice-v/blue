@@ -1,7 +1,0 @@
-#!/bin/sh
-set -o errexit
-set -o nounset
-
-
-go env -w CGO_ENABLED=1 && go env -w GOFLAGS=-tags=rgfw && govulncheck ./... && go clean -testcache && go test -tags="static" -race ./... && go env -w CGO_ENABLED=0 && go build -ldflags='-s -w -extldflags="static"' -tags="static" -o blues && strip blues && upx blues && ./blues install --force
-

@@ -1,7 +1,6 @@
 package object
 
 import (
-	"blue/consts"
 	"database/sql"
 	"fmt"
 	"log"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	_ "github.com/duckdb/duckdb-go/v2"
 	"github.com/golang-module/carbon/v2"
 	_ "modernc.org/sqlite"
 )
@@ -33,9 +33,6 @@ var DbBuiltins = []*Builtin{
 				return newError("`db_open` error: db_name argument is empty")
 			}
 			dbType := args[1].(*Stringo).Value
-			if dbType == "duckdb" && !duckdbAvailable {
-				return newError("`db_open` error: %s. got=%s", consts.DuckDbLinkNote, dbType)
-			}
 			if dbType != "sqlite" && dbType != "duckdb" {
 				return newError("`db_open` error: db_type must be 'sqlite' or 'duckdb'. got=%s", dbType)
 			}
@@ -46,7 +43,7 @@ var DbBuiltins = []*Builtin{
 			return NewGoObj(db)
 		},
 		help: helpStrArgs{
-			explanation: "`db_open` opens a connection to the builtin sqlite/duckdb db and returns the DB obj" + duckdbHelpNote,
+			explanation: "`db_open` opens a connection to the builtin sqlite/duckdb db and returns the DB obj",
 			signature:   "db_open(db_name: str=':memory:', db_type: str='sqlite') -> GoObj[*sql.DB]",
 			errors:      "InvalidArgCount,PositionalType,CustomError",
 			example:     "db_open() => GoObj[*sql.DB]",

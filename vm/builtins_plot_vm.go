@@ -1,5 +1,3 @@
-//go:build !static
-
 package vm
 
 import (
@@ -7,8 +5,7 @@ import (
 	"math"
 )
 
-// plotVmBuiltin resolves the plot builtin that calls back into blue. It is
-// non-static only, because a static build omits the plot module entirely.
+// plotVmBuiltin resolves the plot builtin that calls back into blue.
 func plotVmBuiltin(name string, vm *VM) *object.Builtin {
 	if name == "_plot_function" {
 		return createPlotFunctionBuiltin(vm)
