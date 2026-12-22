@@ -48,18 +48,16 @@ func printHelper(vm *VM, useLn bool, args ...object.Object) object.Object {
 		}
 		inspectedStr := vm.CustomInspect(arg)
 		if useColorPrinter {
-			if useLn {
-				style.Println(inspectedStr)
-			} else {
-				style.Print(inspectedStr)
-			}
+			style.Print(inspectedStr)
 		} else {
-			if useLn {
-				fmt.Println(inspectedStr)
-			} else {
-				fmt.Print(inspectedStr)
-			}
+			fmt.Print(inspectedStr)
 		}
+		if useLn {
+		    fmt.Println()
+		}
+	}
+	if len(args) == 0 && useLn {
+	    fmt.Println()
 	}
 	return object.NULL
 }

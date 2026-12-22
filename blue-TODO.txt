@@ -11,7 +11,6 @@ TODO:
     - Basically allow it to not be a list
 - [ ] Bug with shadowing inside a function such as `fun f(reachable) { var this = {'reachable': 'field'}; this.reachable }`
     - Also `fun visit_all(this) { var reachable = set([]); for item in this.reachable ...`
-- [ ] Support println() to just print out endline
 - [ ] from math import {max} <= this hover on max should show me the docs, as well as the hover on math
 - [ ] FIX: NaN should just have single object (like NULL/TRUE/etc.) so fix up all uses of &Float so that is gets set correctly for equal operations
     - Check if BigFloat can have the same problem
@@ -839,3 +838,4 @@ COMPLETED TASKS:
 - [x] add to_fixed() similar to js
 - [-] FEAT: Better support time.Time struct in general
     - CreateObjectFromDbInterface currently creates string from it (can get a time.Time from duckdb)
+- [x] Support println() to just print out endline
