@@ -643,17 +643,6 @@ func (b *Backend) trackBufferAllocation(size uint64) {
 	}
 }
 
-// trackBufferRelease records a buffer release in memory statistics.
-func (b *Backend) trackBufferRelease(size uint64) {
-	b.memoryStats.mu.Lock()
-	defer b.memoryStats.mu.Unlock()
-
-	if b.memoryStats.totalAllocatedBytes >= size {
-		b.memoryStats.totalAllocatedBytes -= size
-	}
-	b.memoryStats.activeBuffers--
-}
-
 // Gather selects elements along dim using index tensor on GPU.
 func (b *Backend) Gather(input *tensor.RawTensor, dim int, indices *tensor.RawTensor) *tensor.RawTensor {
 	var result *tensor.RawTensor

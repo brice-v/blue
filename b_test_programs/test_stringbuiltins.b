@@ -32,7 +32,9 @@ val padded_lr_hello = " #{hello} ";
 assert(padded_lr_hello.rstrip() == " #{hello}");
 assert(padded_lr_hello.lstrip() == "#{hello} ");
 
-assert(hello.reverse() == "OLLEH");
+val hello2 = hello;
+assert(hello2.reverse() == "OLLEH");
+println("hello = #{hello}, hello2 = #{hello2}")
 assert(hello.to_title() == "Hello");
 assert("hello-world".to_camel() == "helloWorld");
 assert("Hello-World".to_snake() == "hello_world");

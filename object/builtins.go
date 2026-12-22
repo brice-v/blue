@@ -562,8 +562,7 @@ var Builtins = []*Builtin{
 			switch args[0].Type() {
 			case STRING_OBJ:
 				s := args[0].(*Stringo)
-				s.Value = xstrings.Reverse(s.Value)
-				return s
+				return NewString(xstrings.Reverse(s.Value))
 			case LIST_OBJ:
 				l := args[0].(*List)
 				slices.Reverse(l.Elements)
@@ -587,7 +586,7 @@ var Builtins = []*Builtin{
 			return NULL
 		},
 		help: helpStrArgs{
-			explanation: "`reverse` reverse a string, list, set, map, struct in place and returns itself",
+			explanation: "`reverse` reverse a string, list, set, map, struct in place and returns itself, except string",
 			signature:   "reverse(arg: any) -> any",
 			errors:      "InvalidArgCount,PositionalType",
 			example:     "reverse([1,2,3]) => [3,2,1]",

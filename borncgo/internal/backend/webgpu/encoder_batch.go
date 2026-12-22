@@ -234,19 +234,3 @@ func (b *Backend) clearInputBufferCache() {
 func (b *Backend) ClearInputBufferCache() {
 	b.clearInputBufferCache()
 }
-
-// inputBufferCacheSize returns the current number of entries in the input
-// buffer cache. Intended for testing and observability only.
-func (b *Backend) inputBufferCacheSize() int {
-	b.inputBufferCache.mu.RLock()
-	defer b.inputBufferCache.mu.RUnlock()
-	return len(b.inputBufferCache.cache)
-}
-
-// activeBatchCount returns the number of compute passes currently accumulated
-// in the active (not-yet-flushed) encoder batch. Intended for testing only.
-func (b *Backend) activeBatchCount() int {
-	b.pendingMu.Lock()
-	defer b.pendingMu.Unlock()
-	return b.activeBatch.count
-}
