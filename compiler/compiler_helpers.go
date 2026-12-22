@@ -673,14 +673,14 @@ func (c *Compiler) compileIndexExpression(node *ast.IndexExpression) error {
 			// Here, m.a would refer to the map's version of 'a', and not the value 1.
 			if isDotCall && sym.Scope != FreeScope {
 				symbolToIndex = &sym
-				useSpecialIndexHelper = sym.Scope == GlobalScope || sym.Scope == BuiltinScope
+				useSpecialIndexHelper = true
 			}
 		} else if sym, ok1 := c.symbolTable.Resolve(rightStr.Value); ok1 {
 			// When inside a module, we still want to be able to resolve dot calls
 			// using builtin functions
-			if isDotCall && (sym.Scope == BuiltinScope || sym.Scope == GlobalScope) {
+			if isDotCall && (sym.Scope == BuiltinScope || sym.Scope == GlobalScope || sym.Scope == LocalScope) {
 				symbolToIndex = &sym
-				useSpecialIndexHelper = sym.Scope == GlobalScope || sym.Scope == BuiltinScope
+				useSpecialIndexHelper = true
 			}
 		}
 	}
@@ -984,7 +984,7 @@ func (c *Compiler) compileMapCompLiteral(node *ast.MapCompLiteral) error {
 
 func (c *Compiler) compileMatchExpression(node *ast.MatchExpression) error {
 	if c.inMatch {
-		return fmt.Errorf("cannot nest a match expression inside of another match expression's condition\n%s", lexer.GetErrorLineMessage(node.Token))
+		return fmt.Errorf("cannot nest a match expression inside of another match expression's condition")
 	}
 	conditionLen := len(node.Conditions)
 	consequenceLen := len(node.Consequences)

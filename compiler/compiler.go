@@ -417,7 +417,7 @@ func (c *Compiler) PrintStackTrace() {
 	prevS := ""
 	for _, s := range c.ErrorTrace {
 		if s != prevS && s != ignoreStr {
-			blueutil.PrintCustomError(os.Stdout, consts.COMPILER_ERROR_PREFIX, s, -1, false)
+			blueutil.PrintCustomError(os.Stderr, consts.COMPILER_ERROR_PREFIX, s, -1, false)
 		}
 		prevS = s
 	}
@@ -693,7 +693,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 						// Allow resolving special scope symbols
 						symbol, ok, dontEmitSymbol = c.symbolTable.ResolveSpecial(node.Value, c.scopeIndex)
 						if !ok {
-							return fmt.Errorf("identifier not found %s\n%s", node.Value, lexer.GetErrorLineMessage(node.Token))
+							return c.addNodeToErrorTrace(fmt.Errorf("identifier not found %s", node.Value), node.Token)
 						}
 						if dontEmitSymbol {
 							c.emit(code.OpGetFunctionParameterSpecial2, c.addConstant(&object.Stringo{Value: node.Value}))

@@ -396,10 +396,10 @@ func (s *SymbolTable) resolve(name string, fromNestedScope bool) (Symbol, bool) 
 		if frame.predeclared != nil {
 			if _, reserved := frame.predeclared[name]; reserved {
 				obj := frame.store[name]
-				if !fromNestedScope || obj.Scope != GlobalScope {
-					return emptySym, false
+				if fromNestedScope && obj.Scope == GlobalScope {
+					return obj, true
 				}
-				return obj, true
+				continue
 			}
 		}
 		if obj, ok := frame.store[name]; ok {

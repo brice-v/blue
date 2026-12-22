@@ -117,6 +117,16 @@ func testExpectedObject(t *testing.T, expected any, actual object.Object) {
 	}
 }
 
+func TestDotPropertyShadowedByLocalNames(t *testing.T) {
+	runVmTests(t, []vmTestCase{
+		{`fun f(reachable) { var this = {'reachable': 'field'}; this.reachable == 'field' } f(1)`, true},
+		{`fun visit_all(this, reachable) { for item in this.reachable { reachable = reachable + item }; reachable } visit_all({'reachable': [1, 2]}, 0)`, 3},
+		{`fun f(x) { var x = x + 1; x } f(1)`, 2},
+		{`fun h(x) { var seen = 0; if true { var x = x + 5; seen = x }; [seen, x] } h(1)`, []int{6, 1}},
+		{`fun call_it(x, fn) { x.fn() } call_it(2, fun(v) { v * 3 })`, 6},
+	})
+}
+
 func TestIntegerArithmetic(t *testing.T) {
 	tests := []vmTestCase{
 		{"1", 1},

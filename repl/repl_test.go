@@ -2,9 +2,13 @@ package repl
 
 import (
 	"bytes"
+	"fmt"
 	"io"
+	"os"
 	"strings"
 	"testing"
+
+	"blue/consts"
 )
 
 func scriptedReplInput(t *testing.T, lines string) io.ReadCloser {
@@ -103,5 +107,42 @@ func TestStartVmReplKeepsSessionAfterCompilerErrors(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "_1 => 5") {
 		t.Fatalf("valid line after a compiler error should still be evaluated: %s", out.String())
+	}
+}
+
+func TestStartVmReplCompilerErrorHasNoExtraNewlines(t *testing.T) {
+	errFile, err := os.CreateTemp(t.TempDir(), "repl-stderr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldStderr := os.Stderr
+	oldPrinter := consts.ErrorPrinter
+	os.Stderr = errFile
+	consts.ErrorPrinter = func(format string, a ...any) {
+		_, _ = fmt.Fprintf(errFile, format, a...)
+	}
+	defer func() {
+		os.Stderr = oldStderr
+		consts.ErrorPrinter = oldPrinter
+		_ = errFile.Close()
+	}()
+
+	var out bytes.Buffer
+	if err := startVmRepl(scriptedReplInput(t, "println(nope)\n2 + 3\n"), &out, "tester", "", ""); err != nil {
+		t.Fatalf("expected clean exit on EOF, got %v", err)
+	}
+	if _, err := errFile.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	stderr, err := io.ReadAll(errFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "[ERROR] CompilerError: identifier not found nope\n"
+	if string(stderr) != want {
+		t.Fatalf("compiler error output = %q, want %q", string(stderr), want)
+	}
+	if !strings.Contains(out.String(), "_1 => 5") {
+		t.Fatalf("valid line after compiler error should still run: %s", out.String())
 	}
 }

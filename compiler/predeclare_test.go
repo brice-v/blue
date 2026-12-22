@@ -138,3 +138,17 @@ func TestPredeclaredSlotsStayStableAcrossBlocks(t *testing.T) {
 		t.Fatal("expected instructions")
 	}
 }
+
+func TestLocalVariableCanShadowParameter(t *testing.T) {
+	inputs := []string{
+		`fun f(reachable) { var this = {'reachable': 'field'}; this.reachable }`,
+		`fun visit_all(this) { var reachable = set([]); for item in this.reachable { reachable } }`,
+		`fun f(x) { var x = x + 1; x }`,
+		`fun f(x) { if true { var x = x + 1; x } x }`,
+	}
+	for _, input := range inputs {
+		if _, err := compileInput(input); err != nil {
+			t.Errorf("expected %q to compile, got: %s", input, err)
+		}
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -162,5 +163,31 @@ func TestParseLspArgs(t *testing.T) {
 	}
 	if _, err := parseLspArgs([]string{"bogus"}); err == nil {
 		t.Fatal("expected error for unexpected argument")
+	}
+}
+
+func TestRunVmFormatsCompilerErrorLikeVMError(t *testing.T) {
+	fpath := writeTempProgram(t, "println(nope)\n")
+	restore, readStdout, readStderr := captureStd(t)
+	defer restore()
+	if err := Run("blue", "vm", fpath); err == nil {
+		t.Fatal("expected compiler error")
+	}
+	if got := readStdout(); got != "" {
+		t.Errorf("compiler error wrote to stdout: %q", got)
+	}
+	stderr := readStderr()
+	for _, want := range []string{
+		"[ERROR] CompilerError: identifier not found nope",
+		fpath + ":1:10",
+		"1 │ println(nope)",
+		"│          ^",
+	} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("compiler error output missing %q.\n-- got --\n%s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, fpath+":1:10 println(nope)") {
+		t.Errorf("compiler error still has the raw inline location line:\n%s", stderr)
 	}
 }

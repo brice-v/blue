@@ -108,7 +108,6 @@ func startVmRepl(in io.ReadCloser, out io.Writer, username, nodeName, address st
 		if err != nil {
 			errToPrint, _, _ := strings.Cut(err.Error(), "\n"+consts.INTERNAL_ERROR_PATTERN)
 			consts.ErrorPrinter("%s%s\n", consts.COMPILER_ERROR_PREFIX, errToPrint)
-			c.PrintStackTrace()
 			continue
 		}
 		bc := c.Bytecode()
