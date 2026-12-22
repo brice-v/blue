@@ -721,6 +721,9 @@ func FastEqual(a, b Object) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
+	if isNaNFloat(a) || isNaNFloat(b) {
+		return false
+	}
 	if a == b {
 		return true
 	}
@@ -820,6 +823,9 @@ func (c *equalCtx) leave() {
 func (c *equalCtx) equal(a, b Object) bool {
 	if a == nil || b == nil {
 		return a == b
+	}
+	if isNaNFloat(a) || isNaNFloat(b) {
+		return false
 	}
 	if a == b {
 		return true
@@ -952,6 +958,11 @@ func (c *equalCtx) mapsEqual(a, b *Map) bool {
 		}
 	}
 	return true
+}
+
+func isNaNFloat(obj Object) bool {
+	f, ok := obj.(*Float)
+	return ok && math.IsNaN(f.Value)
 }
 
 func mapKeyEqual(a, b Object) bool {

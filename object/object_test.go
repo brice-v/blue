@@ -216,6 +216,28 @@ func TestFloatInspectFormatting(t *testing.T) {
 	}
 }
 
+func TestNaNEquality(t *testing.T) {
+	nan := &Float{Value: math.NaN()}
+	for _, tc := range []struct {
+		name string
+		a, b Object
+	}{
+		{"same pointer literal", nan, nan},
+		{"distinct literals", &Float{Value: math.NaN()}, &Float{Value: math.NaN()}},
+	} {
+		if FastEqual(tc.a, tc.b) {
+			t.Errorf("%s: FastEqual reported NaN equal", tc.name)
+		}
+		var ctx equalCtx
+		if ctx.equal(tc.a, tc.b) {
+			t.Errorf("%s: equalCtx reported NaN equal", tc.name)
+		}
+	}
+	if FastEqual(&List{Elements: []Object{nan}}, &List{Elements: []Object{nan}}) {
+		t.Error("lists with matching NaN elements compared equal")
+	}
+}
+
 func intListValues(t *testing.T, o Object) []int64 {
 	t.Helper()
 	l, ok := o.(*List)

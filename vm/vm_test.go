@@ -127,6 +127,22 @@ func TestDotPropertyShadowedByLocalNames(t *testing.T) {
 	})
 }
 
+func TestNaNSemantics(t *testing.T) {
+	runVmTests(t, []vmTestCase{
+		{`val nan = 0.0 / 0.0; nan == nan`, false},
+		{`val nan = 0.0 / 0.0; nan != nan`, true},
+		{`val nan = 0.0 / 0.0; [nan] == [nan]`, false},
+		{`val nan = 0.0 / 0.0; nan in [nan]`, false},
+		{`val nan = 0.0 / 0.0; has([nan], nan)`, false},
+		{`val nan = 0.0 / 0.0; nan in set([nan])`, false},
+		{`val nan = 0.0 / 0.0; var m = {}; m[nan] = 1; m[nan] == null`, true},
+		{`val nan = 0.0 / 0.0; nan == bigfloat(1)`, false},
+		{`val nan = 0.0 / 0.0; nan != bigfloat(1)`, true},
+		{`val nan = 0.0 / 0.0; nan + bigfloat(1) == nan + bigfloat(1)`, false},
+		{`val nan = 0.0 / 0.0; nan + bigfloat(1) != nan + bigfloat(1)`, true},
+	})
+}
+
 func TestIntegerArithmetic(t *testing.T) {
 	tests := []vmTestCase{
 		{"1", 1},

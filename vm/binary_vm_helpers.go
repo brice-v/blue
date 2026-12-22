@@ -267,6 +267,30 @@ func binaryFloatOp(vm *VM, op code.Opcode, left, right object.Object) error {
 }
 
 func binaryBigFloatOp(vm *VM, op code.Opcode, left, right object.Object) error {
+	leftNaN, rightNaN := false, false
+	leftInf, rightInf := false, false
+	if lF, ok := left.(*object.Float); ok {
+		leftNaN = math.IsNaN(lF.Value)
+		leftInf = math.IsInf(lF.Value, 0)
+	}
+	if rF, ok := right.(*object.Float); ok {
+		rightNaN = math.IsNaN(rF.Value)
+		rightInf = math.IsInf(rF.Value, 0)
+	}
+	if leftNaN || rightNaN {
+		switch op {
+		case code.OpEqual, code.OpGreaterThan, code.OpGreaterThanOrEqual:
+			return vm.push(object.FALSE)
+		case code.OpNotEqual:
+			return vm.push(object.TRUE)
+		default:
+			return vm.push(&object.Float{Value: math.NaN()})
+		}
+	}
+	if leftInf || rightInf {
+		return vm.push(newError("cannot represent non-finite float as bigfloat"))
+	}
+
 	var leftVal, rightVal decimal.Decimal
 	if lBF, ok := left.(*object.BigFloat); ok {
 		leftVal = lBF.Value
@@ -889,7 +913,7 @@ func (vm *VM) executeInNotInOperation(op code.Opcode, left, right object.Object)
 	switch rt := right.(type) {
 	case *object.List:
 		for _, e := range rt.Elements {
-			if e == left || object.FastEqual(e, left) {
+			if object.FastEqual(e, left) {
 				found = true
 				break
 			}

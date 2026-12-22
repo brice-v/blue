@@ -13,6 +13,7 @@ import (
 	"hash/fnv"
 	"io"
 	"log"
+	"math"
 	"math/big"
 	"net/http"
 	"os"
@@ -957,7 +958,14 @@ var Builtins = []*Builtin{
 			case INTEGER_OBJ:
 				return &BigFloat{Value: decimal.NewFromInt(args[0].(*Integer).Value)}
 			case FLOAT_OBJ:
-				return &BigFloat{Value: decimal.NewFromFloat(args[0].(*Float).Value)}
+				f := args[0].(*Float).Value
+				if math.IsNaN(f) {
+					return newError("`bigfloat` error: cannot represent NaN")
+				}
+				if math.IsInf(f, 0) {
+					return newError("`bigfloat` error: cannot represent %s", args[0].Inspect())
+				}
+				return &BigFloat{Value: decimal.NewFromFloat(f)}
 			case UINTEGER_OBJ:
 				return &BigFloat{Value: decimal.NewFromBigInt(new(big.Int).SetUint64(args[0].(*UInteger).Value), 0)}
 			case BIG_INTEGER_OBJ:
@@ -2204,7 +2212,7 @@ var Builtins = []*Builtin{
 				l := args[0].(*List).Elements
 				target := args[1]
 				for _, e := range l {
-					if e == target || FastEqual(e, target) {
+					if FastEqual(e, target) {
 						return TRUE
 					}
 				}

@@ -39,6 +39,36 @@ func compareFloatValues(a, b float64) int {
 	return 0
 }
 
+func isSpecialFloat(f float64) bool {
+	return math.IsNaN(f) || math.IsInf(f, 0)
+}
+
+func compareFloatToDecimal(f float64, d decimal.Decimal) int {
+	if math.IsNaN(f) {
+		return 0
+	}
+	if math.IsInf(f, 1) {
+		return 1
+	}
+	if math.IsInf(f, -1) {
+		return -1
+	}
+	return decimal.NewFromFloat(f).Cmp(d)
+}
+
+func compareDecimalToFloat(d decimal.Decimal, f float64) int {
+	if math.IsNaN(f) {
+		return 0
+	}
+	if math.IsInf(f, 1) {
+		return -1
+	}
+	if math.IsInf(f, -1) {
+		return 1
+	}
+	return d.Cmp(decimal.NewFromFloat(f))
+}
+
 func compareUintValues(a, b uint64) int {
 	if a > b {
 		return 1
@@ -70,9 +100,9 @@ func compareNumericObjects(a, b Object) (int, bool) {
 		case *UInteger:
 			return compareFloatValues(x.Value, float64(y.Value)), true
 		case *BigInteger:
-			return decimal.NewFromFloat(x.Value).Cmp(decimal.NewFromBigInt(y.Value, 0)), true
+			return compareFloatToDecimal(x.Value, decimal.NewFromBigInt(y.Value, 0)), true
 		case *BigFloat:
-			return decimal.NewFromFloat(x.Value).Cmp(y.Value), true
+			return compareFloatToDecimal(x.Value, y.Value), true
 		}
 	case *Integer:
 		switch y := b.(type) {
@@ -115,7 +145,7 @@ func compareNumericObjects(a, b Object) (int, bool) {
 		case *UInteger:
 			return x.Value.Cmp(new(big.Int).SetUint64(y.Value)), true
 		case *Float:
-			return decimal.NewFromBigInt(x.Value, 0).Cmp(decimal.NewFromFloat(y.Value)), true
+			return compareDecimalToFloat(decimal.NewFromBigInt(x.Value, 0), y.Value), true
 		case *BigFloat:
 			return decimal.NewFromBigInt(x.Value, 0).Cmp(y.Value), true
 		}
@@ -128,7 +158,7 @@ func compareNumericObjects(a, b Object) (int, bool) {
 		case *UInteger:
 			return x.Value.Cmp(decimal.NewFromBigInt(new(big.Int).SetUint64(y.Value), 0)), true
 		case *Float:
-			return x.Value.Cmp(decimal.NewFromFloat(y.Value)), true
+			return compareDecimalToFloat(x.Value, y.Value), true
 		case *BigInteger:
 			return x.Value.Cmp(decimal.NewFromBigInt(y.Value, 0)), true
 		}
@@ -213,8 +243,14 @@ func addNumericObjects(a, b Object) (Object, bool) {
 		case *Float:
 			return &Float{Value: x.Value + y.Value}, true
 		case *BigInteger:
+			if isSpecialFloat(x.Value) {
+				return &Float{Value: x.Value}, true
+			}
 			return &BigFloat{Value: decimal.NewFromFloat(x.Value).Add(decimal.NewFromBigInt(y.Value, 0))}, true
 		case *BigFloat:
+			if isSpecialFloat(x.Value) {
+				return &Float{Value: x.Value}, true
+			}
 			return &BigFloat{Value: decimal.NewFromFloat(x.Value).Add(y.Value)}, true
 		}
 	case *BigInteger:
@@ -226,6 +262,9 @@ func addNumericObjects(a, b Object) (Object, bool) {
 		case *BigInteger:
 			return &BigInteger{Value: new(big.Int).Add(x.Value, y.Value)}, true
 		case *Float:
+			if isSpecialFloat(y.Value) {
+				return &Float{Value: y.Value}, true
+			}
 			return &BigFloat{Value: decimal.NewFromBigInt(x.Value, 0).Add(decimal.NewFromFloat(y.Value))}, true
 		case *BigFloat:
 			return &BigFloat{Value: decimal.NewFromBigInt(x.Value, 0).Add(y.Value)}, true
@@ -237,6 +276,9 @@ func addNumericObjects(a, b Object) (Object, bool) {
 		case *UInteger:
 			return &BigFloat{Value: x.Value.Add(decimal.NewFromBigInt(new(big.Int).SetUint64(y.Value), 0))}, true
 		case *Float:
+			if isSpecialFloat(y.Value) {
+				return &Float{Value: y.Value}, true
+			}
 			return &BigFloat{Value: x.Value.Add(decimal.NewFromFloat(y.Value))}, true
 		case *BigInteger:
 			return &BigFloat{Value: x.Value.Add(decimal.NewFromBigInt(y.Value, 0))}, true

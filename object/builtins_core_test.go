@@ -2,6 +2,7 @@ package object
 
 import (
 	"blue/ml"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -515,6 +516,7 @@ func TestConversionBuiltins(t *testing.T) {
 		{name: "from bigint", args: []Object{mustBigint(t, "1000000000000000000001")}, want: "1000000000000000000001"},
 		{name: "from string", args: []Object{&Stringo{Value: "2.75"}}, want: "2.75"},
 		{name: "invalid string", args: []Object{&Stringo{Value: "xyz"}}, err: "`bigfloat` error"},
+		{name: "nan", args: []Object{&Float{Value: math.NaN()}}, err: "`bigfloat` error: cannot represent NaN"},
 		{name: "unsupported type", args: []Object{TRUE}, err: "`bigfloat` error: unsupported type"},
 		{name: "wrong arg count", args: []Object{}, err: "InvalidArgCountError"},
 	})

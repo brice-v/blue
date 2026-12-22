@@ -6,8 +6,6 @@ TODO:
     - Sort by keys (ints/floats/etc.)
     - custom sorts
     - Basically allow it to not be a list
-- [ ] FIX: NaN should just have single object (like NULL/TRUE/etc.) so fix up all uses of &Float so that is gets set correctly for equal operations
-    - Check if BigFloat can have the same problem
 - [ ] FEAT: Add a binary pack/unpack equivalent to python's struct.pack/unpack
     - blue has bytes plus to_bytes/encode/decode (hex/base64/base32) and crypto, but no way to pack typed values (int/float/bool, signed/unsigned, endianness) into bytes or read them back
     - [ ] Add pack/unpack/calcsize (and pack_into/unpack_from) or a small binary/struct module.
@@ -841,3 +839,5 @@ COMPLETED TASKS:
     - Also `fun visit_all(this) { var reachable = set([]); for item in this.reachable ...`
 - [x] Fix compiler error when local variable shadows parameter
 - [x] Compiler Errors look like it has additional new line in the output, compare to regular vm errors, make it consistent
+- [x] FIX: NaN should just have single object (like NULL/TRUE/etc.) so fix up all uses of &Float so that is gets set correctly for equal operations
+    - Check if BigFloat can have the same problem
