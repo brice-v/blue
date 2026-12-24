@@ -419,11 +419,16 @@ func writeNode(b *strings.Builder, node Node) {
 	case *TryCatchStatement:
 		b.WriteString("try { ")
 		writeExpressionBlock(b, n.TryBlock)
-		b.WriteString(" } catch (")
-		b.WriteString(n.CatchIdentifier.Value)
-		b.WriteString(") { ")
-		writeExpressionBlock(b, n.CatchBlock)
 		b.WriteString(" } ")
+		if n.CatchBlock != nil {
+			b.WriteString("catch (")
+			if n.CatchIdentifier != nil {
+				b.WriteString(n.CatchIdentifier.Value)
+			}
+			b.WriteString(") { ")
+			writeExpressionBlock(b, n.CatchBlock)
+			b.WriteString(" } ")
+		}
 		if n.FinallyBlock != nil {
 			b.WriteString(" finally { ")
 			writeExpressionBlock(b, n.FinallyBlock)

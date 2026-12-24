@@ -1576,6 +1576,18 @@ func TestTryCatchStatementStringWithFinally(t *testing.T) {
 	}
 }
 
+func TestTryCatchStatementStringFinallyOnly(t *testing.T) {
+	tcs := &TryCatchStatement{
+		Token:        token.Token{Type: token.TRY, Literal: "try"},
+		TryBlock:     &BlockStatement{Token: token.Token{Type: token.LBRACE, Literal: "{"}, Statements: []Statement{}},
+		FinallyBlock: &BlockStatement{Token: token.Token{Type: token.LBRACE, Literal: "{"}, Statements: []Statement{}},
+	}
+	result := tcs.String()
+	if result == "" {
+		t.Errorf("String() should not be empty")
+	}
+}
+
 func TestExpressionStatementTokenLiteral(t *testing.T) {
 	es := &ExpressionStatement{
 		Token:      token.Token{Type: token.IDENT, Literal: "x"},

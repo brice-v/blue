@@ -16,9 +16,12 @@ type Frame struct {
 	deferFuns []*object.Closure
 
 	// per-frame context
-	inTry      bool
-	inCatch    bool
-	catchError string
+	inTry         bool
+	inCatch       bool
+	catchError    string
+	finallyStack  []int
+	pendingReturn bool
+	returnValue   object.Object
 	// methodCallPending marks that the previous OpIndex pushed a callable
 	// plus its receiver, so the next OpCall takes one extra argument.
 	methodCallPending bool
@@ -43,6 +46,10 @@ func (f *Frame) Clone() *Frame {
 			newDeferFuns[i] = cloned[i+1].(*object.Closure)
 		}
 	}
+	var newFinallyStack []int
+	if len(f.finallyStack) > 0 {
+		newFinallyStack = append([]int(nil), f.finallyStack...)
+	}
 	return &Frame{
 		cl:                cloned[0].(*object.Closure),
 		ip:                f.ip,
@@ -52,6 +59,9 @@ func (f *Frame) Clone() *Frame {
 		inTry:             f.inTry,
 		inCatch:           f.inCatch,
 		catchError:        f.catchError,
+		finallyStack:      newFinallyStack,
+		pendingReturn:     f.pendingReturn,
+		returnValue:       f.returnValue,
 		callerLastNodePos: f.callerLastNodePos,
 	}
 }

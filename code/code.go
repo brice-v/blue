@@ -134,6 +134,7 @@ const (
 	OpMatMul
 	OpIndexSetResult
 	OpSetFree
+	OpPopFinally
 )
 
 type Definition struct {
@@ -197,11 +198,12 @@ var definitions = map[Opcode]*Definition{
 	OpGetBuiltin:         {"OpGetBuiltin", []int{1, 1}},
 	OpStringInterp:       {"OpStringInterp", []int{2, 1}},
 	OpIndexSet:           {"OpIndexSet", []int{}},
-	OpTry:                {"OpTry", []int{}},
+	OpTry:                {"OpTry", []int{2}},
 	OpCatch:              {"OpCatch", []int{}},
 	OpCatchEnd:           {"OpCatchEnd", []int{}},
 	OpFinally:            {"OpFinally", []int{}},
 	OpFinallyEnd:         {"OpFinallyEnd", []int{}},
+	OpPopFinally:         {"OpPopFinally", []int{}},
 	OpListCompLiteral:    {"OpListCompLiteral", []int{}},
 	OpSetCompLiteral:     {"OpSetCompLiteral", []int{}},
 	OpMapCompLiteral:     {"OpMapCompLiteral", []int{}},

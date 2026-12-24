@@ -15,6 +15,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"slices"
 	"sort"
 )
 
@@ -42,6 +43,8 @@ type Compiler struct {
 	breakPos map[int][]int
 	contPos  map[int][]int
 	inTry    map[int]struct{}
+
+	finallyScopes []finallyScope
 
 	importNestLevel  int
 	modName          []string
@@ -76,6 +79,11 @@ type tokenKey struct {
 	fileID   uint32
 	line     int
 	position int
+}
+
+type finallyScope struct {
+	scopeIndex int
+	forIndex   int
 }
 
 func (c *Compiler) tokenFileID(path string) uint32 {
@@ -304,6 +312,14 @@ func (c *Compiler) isConstantFolded(obj object.Object) (uint64, int) {
 		return ho, index
 	}
 	return 0, -1
+}
+
+func (c *Compiler) emitFinallyPopsForJump() {
+	for _, s := range slices.Backward(c.finallyScopes) {
+		if s.scopeIndex == c.scopeIndex && s.forIndex == c.forIndex {
+			c.emit(code.OpPopFinally)
+		}
+	}
 }
 
 func (c *Compiler) emit(op code.Opcode, operands ...int) int {
@@ -811,6 +827,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 		if _, ok := c.inTry[c.symbolTable.BlockNestLevel]; ok {
 			c.emit(code.OpNotInTry)
 		}
+		c.emitFinallyPopsForJump()
 		pos := c.emit(code.OpJump, 9999)
 		if c.breakPos[c.forIndex] == nil {
 			c.breakPos[c.forIndex] = []int{}
@@ -818,6 +835,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 		c.breakPos[c.forIndex] = append(c.breakPos[c.forIndex], pos)
 	case *ast.ContinueStatement:
 		c.emit(code.OpNotInCatch)
+		c.emitFinallyPopsForJump()
 		pos := c.emit(code.OpJump, 9999)
 		if c.contPos[c.forIndex] == nil {
 			c.contPos[c.forIndex] = []int{}
@@ -828,7 +846,10 @@ func (c *Compiler) Compile(node ast.Node) error {
 		c.currentPos = len(c.currentInstructions())
 		c.enterBlock()
 		c.inTry[c.symbolTable.BlockNestLevel] = struct{}{}
-		c.emit(code.OpTry)
+		tryPos := c.emit(code.OpTry, 0)
+		if node.FinallyBlock != nil {
+			c.finallyScopes = append(c.finallyScopes, finallyScope{scopeIndex: c.scopeIndex, forIndex: c.forIndex})
+		}
 		err := c.Compile(node.TryBlock)
 		if err != nil {
 			return c.addNodeToErrorTrace(err, node.TryBlock.Token)
@@ -858,7 +879,10 @@ func (c *Compiler) Compile(node ast.Node) error {
 			c.exitBlock()
 		}
 		if node.FinallyBlock != nil {
-			c.currentPos = len(c.currentInstructions())
+			c.finallyScopes = c.finallyScopes[:len(c.finallyScopes)-1]
+			finallyPos := len(c.currentInstructions())
+			c.changeOperand(tryPos, finallyPos)
+			c.currentPos = finallyPos
 			c.enterBlock()
 			c.emit(code.OpFinally)
 			err := c.Compile(node.FinallyBlock)

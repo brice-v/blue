@@ -145,6 +145,9 @@ func (vm *VM) newCallFrame(cl *object.Closure, bp int) *Frame {
 	f.inTry = false
 	f.inCatch = false
 	f.catchError = ""
+	f.finallyStack = f.finallyStack[:0]
+	f.pendingReturn = false
+	f.returnValue = nil
 	f.methodCallPending = false
 	return f
 }
@@ -343,6 +346,64 @@ func (vm *VM) PushAndReturnError(err error) error {
 		return nil
 	}
 	return err
+}
+
+func (vm *VM) prepareReturn(frame *Frame, returnValue object.Object) (int, bool) {
+	if len(frame.finallyStack) == 0 {
+		frame.pendingReturn = false
+		frame.returnValue = nil
+		return 0, false
+	}
+	frame.pendingReturn = true
+	frame.returnValue = returnValue
+	frame.catchError = ""
+	frame.inCatch = false
+	frame.inTry = false
+	return frame.finallyStack[len(frame.finallyStack)-1], true
+}
+
+func (vm *VM) executeReturn(returnValue object.Object) error {
+	frame := vm.currentFrame()
+	if frame.cl.Fun.SpecialFunctionParameters != nil {
+		frame.cl.Fun.ClearSpecialFunctionParameters()
+	}
+	poppedFrame := vm.popFrame()
+	frame = vm.currentFrame()
+	if poppedFrame != nil && frame != nil {
+		frame.inCatch = false
+		frame.catchError = ""
+	}
+	if poppedFrame != nil {
+		if poppedFrame.bp < vm.sp {
+			clear(vm.stack[poppedFrame.bp:vm.sp])
+		}
+		vm.sp = poppedFrame.bp - 1
+	}
+	err := vm.push(returnValue)
+	if err != nil {
+		err = vm.PushAndReturnError(err)
+		if err != nil {
+			return err
+		}
+	}
+	if poppedFrame != nil {
+		deferFuns := poppedFrame.deferFuns
+		poppedFrame.deferFuns = nil
+		for _, deferFun := range deferFuns {
+			err := vm.callClosure(deferFun, 0)
+			if err != nil {
+				err = vm.PushAndReturnError(err)
+				if err != nil {
+					return err
+				}
+			}
+			frame = vm.currentFrame()
+		}
+	}
+	if frame == nil {
+		return fmt.Errorf(consts.NORMAL_EXIT_ON_RETURN)
+	}
+	return nil
 }
 
 func (vm *VM) Run() error {
@@ -660,104 +721,28 @@ func (vm *VM) Run() error {
 			ins = frame.Instructions()
 			ip = frame.ip
 		case code.OpReturnValue:
-			if frame.cl.Fun.SpecialFunctionParameters != nil {
-				frame.cl.Fun.ClearSpecialFunctionParameters()
-			}
 			frame.ip = ip
 			returnValue := vm.pop()
-			poppedFrame := vm.popFrame()
-			// Clear catch state when returning from a closure. The catch
-			// context belongs to the closure's execution scope and must not
-			// leak into the caller or subsequent operations.
+			if target, ok := vm.prepareReturn(frame, returnValue); ok {
+				ip = target - 1
+				continue
+			}
+			if err := vm.executeReturn(returnValue); err != nil {
+				return err
+			}
 			frame = vm.currentFrame()
-			if poppedFrame != nil && frame != nil {
-				frame.inCatch = false
-				frame.catchError = ""
-			}
-			if poppedFrame != nil {
-				for i := poppedFrame.bp; i < vm.sp; i++ {
-					vm.stack[i] = nil
-				}
-				vm.sp = poppedFrame.bp - 1
-			}
-			err := vm.push(returnValue)
-			if err != nil {
-				err = vm.PushAndReturnError(err)
-				if err != nil {
-					return err
-				}
-			}
-			if poppedFrame != nil {
-				// Detach the defer list before running: callClosure
-				// reuses the popped frame's slot, which would otherwise
-				// clobber poppedFrame.deferFuns mid-iteration.
-				deferFuns := poppedFrame.deferFuns
-				poppedFrame.deferFuns = nil
-				for _, deferFun := range deferFuns {
-					err := vm.callClosure(deferFun, 0)
-					if err != nil {
-						err = vm.PushAndReturnError(err)
-						if err != nil {
-							return err
-						}
-					}
-					frame = vm.currentFrame()
-				}
-			}
-			if frame == nil {
-				// Break out if the current frame is actually empty
-				// Should only ever happen with applyFunction
-				return fmt.Errorf(consts.NORMAL_EXIT_ON_RETURN)
-			}
 			ins = frame.Instructions()
 			ip = frame.ip
 		case code.OpReturn:
-			if frame.cl.Fun.SpecialFunctionParameters != nil {
-				frame.cl.Fun.ClearSpecialFunctionParameters()
-			}
 			frame.ip = ip
-			poppedFrame := vm.popFrame()
-			// Clear catch state when returning from a closure.
+			if target, ok := vm.prepareReturn(frame, object.NULL); ok {
+				ip = target - 1
+				continue
+			}
+			if err := vm.executeReturn(object.NULL); err != nil {
+				return err
+			}
 			frame = vm.currentFrame()
-			if poppedFrame != nil && frame != nil {
-				frame.inCatch = false
-				frame.catchError = ""
-			}
-			if poppedFrame != nil {
-				for i := poppedFrame.bp; i < vm.sp; i++ {
-					vm.stack[i] = nil
-				}
-				vm.sp = poppedFrame.bp - 1
-			}
-			err := vm.push(object.NULL)
-			if err != nil {
-				err = vm.PushAndReturnError(err)
-				if err != nil {
-					return err
-				}
-			}
-			if poppedFrame != nil {
-				// Detach the defer list before running: callClosure
-				// reuses the popped frame's slot, which would otherwise
-				// clobber poppedFrame.deferFuns mid-iteration.
-				deferFuns := poppedFrame.deferFuns
-				poppedFrame.deferFuns = nil
-				for _, deferFun := range deferFuns {
-					err := vm.callClosure(deferFun, 0)
-					if err != nil {
-						err = vm.PushAndReturnError(err)
-						if err != nil {
-							return err
-						}
-					}
-					frame = vm.currentFrame()
-				}
-			}
-			if frame == nil {
-				// Break out if the current frame is actually empty
-				// Should only ever happen with applyFunction
-				return fmt.Errorf(consts.NORMAL_EXIT_ON_RETURN)
-			}
 			ins = frame.Instructions()
 			ip = frame.ip
 		case code.OpSetLocal, code.OpSetLocalImm:
@@ -917,9 +902,11 @@ func (vm *VM) Run() error {
 				}
 			}
 		case code.OpTry:
-			// Reset catch state when entering a try block. This is important
-			// because inCatch/catchError are process-level flags and must be
-			// clean for each new try-catch scope.
+			finallyPos := int(code.ReadUint16(ins[ip+1:]))
+			ip += 2
+			if finallyPos != 0 {
+				frame.finallyStack = append(frame.finallyStack, finallyPos)
+			}
 			if !frame.inCatch {
 				frame.catchError = ""
 			}
@@ -933,15 +920,41 @@ func (vm *VM) Run() error {
 			}
 		case code.OpFinallyEnd:
 			if frame.catchError != "" {
+				frame.pendingReturn = false
+				frame.returnValue = nil
 				return vm.prepareStackTraceAndReturnError(fmt.Errorf("%s", frame.catchError))
 			}
 			frame.inTry = false
 			frame.inCatch = false
+			if frame.pendingReturn {
+				if len(frame.finallyStack) > 0 {
+					target := frame.finallyStack[len(frame.finallyStack)-1]
+					ip = target - 1
+					continue
+				}
+				returnValue := frame.returnValue
+				frame.pendingReturn = false
+				frame.returnValue = nil
+				if err := vm.executeReturn(returnValue); err != nil {
+					return err
+				}
+				frame = vm.currentFrame()
+				ins = frame.Instructions()
+				ip = frame.ip
+			}
 		case code.OpCatchEnd:
 			frame.catchError = ""
 			frame.inTry = false
 			frame.inCatch = false
-		case code.OpFinally, code.OpListCompLiteral, code.OpSetCompLiteral, code.OpMapCompLiteral:
+		case code.OpFinally:
+			if n := len(frame.finallyStack); n > 0 && frame.finallyStack[n-1] == ip {
+				frame.finallyStack = frame.finallyStack[:n-1]
+			}
+		case code.OpPopFinally:
+			if n := len(frame.finallyStack); n > 0 {
+				frame.finallyStack = frame.finallyStack[:n-1]
+			}
+		case code.OpListCompLiteral, code.OpSetCompLiteral, code.OpMapCompLiteral:
 			// Do nothing
 		case code.OpExecString:
 			constIndex := code.ReadUint16(ins[ip+1:])

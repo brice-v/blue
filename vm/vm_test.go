@@ -942,6 +942,101 @@ func TestReturnStatements(t *testing.T) {
 	runVmTests(t, tests)
 }
 
+func TestReturnRunsFinally(t *testing.T) {
+	tests := []struct {
+		input string
+		want  string
+	}{
+		{
+			`var log = ""
+fun f() {
+	var r = 0
+	try {
+		r = 1
+		return r
+	} finally {
+		log = log + "fin"
+	}
+	return 99
+}
+var got = f()
+"#{got}:#{log}"`,
+			"1:fin",
+		},
+		{
+			`var log = ""
+fun f() {
+	try {
+		try {
+			return 1
+		} finally {
+			log = log + "i"
+		}
+	} finally {
+		log = log + "o"
+	}
+}
+var got = f()
+"#{got}:#{log}"`,
+			"1:io",
+		},
+		{
+			`var log = ""
+fun f() {
+	try {
+		return 1
+	} finally {
+		log = log + "f"
+		return 2
+	}
+}
+var got = f()
+"#{got}:#{log}"`,
+			"2:f",
+		},
+		{
+			`var log = ""
+fun f() {
+	try {
+		assert(false)
+	} catch (e) {
+		return "caught"
+	} finally {
+		log = log + "fin"
+	}
+}
+var got = f()
+"#{got}:#{log}"`,
+			"caught:fin",
+		},
+		{
+			`var log = ""
+fun f() {
+	for (i in 0..2) {
+		try {
+			break
+		} finally {
+			log = log + "x"
+		}
+	}
+	try {
+		return 1
+	} finally {
+		log = log + "f"
+	}
+}
+var got = f()
+"#{got}:#{log}"`,
+			"1:f",
+		},
+	}
+	for _, tt := range tests {
+		if got := runInspect(t, tt.input); got != tt.want {
+			t.Errorf("got %q, want %q", got, tt.want)
+		}
+	}
+}
+
 func TestLambdaFunctions(t *testing.T) {
 	tests := []vmTestCase{
 		{`var f = |x, y| => x + y; f(3, 4)`, 7},
