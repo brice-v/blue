@@ -74,7 +74,6 @@ func (p *ExclusivePool) Accept(size uint64) bool {
 // Reuses a free page if available, otherwise allocates a new one.
 func (p *ExclusivePool) Acquire(size uint64) (*wgpu.Buffer, error) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 
 	p.curAvgSize = p.curAvgSize*(1.0-gpuPoolSizeDecay) + float64(size)*gpuPoolSizeDecay
 	p.allocCount++
@@ -95,14 +94,18 @@ func (p *ExclusivePool) Acquire(size uint64) (*wgpu.Buffer, error) {
 		if p.pages[bestIdx].freeCount > 0 {
 			p.pages[bestIdx].freeCount--
 		}
-		return p.pages[bestIdx].buffer, nil
+		buffer := p.pages[bestIdx].buffer
+		p.mu.Unlock()
+		return buffer, nil
 	}
 
 	// No reusable page — allocate new.
 	allocSize := max(uint64(p.curAvgSize), size)
 	allocSize = roundUpAlign(allocSize, p.alignment)
+	device := p.device
+	p.mu.Unlock()
 
-	buffer, err := p.device.TryCreateBuffer(&wgpu.BufferDescriptor{
+	buffer, err := device.TryCreateBuffer(&wgpu.BufferDescriptor{
 		Size:  allocSize,
 		Usage: wgpu.BufferUsageStorage | wgpu.BufferUsageCopySrc,
 	})
@@ -111,6 +114,7 @@ func (p *ExclusivePool) Acquire(size uint64) (*wgpu.Buffer, error) {
 		return nil, err
 	}
 
+	p.mu.Lock()
 	p.totalReserved += allocSize
 	p.pages = append(p.pages, gpuPoolPage{
 		buffer:    buffer,
@@ -118,6 +122,7 @@ func (p *ExclusivePool) Acquire(size uint64) (*wgpu.Buffer, error) {
 		inUse:     true,
 		freeCount: gpuPoolFreeThresh - 1,
 	})
+	p.mu.Unlock()
 
 	return buffer, nil
 }
@@ -128,14 +133,14 @@ func (p *ExclusivePool) Release(buffer *wgpu.Buffer) {
 		return
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-
 	for i := range p.pages {
 		if p.pages[i].buffer == buffer {
 			p.pages[i].inUse = false
+			p.mu.Unlock()
 			return
 		}
 	}
+	p.mu.Unlock()
 	// Buffer not from this pool — destroy it. These are params/uniform/transient
 	// buffers that share the resultBufs list with pool buffers. Persistent
 	// carry/model tensors are protected by the Persist() flag and never reach here.
@@ -145,14 +150,14 @@ func (p *ExclusivePool) Release(buffer *wgpu.Buffer) {
 // Cleanup deallocates pages that have been unused for gpuPoolFreeThresh consecutive cycles.
 func (p *ExclusivePool) Cleanup(explicit bool) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-
 	checkPeriod := p.deallocPer / uint64(gpuPoolFreeThresh)
 	if !explicit && p.allocCount-p.lastDealloc < checkPeriod {
+		p.mu.Unlock()
 		return
 	}
 	p.lastDealloc = p.allocCount
 
+	var toRelease []*wgpu.Buffer
 	n := 0
 	for i := range p.pages {
 		pg := &p.pages[i]
@@ -160,7 +165,7 @@ func (p *ExclusivePool) Cleanup(explicit bool) {
 			pg.freeCount++
 			if pg.freeCount >= gpuPoolFreeThresh || explicit {
 				p.totalReserved -= pg.allocSize
-				pg.buffer.Release()
+				toRelease = append(toRelease, pg.buffer)
 				continue
 			}
 		}
@@ -168,6 +173,11 @@ func (p *ExclusivePool) Cleanup(explicit bool) {
 		n++
 	}
 	p.pages = p.pages[:n]
+	p.mu.Unlock()
+
+	for _, buffer := range toRelease {
+		buffer.Release()
+	}
 }
 
 // Stats returns pool statistics.
@@ -190,15 +200,19 @@ func (p *ExclusivePool) Stats() (total, inUse, free int, bytesReserved uint64) {
 // Destroy releases all pages. Called from Backend.Release().
 func (p *ExclusivePool) Destroy() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-
+	buffers := make([]*wgpu.Buffer, 0, len(p.pages))
 	for i := range p.pages {
 		if p.pages[i].buffer != nil {
-			p.pages[i].buffer.Release()
+			buffers = append(buffers, p.pages[i].buffer)
 		}
 	}
 	p.pages = nil
 	p.totalReserved = 0
+	p.mu.Unlock()
+
+	for _, buffer := range buffers {
+		buffer.Release()
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

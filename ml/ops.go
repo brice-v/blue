@@ -643,7 +643,7 @@ func reduce(a *Tensor, dims []int, keepdim bool, isSum bool) (out *Tensor, err e
 	}
 
 	if len(selected) == len(shape) && len(shape) > 0 {
-		canSkipTape := !isRecordingBackend(x.be) || !hasLiveTrackedLeaf()
+		canSkipTape := !isRecordingBackend(x.be) || !hasLiveTrackedLeaf(x.be)
 		if canSkipTape && !isTracerBackend(x.be) && x.Numel() > 0 {
 			var cur *Tensor
 			if isSum {

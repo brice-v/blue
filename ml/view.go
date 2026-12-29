@@ -58,7 +58,7 @@ func (t *Tensor) Contiguous() *Tensor {
 	if err != nil {
 		return t
 	}
-	if t.requiresGrad {
+	if t.requiresGrad.Load() {
 		out.SetRequiresGrad(true)
 	}
 	return out

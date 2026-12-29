@@ -87,28 +87,36 @@ func Randn[T DType, B Backend](shape Shape, b B) *Tensor[T, B] {
 	switch any(dummy).(type) {
 	case float32:
 		dataF32 := any(data).([]float32)
-		for i := 0; i < len(dataF32); i += 2 {
-			u1 := RandFloat64()
-			u2 := RandFloat64()
-			z0 := math.Sqrt(-2.0*math.Log(u1)) * math.Cos(2.0*math.Pi*u2)
-			z1 := math.Sqrt(-2.0*math.Log(u1)) * math.Sin(2.0*math.Pi*u2)
-			dataF32[i] = float32(z0)
-			if i+1 < len(dataF32) {
-				dataF32[i+1] = float32(z1)
+		u1 := 0.0
+		fillRandFloat64(((len(dataF32)+1)/2)*2, func(i int, v float64) {
+			if i%2 == 0 {
+				u1 = v
+				return
 			}
-		}
+			z0 := math.Sqrt(-2.0*math.Log(u1)) * math.Cos(2.0*math.Pi*v)
+			z1 := math.Sqrt(-2.0*math.Log(u1)) * math.Sin(2.0*math.Pi*v)
+			p := i / 2
+			dataF32[2*p] = float32(z0)
+			if 2*p+1 < len(dataF32) {
+				dataF32[2*p+1] = float32(z1)
+			}
+		})
 	case float64:
 		dataF64 := any(data).([]float64)
-		for i := 0; i < len(dataF64); i += 2 {
-			u1 := RandFloat64()
-			u2 := RandFloat64()
-			z0 := math.Sqrt(-2.0*math.Log(u1)) * math.Cos(2.0*math.Pi*u2)
-			z1 := math.Sqrt(-2.0*math.Log(u1)) * math.Sin(2.0*math.Pi*u2)
-			dataF64[i] = z0
-			if i+1 < len(dataF64) {
-				dataF64[i+1] = z1
+		u1 := 0.0
+		fillRandFloat64(((len(dataF64)+1)/2)*2, func(i int, v float64) {
+			if i%2 == 0 {
+				u1 = v
+				return
 			}
-		}
+			z0 := math.Sqrt(-2.0*math.Log(u1)) * math.Cos(2.0*math.Pi*v)
+			z1 := math.Sqrt(-2.0*math.Log(u1)) * math.Sin(2.0*math.Pi*v)
+			p := i / 2
+			dataF64[2*p] = z0
+			if 2*p+1 < len(dataF64) {
+				dataF64[2*p+1] = z1
+			}
+		})
 	default:
 		panic("Randn only supports float32 and float64 types")
 	}
@@ -129,14 +137,14 @@ func Rand[T DType, B Backend](shape Shape, b B) *Tensor[T, B] {
 	switch any(dummy).(type) {
 	case float32:
 		dataF32 := any(data).([]float32)
-		for i := range dataF32 {
-			dataF32[i] = float32(RandFloat64())
-		}
+		fillRandFloat64(len(dataF32), func(i int, v float64) {
+			dataF32[i] = float32(v)
+		})
 	case float64:
 		dataF64 := any(data).([]float64)
-		for i := range dataF64 {
-			dataF64[i] = RandFloat64()
-		}
+		fillRandFloat64(len(dataF64), func(i int, v float64) {
+			dataF64[i] = v
+		})
 	default:
 		panic("Rand only supports float32 and float64 types")
 	}

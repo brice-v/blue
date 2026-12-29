@@ -22,7 +22,6 @@ import (
 
 const fiberCtxFunctionStateKey = "blue.ctx.functions.state"
 
-
 func executeIntegerRangeOperator(leftVal, rightVal int64) object.Object {
 	var i int64
 
@@ -1010,21 +1009,22 @@ func (vm *VM) pushSpecialFunctionParameter(parameterIndex, listIndex int) error 
 		found  bool
 		result object.Object
 	)
-	vm.currentFrame().cl.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
-		for k, v := range sfp {
-			if k.Index != parameterIndex {
+	for k, v := range vm.currentFrame().specialParams {
+		if k.Index != parameterIndex {
+			continue
+		}
+		for kk, vv := range v {
+			if kk.Index != listIndex {
 				continue
 			}
-			for kk, vv := range v {
-				if kk.Index != listIndex {
-					continue
-				}
-				found = true
-				result = vv
-				return
-			}
+			found = true
+			result = vv
+			break
 		}
-	})
+		if found {
+			break
+		}
+	}
 	if !found {
 		// Default behavior if not found is to put empty string
 		return vm.push(object.EmptyString)
@@ -1037,18 +1037,19 @@ func (vm *VM) pushSpecialFunctionParameter2(name string) error {
 		found  bool
 		result object.Object
 	)
-	vm.currentFrame().cl.Fun.WithSpecialFunctionParameters(func(sfp map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
-		for _, v := range sfp {
-			for kk, vv := range v {
-				if vv == nil || kk.Name != name {
-					continue
-				}
-				found = true
-				result = vv
-				return
+	for _, v := range vm.currentFrame().specialParams {
+		for kk, vv := range v {
+			if vv == nil || kk.Name != name {
+				continue
 			}
+			found = true
+			result = vv
+			break
 		}
-	})
+		if found {
+			break
+		}
+	}
 	if !found {
 		// Default behavior if not found is to put empty string
 		return vm.push(object.EmptyString)

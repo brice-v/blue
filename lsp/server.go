@@ -459,25 +459,40 @@ func (s *session) refreshDocument(uri string, text string) {
 		s.mu.Unlock()
 		return
 	}
-	doc.src = newDocSource(doc.name, text)
-	doc.index = buildIndex(doc.src)
-	doc.index.resolveExtents()
-	// The edited file's cached parse and the workspace file list may be stale;
-	// other files' module caches stay valid.
-	s.modules.invalidatePath(doc.name)
-	s.ws.drop(doc.name)
+	name := doc.name
+	version := doc.version
+	s.mu.Unlock()
 
+	src := newDocSource(name, text)
+	index := buildIndex(src)
+	index.resolveExtents()
+
+	s.mu.Lock()
+	doc = s.docs[uri]
+	if doc == nil || doc.version != version {
+		s.mu.Unlock()
+		return
+	}
+	doc.src = src
+	doc.index = index
 	delay := s.opts.DiagnosticsDelay
 	if doc.timer != nil {
 		doc.timer.Stop()
+		doc.timer = nil
 	}
-	if delay <= 0 {
-		s.mu.Unlock()
-		s.publishDiagnostics(uri)
-		return
+	if delay > 0 {
+		doc.timer = time.AfterFunc(delay, func() { s.publishDiagnostics(uri) })
 	}
-	doc.timer = time.AfterFunc(delay, func() { s.publishDiagnostics(uri) })
 	s.mu.Unlock()
+
+	// The edited file's cached parse and the workspace file list may be stale;
+	// other files' module caches stay valid.
+	s.modules.invalidatePath(name)
+	s.ws.drop(name)
+
+	if delay <= 0 {
+		s.publishDiagnostics(uri)
+	}
 }
 
 // scheduleDiagnostics queues a diagnostics pass for a buffer.

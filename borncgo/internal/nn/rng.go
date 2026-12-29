@@ -3,14 +3,13 @@ package nn
 import (
 	"math/rand"
 	"sync"
+	"sync/atomic"
 
 	"blue/borncgo/internal/tensor"
 )
 
-// globalRNG is the package-level random number generator for weight initialization.
-// When nil, falls back to math/rand global functions.
 var (
-	globalRNG   *rand.Rand
+	globalRNG   atomic.Pointer[rand.Rand]
 	globalRNGMu sync.Mutex
 )
 
@@ -33,7 +32,7 @@ var (
 func SetSeed(seed int64) {
 	globalRNGMu.Lock()
 	defer globalRNGMu.Unlock()
-	globalRNG = rand.New(rand.NewSource(seed)) //nolint:gosec // deterministic for reproducibility
+	globalRNG.Store(rand.New(rand.NewSource(seed))) //nolint:gosec // deterministic for reproducibility
 	tensor.SetSeed(seed)
 }
 
@@ -41,26 +40,38 @@ func SetSeed(seed int64) {
 func ResetSeed() {
 	globalRNGMu.Lock()
 	defer globalRNGMu.Unlock()
-	globalRNG = nil
+	globalRNG.Store(nil)
 	tensor.ResetSeed()
 }
 
-// randFloat64 returns a random float64 from the seeded or global source.
-func randFloat64() float64 {
-	globalRNGMu.Lock()
-	defer globalRNGMu.Unlock()
-	if globalRNG != nil {
-		return globalRNG.Float64()
+func fillRandFloat64(count int, fn func(i int, v float64)) {
+	if globalRNG.Load() != nil {
+		globalRNGMu.Lock()
+		defer globalRNGMu.Unlock()
+		if r := globalRNG.Load(); r != nil {
+			for i := range count {
+				fn(i, r.Float64())
+			}
+			return
+		}
 	}
-	return rand.Float64() //nolint:gosec // ML uses math/rand intentionally
+	for i := range count {
+		fn(i, rand.Float64()) //nolint:gosec // ML uses math/rand intentionally
+	}
 }
 
-// randNormFloat64 returns a random float64 from standard normal distribution.
-func randNormFloat64() float64 {
-	globalRNGMu.Lock()
-	defer globalRNGMu.Unlock()
-	if globalRNG != nil {
-		return globalRNG.NormFloat64()
+func fillRandNormFloat64(count int, fn func(i int, v float64)) {
+	if globalRNG.Load() != nil {
+		globalRNGMu.Lock()
+		defer globalRNGMu.Unlock()
+		if r := globalRNG.Load(); r != nil {
+			for i := range count {
+				fn(i, r.NormFloat64())
+			}
+			return
+		}
 	}
-	return rand.NormFloat64() //nolint:gosec // ML uses math/rand intentionally
+	for i := range count {
+		fn(i, rand.NormFloat64()) //nolint:gosec // ML uses math/rand intentionally
+	}
 }

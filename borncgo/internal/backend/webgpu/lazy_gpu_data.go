@@ -3,6 +3,7 @@
 package webgpu
 
 import (
+	"runtime"
 	"sync"
 	"unsafe"
 
@@ -13,14 +14,16 @@ import (
 // When Data() is called on a RawTensor with LazyGPUData, the data is
 // transferred from GPU to CPU only at that point (lazy realization).
 type LazyGPUData struct {
-	bufferPtr  unsafe.Pointer // Pointer to GPU buffer (*wgpu.Buffer) for unsafe casting.
-	bufferRef  any            // Strong reference to *wgpu.Buffer — prevents GC collection.
-	size       uint64         // Buffer size in bytes.
-	backend    *Backend       // Backend for reading/releasing buffer.
-	realized   bool           // Whether data has been transferred to CPU.
-	persistent bool           // If true, ReclaimMemory skips this tensor.
-	refCount   int32          // Number of RawTensors sharing this LazyGPUData (Clone/Detach).
-	mu         sync.Mutex     // Protects realized flag and transfer.
+	bufferPtr   unsafe.Pointer // Pointer to GPU buffer (*wgpu.Buffer) for unsafe casting.
+	bufferRef   any            // Strong reference to *wgpu.Buffer — prevents GC collection.
+	size        uint64         // Buffer size in bytes.
+	backend     *Backend       // Backend for reading/releasing buffer.
+	realized    bool           // Whether data has been transferred to CPU.
+	persistent  bool           // If true, ReclaimMemory skips this tensor.
+	refCount    int32          // Number of RawTensors sharing this LazyGPUData (Clone/Detach).
+	realizing   bool
+	realizeDone chan struct{}
+	mu          sync.Mutex // Protects realized flag and transfer.
 }
 
 // NewLazyGPUData creates a new LazyGPUData referencing a GPU buffer.
@@ -62,50 +65,91 @@ func (l *LazyGPUData) MarkRealized() {
 // Thread-safe: multiple goroutines can safely call this.
 // After realization, the GPU buffer is released to free GPU memory.
 func (l *LazyGPUData) Realize() ([]byte, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	for {
+		l.mu.Lock()
 
-	// Already realized — this should not happen but handle gracefully.
-	if l.realized {
-		return nil, nil
-	}
+		// Already realized — this should not happen but handle gracefully.
+		if l.realized {
+			l.mu.Unlock()
+			return nil, nil
+		}
+		if l.realizing {
+			done := l.realizeDone
+			l.mu.Unlock()
+			<-done
+			continue
+		}
 
-	// Read data from GPU. The mutex held above keeps this LazyGPUData
-	// alive on the call stack for the duration of ReadGPUBuffer.
-	data, err := l.backend.ReadGPUBuffer(l.bufferPtr, l.size)
-	if err != nil {
-		return nil, err
-	}
+		l.realizing = true
+		done := make(chan struct{})
+		l.realizeDone = done
+		ptr := l.bufferPtr
+		ref := l.bufferRef
+		size := l.size
+		backend := l.backend
+		l.mu.Unlock()
 
-	l.realized = true
+		data, err := backend.ReadGPUBuffer(ptr, size)
+		if err != nil {
+			l.mu.Lock()
+			l.realizing = false
+			l.realizeDone = nil
+			close(done)
+			l.mu.Unlock()
+			return nil, err
+		}
 
-	// Release GPU buffer after copying to CPU — we don't need it anymore.
-	if l.bufferPtr != nil && l.backend != nil {
-		l.backend.UnregisterLiveGPU(l)
-		l.backend.ReleaseGPUBuffer(l.bufferPtr)
+		l.mu.Lock()
+		l.realized = true
 		l.bufferPtr = nil
 		l.bufferRef = nil
-	}
+		l.realizing = false
+		l.realizeDone = nil
+		close(done)
+		l.mu.Unlock()
 
-	return data, nil
+		if ptr != nil && backend != nil {
+			backend.UnregisterLiveGPU(l)
+			backend.ReleaseGPUBuffer(ptr)
+		}
+		runtime.KeepAlive(ref)
+
+		return data, nil
+	}
+}
+
+func (l *LazyGPUData) waitForRealizeLocked() {
+	for l.realizing {
+		done := l.realizeDone
+		l.mu.Unlock()
+		<-done
+		l.mu.Lock()
+	}
 }
 
 // Release decrements refcount and releases the GPU buffer when no references remain.
 func (l *LazyGPUData) Release() {
 	l.mu.Lock()
-	defer l.mu.Unlock()
+	l.waitForRealizeLocked()
 
 	l.refCount--
 	if l.refCount > 0 {
+		l.mu.Unlock()
 		return
 	}
 
-	if l.bufferPtr != nil && l.backend != nil {
-		l.backend.UnregisterLiveGPU(l)
-		l.backend.ReleaseGPUBuffer(l.bufferPtr)
-		l.bufferPtr = nil
-		l.bufferRef = nil
+	ptr := l.bufferPtr
+	ref := l.bufferRef
+	backend := l.backend
+	l.bufferPtr = nil
+	l.bufferRef = nil
+	l.mu.Unlock()
+
+	if ptr != nil && backend != nil {
+		backend.UnregisterLiveGPU(l)
+		backend.ReleaseGPUBuffer(ptr)
 	}
+	runtime.KeepAlive(ref)
 }
 
 // ScheduleRelease queues the GPU buffer for deferred release after the next
@@ -120,19 +164,26 @@ func (l *LazyGPUData) Release() {
 // Phase 2 tracked refs keep the buffer alive if GPU is still using it.
 func (l *LazyGPUData) ScheduleRelease() {
 	l.mu.Lock()
-	defer l.mu.Unlock()
+	l.waitForRealizeLocked()
 
 	l.refCount--
 	if l.refCount > 0 {
+		l.mu.Unlock()
 		return // other RawTensors still reference this GPU data
 	}
 
-	if l.bufferPtr != nil && l.backend != nil {
-		l.backend.UnregisterLiveGPU(l)
-		l.backend.DeferReleaseGPUBuffer(l.bufferPtr)
-		l.bufferPtr = nil
-		l.bufferRef = nil
+	ptr := l.bufferPtr
+	ref := l.bufferRef
+	backend := l.backend
+	l.bufferPtr = nil
+	l.bufferRef = nil
+	l.mu.Unlock()
+
+	if ptr != nil && backend != nil {
+		backend.UnregisterLiveGPU(l)
+		backend.DeferReleaseGPUBuffer(ptr)
 	}
+	runtime.KeepAlive(ref)
 }
 
 // AddRef increments the reference count. Called when RawTensor.Clone() shares this LazyGPUData.

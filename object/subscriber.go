@@ -2,28 +2,32 @@ package object
 
 import (
 	"sync"
+	"sync/atomic"
 )
 
 const subscriberMessageBuffer = 64
 
 type Subscriber struct {
-	id        uint64
-	messages  chan *Message
-	topics    map[string]struct{}
-	active    bool
-	mutex     sync.Mutex
-	done      chan struct{}
-	closeOnce sync.Once
+	id         uint64
+	messages   chan *Message
+	topics     map[string]struct{}
+	active     bool
+	activeFlag atomic.Bool
+	mutex      sync.Mutex
+	done       chan struct{}
+	closeOnce  sync.Once
 }
 
 func createNewSubscriber(pid uint64) (uint64, *Subscriber) {
-	return pid, &Subscriber{
+	s := &Subscriber{
 		id:       pid,
 		messages: make(chan *Message, subscriberMessageBuffer),
 		topics:   map[string]struct{}{},
 		active:   true,
 		done:     make(chan struct{}),
 	}
+	s.activeFlag.Store(true)
+	return pid, s
 }
 
 func (s *Subscriber) AddTopic(topic string) {
@@ -50,6 +54,7 @@ func (s *Subscriber) topicsSnapshot() []string {
 
 func (s *Subscriber) destruct() {
 	s.closeOnce.Do(func() {
+		s.activeFlag.Store(false)
 		s.mutex.Lock()
 		s.active = false
 		s.mutex.Unlock()
@@ -63,10 +68,7 @@ func (s *Subscriber) Signal(msg *Message) {
 		return
 	default:
 	}
-	s.mutex.Lock()
-	active := s.active
-	s.mutex.Unlock()
-	if !active {
+	if !s.activeFlag.Load() {
 		return
 	}
 	select {

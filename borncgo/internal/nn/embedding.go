@@ -48,9 +48,9 @@ type Embedding[B tensor.Backend] struct {
 func NewEmbedding[B tensor.Backend](numEmbeddings, embeddingDim int, backend B) *Embedding[B] {
 	// Initialize weight from N(0, 1)
 	weightData := make([]float32, numEmbeddings*embeddingDim)
-	for i := range weightData {
-		weightData[i] = float32(randNormFloat64())
-	}
+	fillRandNormFloat64(len(weightData), func(i int, v float64) {
+		weightData[i] = float32(v)
+	})
 
 	weight, err := tensor.FromSlice[float32, B](weightData, tensor.Shape{numEmbeddings, embeddingDim}, backend)
 	if err != nil {

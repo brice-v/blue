@@ -158,7 +158,8 @@ func ClipGradNorm(bindings []OptimBinding, maxNorm float32) (float32, error) {
 		replacements[g] = scaled
 	}
 	if len(replacements) > 0 {
-		for _, tt := range liveLeaves() {
+		reg := registryFor(be)
+		for _, tt := range liveLeavesFor(reg) {
 			if tt.grad == nil {
 				continue
 			}
@@ -166,7 +167,7 @@ func ClipGradNorm(bindings []OptimBinding, maxNorm float32) (float32, error) {
 				tt.grad = wrapRaw(be, scaled)
 			}
 		}
-		for _, tt := range liveRetained() {
+		for _, tt := range liveRetainedFor(reg) {
 			if tt.grad == nil {
 				continue
 			}

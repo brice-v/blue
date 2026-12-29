@@ -32,8 +32,12 @@ var ProcessMap = xsync.NewMapOf[ProcessKey, *Process]()
 var SubscriberCount = atomic.Uint64{}
 var PubSubBroker = NewBroker()
 
-var KVMap = xsync.NewMapOf[string, *Map]()
-var kvMutex sync.RWMutex
+type kvTopic struct {
+	mu sync.RWMutex
+	m  *Map
+}
+
+var KVMap = xsync.NewMapOf[string, *kvTopic]()
 
 var GoObjId = atomic.Uint64{}
 
@@ -51,8 +55,6 @@ func ClearGlobalState() {
 	ProcessMap.Clear()
 	SubscriberCount.Store(0)
 	PubSubBroker.Clear()
-	kvMutex.Lock()
 	KVMap.Clear()
-	kvMutex.Unlock()
 	GoObjId.Store(0)
 }

@@ -53,21 +53,47 @@ func (b *Broker) RemoveSubscriber(s *Subscriber) {
 }
 
 func (b *Broker) Broadcast(msg Object, topics []string) {
+	type delivery struct {
+		topic string
+		subs  []*Subscriber
+	}
+	deliveries := make([]delivery, 0, len(topics))
 	b.mut.RLock()
-	defer b.mut.RUnlock()
 	for _, topic := range topics {
-		for _, s := range b.topics[topic] {
-			s.Signal(NewMessage(topic, msg))
+		if subs := b.topics[topic]; len(subs) > 0 {
+			list := make([]*Subscriber, 0, len(subs))
+			for _, s := range subs {
+				list = append(list, s)
+			}
+			deliveries = append(deliveries, delivery{topic: topic, subs: list})
+		}
+	}
+	b.mut.RUnlock()
+	for _, d := range deliveries {
+		for _, s := range d.subs {
+			s.Signal(NewMessage(d.topic, msg))
 		}
 	}
 }
 
 func (b *Broker) BroadcastToAllTopics(msg Object) {
+	type delivery struct {
+		topic string
+		subs  []*Subscriber
+	}
+	deliveries := make([]delivery, 0)
 	b.mut.RLock()
-	defer b.mut.RUnlock()
-	for topic := range b.topics {
-		for _, s := range b.topics[topic] {
-			s.Signal(NewMessage(topic, msg))
+	for topic, subs := range b.topics {
+		list := make([]*Subscriber, 0, len(subs))
+		for _, s := range subs {
+			list = append(list, s)
+		}
+		deliveries = append(deliveries, delivery{topic: topic, subs: list})
+	}
+	b.mut.RUnlock()
+	for _, d := range deliveries {
+		for _, s := range d.subs {
+			s.Signal(NewMessage(d.topic, msg))
 		}
 	}
 }
@@ -94,8 +120,13 @@ func (b *Broker) Unsubscribe(s *Subscriber, topic string) {
 
 func (b *Broker) Publish(topic string, msg Object) {
 	b.mut.RLock()
-	defer b.mut.RUnlock()
-	for _, s := range b.topics[topic] {
+	subs := b.topics[topic]
+	list := make([]*Subscriber, 0, len(subs))
+	for _, s := range subs {
+		list = append(list, s)
+	}
+	b.mut.RUnlock()
+	for _, s := range list {
 		s.Signal(NewMessage(topic, msg))
 	}
 }

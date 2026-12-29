@@ -2698,23 +2698,23 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_put", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			kvMutex.Lock()
-			defer kvMutex.Unlock()
-			var m *Map
-			m, ok := KVMap.Load(topic)
-			if !ok {
-				m = &Map{
-					Pairs: NewPairsMap(),
-				}
-			}
 			hashedKey := HashObject(args[1])
 			hk := HashKey{Type: args[1].Type(), Value: hashedKey}
-			m.Pairs.Set(hk, MapPair{
-				Key:   args[1],
-				Value: args[2],
-			})
-			KVMap.Store(topic, m)
-			return NULL
+			for {
+				entry, _ := KVMap.LoadOrStore(topic, &kvTopic{m: &Map{Pairs: NewPairsMap()}})
+				entry.mu.Lock()
+				cur, ok := KVMap.Load(topic)
+				if !ok || cur != entry {
+					entry.mu.Unlock()
+					continue
+				}
+				entry.m.Pairs.Set(hk, MapPair{
+					Key:   args[1],
+					Value: args[2],
+				})
+				entry.mu.Unlock()
+				return NULL
+			}
 		},
 		help: helpStrArgs{
 			explanation: "`kv_put` puts a value into the kv for a specific topic and key",
@@ -2733,17 +2733,20 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_get", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			kvMutex.RLock()
-			defer kvMutex.RUnlock()
-			var m *Map
-			m, ok := KVMap.Load(topic)
+			entry, ok := KVMap.Load(topic)
 			if !ok {
-				// Return NULL if the topic doesn't have a map that exists
+				return NULL
+			}
+			entry.mu.RLock()
+			cur, ok := KVMap.Load(topic)
+			if !ok || cur != entry {
+				entry.mu.RUnlock()
 				return NULL
 			}
 			hashedKey := HashObject(args[1])
 			hk := HashKey{Type: args[1].Type(), Value: hashedKey}
-			val, ok := m.Pairs.Get(hk)
+			val, ok := entry.m.Pairs.Get(hk)
+			entry.mu.RUnlock()
 			if !ok {
 				// Return NULL if the key doesnt exist on the map at the topic
 				return NULL
@@ -2766,25 +2769,33 @@ var Builtins = []*Builtin{
 				return newPositionalTypeError("kv_delete", 1, STRING_OBJ, args[0].Type())
 			}
 			topic := args[0].(*Stringo).Value
-			kvMutex.Lock()
-			defer kvMutex.Unlock()
 			if len(args) == 1 {
-				// If its 1 we want to delete a topic, and the associated map
-				KVMap.Delete(topic)
+				entry, ok := KVMap.Load(topic)
+				if !ok {
+					return NULL
+				}
+				entry.mu.Lock()
+				cur, ok := KVMap.Load(topic)
+				if ok && cur == entry {
+					KVMap.Delete(topic)
+				}
+				entry.mu.Unlock()
 				return NULL
 			} else {
-				// If its 2 we want to delete a key from a map on a topic
-				var m *Map
-				m, ok := KVMap.Load(topic)
+				entry, ok := KVMap.Load(topic)
 				if !ok {
-					// Return NULL if the topic doesn't have a map that exists
-					// theres nothing to delete in this case
+					return NULL
+				}
+				entry.mu.Lock()
+				cur, ok := KVMap.Load(topic)
+				if !ok || cur != entry {
+					entry.mu.Unlock()
 					return NULL
 				}
 				hashedKey := HashObject(args[1])
 				hk := HashKey{Type: args[1].Type(), Value: hashedKey}
-				m.Pairs.Delete(hk)
-				KVMap.Store(topic, m)
+				entry.m.Pairs.Delete(hk)
+				entry.mu.Unlock()
 				return NULL
 			}
 		},

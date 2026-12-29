@@ -302,8 +302,8 @@ func (c *Compiled) BackwardWithSeed(x *Tensor, seed *Tensor) error {
 	// Store the gradients where the optimizer reads them, then hand each
 	// tracked tensor its .grad, matching Tensor.Backward.
 	setLastGrads(be, grads)
-	for _, tt := range liveLeaves() {
-		if !tt.requiresGrad {
+	for _, tt := range liveLeavesFor(registryFor(be)) {
+		if !tt.requiresGrad.Load() {
 			continue
 		}
 		if g, ok := grads[tt.t.Raw()]; ok && g != nil {

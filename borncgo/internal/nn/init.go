@@ -31,9 +31,9 @@ func Xavier[B tensor.Backend](fanIn, fanOut int, shape tensor.Shape, backend B) 
 	}
 
 	data := t.AsFloat32()
-	for i := range data {
-		data[i] = float32((randFloat64()*2.0 - 1.0) * bound)
-	}
+	fillRandFloat64(len(data), func(i int, v float64) {
+		data[i] = float32((v*2.0 - 1.0) * bound)
+	})
 
 	return tensor.New[float32, B](t, backend)
 }

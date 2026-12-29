@@ -5,6 +5,7 @@ import (
 	"blue/consts"
 	"bytes"
 	"fmt"
+	"hash/fnv"
 	"hash/maphash"
 	"math"
 	"math/big"
@@ -1032,28 +1033,22 @@ const blueStructSchemaCacheMax = 1024
 
 var blueStructSchemaCache = struct {
 	mu     sync.Mutex
-	byPtr  map[blueStructFieldsKey]*blueStructSchema
+	byPtr  sync.Map
 	byHash map[uint64][]blueStructSchemaEntry
+	count  int
 }{
-	byPtr:  make(map[blueStructFieldsKey]*blueStructSchema),
 	byHash: make(map[uint64][]blueStructSchemaEntry),
 }
 
 var emptyBlueStructSchema = &blueStructSchema{index: map[string]int{}}
 
 func hashFieldNames(names []string) uint64 {
-	h := uint64(14695981039346656037)
+	h := fnv.New64a()
 	for _, name := range names {
-		h ^= uint64(len(name))
-		h *= 1099511628211
-		for i := 0; i < len(name); i++ {
-			h ^= uint64(name[i])
-			h *= 1099511628211
-		}
-		h ^= 0xff
-		h *= 1099511628211
+		_, _ = h.Write([]byte(name))
+		_, _ = h.Write([]byte{0xff})
 	}
-	return h
+	return h.Sum64()
 }
 
 func blueStructSchemaForFields(names []string) *blueStructSchema {
@@ -1061,16 +1056,20 @@ func blueStructSchemaForFields(names []string) *blueStructSchema {
 		return emptyBlueStructSchema
 	}
 	key := blueStructFieldsKey{first: &names[0], n: len(names)}
-	blueStructSchemaCache.mu.Lock()
-	defer blueStructSchemaCache.mu.Unlock()
-	if schema, ok := blueStructSchemaCache.byPtr[key]; ok {
-		return schema
+	if schema, ok := blueStructSchemaCache.byPtr.Load(key); ok {
+		return schema.(*blueStructSchema)
 	}
 	hash := hashFieldNames(names)
+	blueStructSchemaCache.mu.Lock()
+	defer blueStructSchemaCache.mu.Unlock()
+	if schema, ok := blueStructSchemaCache.byPtr.Load(key); ok {
+		return schema.(*blueStructSchema)
+	}
 	for _, entry := range blueStructSchemaCache.byHash[hash] {
 		if slices.Equal(entry.fields, names) {
-			if len(blueStructSchemaCache.byPtr) < blueStructSchemaCacheMax {
-				blueStructSchemaCache.byPtr[key] = entry.schema
+			if blueStructSchemaCache.count < blueStructSchemaCacheMax {
+				blueStructSchemaCache.byPtr.Store(key, entry.schema)
+				blueStructSchemaCache.count++
 			}
 			return entry.schema
 		}
@@ -1082,11 +1081,16 @@ func blueStructSchemaForFields(names []string) *blueStructSchema {
 		}
 	}
 	schema := &blueStructSchema{index: index}
-	if len(blueStructSchemaCache.byPtr) >= blueStructSchemaCacheMax {
-		blueStructSchemaCache.byPtr = make(map[blueStructFieldsKey]*blueStructSchema)
+	if blueStructSchemaCache.count >= blueStructSchemaCacheMax {
+		blueStructSchemaCache.byPtr.Range(func(k, _ any) bool {
+			blueStructSchemaCache.byPtr.Delete(k)
+			return true
+		})
 		blueStructSchemaCache.byHash = make(map[uint64][]blueStructSchemaEntry)
+		blueStructSchemaCache.count = 0
 	}
-	blueStructSchemaCache.byPtr[key] = schema
+	blueStructSchemaCache.byPtr.Store(key, schema)
+	blueStructSchemaCache.count++
 	blueStructSchemaCache.byHash[hash] = append(blueStructSchemaCache.byHash[hash], blueStructSchemaEntry{schema: schema, fields: names})
 	return schema
 }

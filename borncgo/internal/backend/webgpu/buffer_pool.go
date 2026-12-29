@@ -67,7 +67,6 @@ func NewBufferPool(device *wgpu.Device) *BufferPool {
 // Returns a buffer that matches or exceeds the requested size and usage.
 func (p *BufferPool) Acquire(size uint64, usage wgpu.BufferUsage) *wgpu.Buffer {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 
 	category := p.categorize(size)
 	pool := p.getPool(category)
@@ -79,6 +78,7 @@ func (p *BufferPool) Acquire(size uint64, usage wgpu.BufferUsage) *wgpu.Buffer {
 			buffer := pb.buffer
 			p.removeFromPool(category, i)
 			p.poolHits++
+			p.mu.Unlock()
 			return buffer
 		}
 	}
@@ -86,8 +86,10 @@ func (p *BufferPool) Acquire(size uint64, usage wgpu.BufferUsage) *wgpu.Buffer {
 	// No suitable buffer found - create new one.
 	p.poolMisses++
 	p.totalAllocated++
+	device := p.device
+	p.mu.Unlock()
 
-	buffer, err := p.device.TryCreateBuffer(&wgpu.BufferDescriptor{
+	buffer, err := device.TryCreateBuffer(&wgpu.BufferDescriptor{
 		Usage: usage,
 		Size:  size,
 	})
@@ -102,7 +104,6 @@ func (p *BufferPool) Acquire(size uint64, usage wgpu.BufferUsage) *wgpu.Buffer {
 // If the pool is full, the buffer is immediately released.
 func (p *BufferPool) Release(buffer *wgpu.Buffer, size uint64, usage wgpu.BufferUsage) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 
 	p.totalReleased++
 
@@ -112,6 +113,7 @@ func (p *BufferPool) Release(buffer *wgpu.Buffer, size uint64, usage wgpu.Buffer
 	// Check if pool has space
 	if len(pool) >= maxPoolSize {
 		// Pool is full - release buffer immediately
+		p.mu.Unlock()
 		buffer.Release()
 		return
 	}
@@ -123,31 +125,35 @@ func (p *BufferPool) Release(buffer *wgpu.Buffer, size uint64, usage wgpu.Buffer
 		usage:  usage,
 	}
 	p.addToPool(category, pb)
+	p.mu.Unlock()
 }
 
 // Clear releases all pooled buffers.
 // Should be called when the backend is released.
 func (p *BufferPool) Clear() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	small := p.small
+	medium := p.medium
+	large := p.large
+	p.small = make([]*pooledBuffer, 0, maxPoolSize)
+	p.medium = make([]*pooledBuffer, 0, maxPoolSize)
+	p.large = make([]*pooledBuffer, 0, maxPoolSize)
+	p.mu.Unlock()
 
 	// Release all small buffers
-	for _, pb := range p.small {
+	for _, pb := range small {
 		pb.buffer.Release()
 	}
-	p.small = p.small[:0]
 
 	// Release all medium buffers
-	for _, pb := range p.medium {
+	for _, pb := range medium {
 		pb.buffer.Release()
 	}
-	p.medium = p.medium[:0]
 
 	// Release all large buffers
-	for _, pb := range p.large {
+	for _, pb := range large {
 		pb.buffer.Release()
 	}
-	p.large = p.large[:0]
 }
 
 // Stats returns statistics about buffer pool usage.

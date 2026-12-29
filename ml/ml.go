@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"weak"
 
 	"blue/borncgo/autodiff"
@@ -191,7 +192,7 @@ type Tensor struct {
 	t  *bornTensor
 	be tensor.Backend
 
-	requiresGrad bool
+	requiresGrad atomic.Bool
 	grad         *Tensor
 	dtype        DType
 	device       Device
@@ -339,17 +340,22 @@ func (t *Tensor) Item() (float32, error) {
 	return t.t.Data()[0], nil
 }
 
-func (t *Tensor) RequiresGrad() bool { return t.requiresGrad }
+func (t *Tensor) RequiresGrad() bool { return t.requiresGrad.Load() }
 
 func (t *Tensor) SetRequiresGrad(on bool) {
-	t.requiresGrad = on
-	trackedMu.Lock()
+	t.requiresGrad.Store(on)
+	reg := registryFor(t.be)
+	reg.mu.Lock()
 	if on {
-		tracked[weak.Make(t)] = struct{}{}
+		reg.tracked[weak.Make(t)] = struct{}{}
+		reg.hasTracked.Store(true)
 	} else {
-		delete(tracked, weak.Make(t))
+		delete(reg.tracked, weak.Make(t))
+		if len(reg.tracked) == 0 {
+			reg.hasTracked.Store(false)
+		}
 	}
-	trackedMu.Unlock()
+	reg.mu.Unlock()
 }
 
 func (t *Tensor) Grad() *Tensor     { return t.grad }
@@ -369,7 +375,7 @@ func (t *Tensor) Clone() *Tensor {
 		return wrap(t.t.Detach())
 	}
 	out := wrapRaw(t.be, t.be.AddScalar(t.t.Raw(), float32(0)))
-	out.requiresGrad = t.requiresGrad
+	out.requiresGrad.Store(t.requiresGrad.Load())
 	return out
 }
 
@@ -378,38 +384,72 @@ func (t *Tensor) Clone() *Tensor {
 // the set does not keep leaves alive and is bounded by live leaves rather than
 // by every leaf ever created. liveLeaves prunes entries whose tensor has been
 // collected. The mutex guards the map.
-var (
-	trackedMu sync.Mutex
-	tracked   = map[weak.Pointer[Tensor]]struct{}{}
-)
+type leafRegistry struct {
+	mu          sync.Mutex
+	tracked     map[weak.Pointer[Tensor]]struct{}
+	retained    map[weak.Pointer[Tensor]]struct{}
+	hasTracked  atomic.Bool
+	hasRetained atomic.Bool
+}
+
+var leafRegistries sync.Map
+
+func registryFor(be tensor.Backend) *leafRegistry {
+	if reg, ok := leafRegistries.Load(be); ok {
+		return reg.(*leafRegistry)
+	}
+	reg := &leafRegistry{
+		tracked:  map[weak.Pointer[Tensor]]struct{}{},
+		retained: map[weak.Pointer[Tensor]]struct{}{},
+	}
+	actual, _ := leafRegistries.LoadOrStore(be, reg)
+	return actual.(*leafRegistry)
+}
 
 // liveLeaves snapshots the tracked leaves, dropping the ones the garbage
 // collector has reclaimed, so the graph walk does not hold the lock while it
 // calls into the engine.
-func liveLeaves() []*Tensor {
-	trackedMu.Lock()
-	defer trackedMu.Unlock()
-	out := make([]*Tensor, 0, len(tracked))
-	for wp := range tracked {
+func liveLeavesFor(reg *leafRegistry) []*Tensor {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	out := make([]*Tensor, 0, len(reg.tracked))
+	for wp := range reg.tracked {
 		if t := wp.Value(); t != nil {
 			out = append(out, t)
 		} else {
-			delete(tracked, wp)
+			delete(reg.tracked, wp)
 		}
+	}
+	if len(reg.tracked) == 0 {
+		reg.hasTracked.Store(false)
 	}
 	return out
 }
 
-func hasLiveTrackedLeaf() bool {
-	trackedMu.Lock()
-	defer trackedMu.Unlock()
-	for wp := range tracked {
+func liveLeaves() []*Tensor {
+	out := make([]*Tensor, 0)
+	leafRegistries.Range(func(_, value any) bool {
+		out = append(out, liveLeavesFor(value.(*leafRegistry))...)
+		return true
+	})
+	return out
+}
+
+func hasLiveTrackedLeaf(be tensor.Backend) bool {
+	reg := registryFor(be)
+	if !reg.hasTracked.Load() {
+		return false
+	}
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	for wp := range reg.tracked {
 		if wp.Value() == nil {
-			delete(tracked, wp)
+			delete(reg.tracked, wp)
 		} else {
 			return true
 		}
 	}
+	reg.hasTracked.Store(false)
 	return false
 }
 
@@ -418,20 +458,27 @@ func needsGradient(a *Tensor) bool {
 	if tp == nil || !tp.IsRecording() {
 		return false
 	}
-	if a.requiresGrad {
+	if a.requiresGrad.Load() {
 		return true
 	}
-	if !hasLiveTrackedLeaf() {
+	reg := registryFor(a.be)
+	if !reg.hasTracked.Load() {
 		return false
 	}
-	trackedMu.Lock()
-	leaves := make(map[*RawTensor]struct{}, len(tracked))
-	for wp := range tracked {
+	reg.mu.Lock()
+	leaves := make(map[*RawTensor]struct{}, len(reg.tracked))
+	for wp := range reg.tracked {
 		if t := wp.Value(); t != nil {
 			leaves[t.t.Raw()] = struct{}{}
+		} else {
+			delete(reg.tracked, wp)
 		}
 	}
-	trackedMu.Unlock()
+	reg.mu.Unlock()
+	if len(leaves) == 0 {
+		reg.hasTracked.Store(false)
+		return false
+	}
 	root := a.t.Raw()
 	if _, ok := leaves[root]; ok {
 		return true
@@ -456,21 +503,19 @@ func needsGradient(a *Tensor) bool {
 // retained holds a weak reference to tensors that asked for a non-leaf gradient
 // (RetainGrad) or registered a hook, so Backward can find them after the graph
 // walk. Like tracked, it does not keep tensors alive.
-var (
-	retainedMu sync.Mutex
-	retained   = map[weak.Pointer[Tensor]]struct{}{}
-)
-
-func liveRetained() []*Tensor {
-	retainedMu.Lock()
-	defer retainedMu.Unlock()
-	out := make([]*Tensor, 0, len(retained))
-	for wp := range retained {
+func liveRetainedFor(reg *leafRegistry) []*Tensor {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	out := make([]*Tensor, 0, len(reg.retained))
+	for wp := range reg.retained {
 		if t := wp.Value(); t != nil {
 			out = append(out, t)
 		} else {
-			delete(retained, wp)
+			delete(reg.retained, wp)
 		}
+	}
+	if len(reg.retained) == 0 {
+		reg.hasRetained.Store(false)
 	}
 	return out
 }
@@ -479,9 +524,11 @@ func liveRetained() []*Tensor {
 // leaf, matching torch.Tensor.retain_grad.
 func (t *Tensor) RetainGrad() {
 	t.retainGrad = true
-	retainedMu.Lock()
-	retained[weak.Make(t)] = struct{}{}
-	retainedMu.Unlock()
+	reg := registryFor(t.be)
+	reg.mu.Lock()
+	reg.retained[weak.Make(t)] = struct{}{}
+	reg.hasRetained.Store(true)
+	reg.mu.Unlock()
 }
 
 // RegisterHook adds a function that Backward calls with this tensor's gradient.
@@ -489,9 +536,11 @@ func (t *Tensor) RetainGrad() {
 // matching torch.Tensor.register_hook.
 func (t *Tensor) RegisterHook(fn func(grad *Tensor) *Tensor) {
 	t.hooks = append(t.hooks, fn)
-	retainedMu.Lock()
-	retained[weak.Make(t)] = struct{}{}
-	retainedMu.Unlock()
+	reg := registryFor(t.be)
+	reg.mu.Lock()
+	reg.retained[weak.Make(t)] = struct{}{}
+	reg.hasRetained.Store(true)
+	reg.mu.Unlock()
 }
 
 // Backward runs reverse-mode autodiff on borncgo's tape and stores the leaf
@@ -506,21 +555,22 @@ func (t *Tensor) RegisterHook(fn func(grad *Tensor) *Tensor) {
 // backend keeps a CPU graph and a GPU graph from clobbering each other; two
 // models on the same backend still share the most recent backward, which is the
 // single-graph-at-a-time model blue documents.
-var (
-	lastGradsMu        sync.Mutex
-	lastGradsByBackend = map[tensor.Backend]map[*tensor.RawTensor]*tensor.RawTensor{}
-)
+type lastGradsEntry struct {
+	grads map[*tensor.RawTensor]*tensor.RawTensor
+}
+
+var lastGradsByBackend sync.Map
 
 func setLastGrads(be tensor.Backend, grads map[*tensor.RawTensor]*tensor.RawTensor) {
-	lastGradsMu.Lock()
-	lastGradsByBackend[be] = grads
-	lastGradsMu.Unlock()
+	lastGradsByBackend.Store(be, lastGradsEntry{grads: grads})
 }
 
 func lastGradsFor(be tensor.Backend) map[*tensor.RawTensor]*tensor.RawTensor {
-	lastGradsMu.Lock()
-	defer lastGradsMu.Unlock()
-	return lastGradsByBackend[be]
+	entry, ok := lastGradsByBackend.Load(be)
+	if !ok {
+		return nil
+	}
+	return entry.(lastGradsEntry).grads
 }
 
 func (t *Tensor) Backward() error {
@@ -583,7 +633,7 @@ func (t *Tensor) Backward() error {
 			return
 		}
 		gt := wrapRaw(be, g)
-		if tt.requiresGrad || tt.retainGrad {
+		if tt.requiresGrad.Load() || tt.retainGrad {
 			if tt.grad == nil {
 				tt.grad = gt
 			} else {
@@ -594,10 +644,11 @@ func (t *Tensor) Backward() error {
 			gt = h(gt)
 		}
 	}
-	for _, tt := range liveLeaves() {
+	reg := registryFor(be)
+	for _, tt := range liveLeavesFor(reg) {
 		attach(tt)
 	}
-	for _, tt := range liveRetained() {
+	for _, tt := range liveRetainedFor(reg) {
 		attach(tt)
 	}
 	return nil
@@ -771,7 +822,7 @@ func (t *Tensor) To(device Device) (*Tensor, error) {
 	// A device move is a host copy, so the graph is not carried across devices
 	// (the engine has no cross-device autodiff). The tracking flag is preserved
 	// so the moved tensor can start a new graph.
-	if t.requiresGrad {
+	if t.requiresGrad.Load() {
 		out.SetRequiresGrad(true)
 	}
 	return out, nil
@@ -1183,7 +1234,7 @@ func (t *Tensor) repr() string {
 	if !isDefaultDType(t.dtype) {
 		suffixes = append(suffixes, "dtype="+t.dtype.String())
 	}
-	if t.requiresGrad {
+	if t.requiresGrad.Load() {
 		suffixes = append(suffixes, "requires_grad=True")
 	}
 	return addSuffixes(prefix+tensorStr, suffixes, len(prefix))

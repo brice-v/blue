@@ -3,6 +3,7 @@ package vm
 import (
 	"blue/code"
 	"blue/object"
+	"maps"
 )
 
 type Frame struct {
@@ -27,6 +28,27 @@ type Frame struct {
 	methodCallPending bool
 	// last node position for error trace
 	callerLastNodePos int
+	specialParams     map[object.NameIndexKey]map[object.NameIndexKey]object.Object
+}
+
+func snapshotSpecialParams(fn *object.CompiledFunction) map[object.NameIndexKey]map[object.NameIndexKey]object.Object {
+	if fn == nil || fn.SpecialFunctionParameters == nil {
+		return nil
+	}
+	var src map[object.NameIndexKey]map[object.NameIndexKey]object.Object
+	fn.WithSpecialFunctionParameters(func(m map[object.NameIndexKey]map[object.NameIndexKey]object.Object) {
+		src = m
+	})
+	if src == nil {
+		return nil
+	}
+	dst := make(map[object.NameIndexKey]map[object.NameIndexKey]object.Object, len(src))
+	for k, v := range src {
+		inner := make(map[object.NameIndexKey]object.Object, len(v))
+		maps.Copy(inner, v)
+		dst[k] = inner
+	}
+	return dst
 }
 
 func (f *Frame) Clone() *Frame {
@@ -63,11 +85,25 @@ func (f *Frame) Clone() *Frame {
 		pendingReturn:     f.pendingReturn,
 		returnValue:       f.returnValue,
 		callerLastNodePos: f.callerLastNodePos,
+		specialParams:     cloneSnapshot(f.specialParams),
 	}
 }
 
+func cloneSnapshot(src map[object.NameIndexKey]map[object.NameIndexKey]object.Object) map[object.NameIndexKey]map[object.NameIndexKey]object.Object {
+	if src == nil {
+		return nil
+	}
+	dst := make(map[object.NameIndexKey]map[object.NameIndexKey]object.Object, len(src))
+	for k, v := range src {
+		inner := make(map[object.NameIndexKey]object.Object, len(v))
+		maps.Copy(inner, v)
+		dst[k] = inner
+	}
+	return dst
+}
+
 func NewFrame(fn *object.Closure, bp int) *Frame {
-	return &Frame{cl: fn, ip: -1, opPos: -1, bp: bp, callerLastNodePos: -1}
+	return &Frame{cl: fn, ip: -1, opPos: -1, bp: bp, callerLastNodePos: -1, specialParams: snapshotSpecialParams(fn.Fun)}
 }
 
 // emptyMainClosure is the read-only sentinel closure installed as frames[0]

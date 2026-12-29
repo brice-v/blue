@@ -148,6 +148,7 @@ func (vm *VM) newCallFrame(cl *object.Closure, bp int) *Frame {
 	f.pendingReturn = false
 	f.returnValue = nil
 	f.methodCallPending = false
+	f.specialParams = snapshotSpecialParams(cl.Fun)
 	return f
 }
 
@@ -363,9 +364,7 @@ func (vm *VM) prepareReturn(frame *Frame, returnValue object.Object) (int, bool)
 
 func (vm *VM) executeReturn(returnValue object.Object) error {
 	frame := vm.currentFrame()
-	if frame.cl.Fun.SpecialFunctionParameters != nil {
-		frame.cl.Fun.ClearSpecialFunctionParameters()
-	}
+	frame.specialParams = nil
 	poppedFrame := vm.popFrame()
 	frame = vm.currentFrame()
 	if poppedFrame != nil && frame != nil {
