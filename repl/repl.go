@@ -22,6 +22,15 @@ import (
 // PROMPT is printed to the screen every time the user can type
 const PROMPT = "> "
 
+func safeVMRun(v *vm.VM) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+	return v.Run()
+}
+
 // StartLexerRepl starts the read eval print loop for the lexer. It returns
 // nil when the session ends (exit command, interrupt or EOF) and an error
 // when readline fails to start.
@@ -118,7 +127,7 @@ func startVmRepl(in io.ReadCloser, out io.Writer, username, nodeName, address st
 		v.SetGlobalsHighWater(replGlobalsHwm)
 		v.SetInstructionOffset(instructionsRun)
 		instructionsRun = len(bc.Instructions)
-		err = v.Run()
+		err = safeVMRun(v)
 		if err == nil {
 			result := v.LastPoppedStackElem()
 			if result != nil {

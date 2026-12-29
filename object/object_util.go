@@ -304,6 +304,9 @@ func ExecStringCommand(str string) Object {
 			continue
 		}
 	}
+	if len(cleanedStrings) == 0 {
+		return newError("unable to exec the string `%s`", str)
+	}
 	first := cleanedStrings[0]
 	rest := cleanedStrings[1:]
 

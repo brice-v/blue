@@ -12,7 +12,6 @@ import (
 	"bytes"
 	"fmt"
 	"hash/maphash"
-	"log"
 	"math"
 	"os"
 	"slices"
@@ -979,7 +978,7 @@ func (c *Compiler) Compile(node ast.Node) error {
 		c.emitNode(node)
 		c.emit(code.OpSpawn, argLen)
 	default:
-		log.Fatalf("Failed to compile %T %+#v", node, node)
+		return fmt.Errorf("failed to compile %T %+#v", node, node)
 	}
 	return nil
 }

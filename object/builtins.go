@@ -2053,7 +2053,7 @@ var Builtins = []*Builtin{
 			if n < 0 {
 				return newError("`repeat` error: count must be >=0. got=%d", n)
 			}
-			if n > 1000000 {
+			if n > consts.MAX_LIST_ELEMS {
 				return newError("`repeat` error: count too large (%d)", n)
 			}
 			return &Stringo{Value: strings.Repeat(s, int(n))}

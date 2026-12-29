@@ -2570,6 +2570,36 @@ func TestNestedListComprehensionStringRoundTrips(t *testing.T) {
 	}
 }
 
+func TestMalformedComprehensionsReportErrorsWithoutPanicking(t *testing.T) {
+	cases := []string{
+		`[0for`,
+		`{0:1for`,
+		`{0for`,
+		`[? for x in y]`,
+		`{? : 1 for x in y}`,
+		`{? for x in y}`,
+	}
+	for _, input := range cases {
+		for _, stopAfterFirst := range []bool{false, true} {
+			mode := "all-errors"
+			var p *Parser
+			l := lexer.New(input, "<internal:test>")
+			if stopAfterFirst {
+				mode = "stop-after-first"
+				p = NewWithStopAfterFirst(l)
+			} else {
+				p = New(l)
+			}
+			t.Run(input+" ("+mode+")", func(t *testing.T) {
+				p.ParseProgram()
+				if !p.HasErrors() {
+					t.Errorf("%q: expected parser errors, got none", input)
+				}
+			})
+		}
+	}
+}
+
 func TestElseIfChain(t *testing.T) {
 	input := `if (x < y) { x } else if (x == y) { y } else { z }`
 

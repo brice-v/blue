@@ -22,18 +22,27 @@ import (
 
 const fiberCtxFunctionStateKey = "blue.ctx.functions.state"
 
+
 func executeIntegerRangeOperator(leftVal, rightVal int64) object.Object {
 	var i int64
 
 	if leftVal < rightVal {
-		size := rightVal - leftVal + 1
+		width := uint64(rightVal) - uint64(leftVal)
+		if width >= consts.MAX_LIST_ELEMS {
+			return newError("range too large: %d..%d exceeds %d elements", leftVal, rightVal, consts.MAX_LIST_ELEMS)
+		}
+		size := int(width) + 1
 		listElems := make([]object.Object, size)
 		for i = leftVal; i <= rightVal; i++ {
 			listElems[i-leftVal] = object.NewInteger(i)
 		}
 		return &object.List{Elements: listElems}
 	} else if rightVal < leftVal {
-		size := leftVal - rightVal + 1
+		width := uint64(leftVal) - uint64(rightVal)
+		if width >= consts.MAX_LIST_ELEMS {
+			return newError("range too large: %d..%d exceeds %d elements", rightVal, leftVal, consts.MAX_LIST_ELEMS)
+		}
+		size := int(width) + 1
 		listElems := make([]object.Object, size)
 		for i = leftVal; i >= rightVal; i-- {
 			listElems[leftVal-i] = object.NewInteger(i)
@@ -48,14 +57,22 @@ func executeIntegerNonInclusiveRangeOperator(leftVal, rightVal int64) object.Obj
 	var i int64
 
 	if leftVal < rightVal {
-		size := rightVal - leftVal
+		width := uint64(rightVal) - uint64(leftVal)
+		if width > consts.MAX_LIST_ELEMS {
+			return newError("range too large: %d..<%d exceeds %d elements", leftVal, rightVal, consts.MAX_LIST_ELEMS)
+		}
+		size := int(width)
 		listElems := make([]object.Object, size)
 		for i = leftVal; i < rightVal; i++ {
 			listElems[i-leftVal] = object.NewInteger(i)
 		}
 		return &object.List{Elements: listElems}
 	} else if rightVal < leftVal {
-		size := leftVal - rightVal
+		width := uint64(leftVal) - uint64(rightVal)
+		if width > consts.MAX_LIST_ELEMS {
+			return newError("range too large: %d..>%d exceeds %d elements", rightVal, leftVal, consts.MAX_LIST_ELEMS)
+		}
+		size := int(width)
 		listElems := make([]object.Object, size)
 		for i = leftVal; i > rightVal; i-- {
 			listElems[leftVal-i] = object.NewInteger(i)
@@ -531,8 +548,12 @@ func (vm *VM) buildSliceFrom(maybeSliceable, start, stop, step object.Object) ob
 			return newError("slice index out of bounds. %d, %d for len %d", minSliceIndex, maxSliceIndex, elemLen)
 		}
 		result = []object.Object{}
-		for i := minSliceIndex; i < maxSliceIndex; i += stepInt {
+		for i := minSliceIndex; i < maxSliceIndex; {
 			result = append(result, elems[i])
+			if stepInt >= maxSliceIndex-i {
+				break
+			}
+			i += stepInt
 		}
 		return &object.List{Elements: result}
 	} else if maybeSliceable.Type() == object.SET_OBJ {
@@ -542,10 +563,14 @@ func (vm *VM) buildSliceFrom(maybeSliceable, start, stop, step object.Object) ob
 			return newError("slice index out of bounds. %d, %d for len %d", minSliceIndex, maxSliceIndex, elemLen)
 		}
 		result := object.NewSetElementsWithSize(elemLen)
-		for i := minSliceIndex; i < maxSliceIndex; i += stepInt {
+		for i := minSliceIndex; i < maxSliceIndex; {
 			sp := s.Elements.Keys[i]
 			obj, _ := s.Elements.Get(sp)
 			result.Set(sp, obj)
+			if stepInt >= maxSliceIndex-i {
+				break
+			}
+			i += stepInt
 		}
 		return &object.Set{Elements: result}
 	} else {
@@ -1048,7 +1073,7 @@ func (vm *VM) executeEvalOperation(strToEval object.Object) error {
 func (vm *VM) CustomInspect(arg object.Object) string {
 	var inspectedStr string
 	if fn, ok := object.HasDunderFun(object.DunderStr, arg); ok {
-		resultObj := vm.applyFunctionFast(fn, nil)
+		resultObj := vm.applyFunctionFastRecovered(fn, nil)
 		if resultObj == nil || resultObj.Type() != object.STRING_OBJ {
 			inspectedStr = arg.Inspect()
 		} else {

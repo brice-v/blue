@@ -9,7 +9,6 @@ import (
 	"blue/object"
 	"blue/token"
 	"fmt"
-	"log"
 	"math/big"
 	"math/rand"
 	"slices"
@@ -1052,7 +1051,7 @@ func (vm *VM) Run() error {
 				return vm.PushAndReturnError(fmt.Errorf("OpGetListIndex did not find List on top of the stack. got=%T", list))
 			}
 			l := list.(*object.List).Elements
-			if index > len(l) {
+			if index >= len(l) {
 				return vm.PushAndReturnError(fmt.Errorf("OpGetListIndex index is greater than the length of the list. index=%d, len(list)=%d", index, len(l)))
 			}
 			err := vm.push(l[index])
@@ -1206,7 +1205,11 @@ func (vm *VM) prepareStackTraceAndReturnError(err error) error {
 func (vm *VM) push(o object.Object) error {
 	if isError(o) {
 		if vm.currentFrame().inTry || vm.currentFrame().inCatch {
-			if vm.gotoNextCatchOrFinally(o.(*object.Error).Message) {
+			caught, err := vm.gotoNextCatchOrFinally(o.(*object.Error).Message)
+			if err != nil {
+				return err
+			}
+			if caught {
 				return nil
 			}
 		}
@@ -1220,13 +1223,13 @@ func (vm *VM) push(o object.Object) error {
 	return nil
 }
 
-func (vm *VM) pushNoErrorChecking(o object.Object) {
+func (vm *VM) pushNoErrorChecking(o object.Object) error {
 	if vm.sp >= len(vm.stack) && !vm.growStackTo(vm.sp+1) {
-		err := vm.prepareStackTraceAndReturnError(fmt.Errorf("stack overflow when trying to push %+#v (%T)", o, o))
-		log.Fatalf("vm.pushNoErrorChecking: error: %s", err.Error())
+		return vm.prepareStackTraceAndReturnError(fmt.Errorf("stack overflow when trying to push %+#v (%T)", o, o))
 	}
 	vm.stack[vm.sp] = o
 	vm.sp++
+	return nil
 }
 
 func (vm *VM) growStackTo(size int) bool {
@@ -1286,7 +1289,7 @@ func (vm *VM) LastPoppedStackElem() object.Object {
 	return vm.lastPopped
 }
 
-func (vm *VM) gotoNextCatchOrFinally(errorMessage string) bool {
+func (vm *VM) gotoNextCatchOrFinally(errorMessage string) (bool, error) {
 	vm.currentFrame().inTry = false
 	vm.currentFrame().inCatch = false
 	frameIndex := vm.framesIndex - 1
@@ -1294,23 +1297,27 @@ func (vm *VM) gotoNextCatchOrFinally(errorMessage string) bool {
 		// Pointer into the array: isOpCatchOrFinallyFoundInFrame writes
 		// frame.catchError on the stored frame.
 		frame := &vm.frames[frameIndex]
-		if newip, ok := vm.isOpCatchOrFinallyFoundInFrame(frame, errorMessage); ok {
+		newip, ok, err := vm.isOpCatchOrFinallyFoundInFrame(frame, errorMessage)
+		if err != nil {
+			return false, err
+		}
+		if ok {
 			vm.framesIndex = frameIndex + 1
 			vm.currentFrame().ip = newip
 			vm.framesChanged = true
-			return true
+			return true, nil
 		}
 		if frameIndex-1 < 0 {
 			break
 		}
 		frameIndex--
 	}
-	return false
+	return false, nil
 }
 
-func (vm *VM) isOpCatchOrFinallyFoundInFrame(frame *Frame, errorMessage string) (int, bool) {
+func (vm *VM) isOpCatchOrFinallyFoundInFrame(frame *Frame, errorMessage string) (int, bool, error) {
 	if frame == nil {
-		return -1, false
+		return -1, false, nil
 	}
 	ins := frame.Instructions()
 	// Scan from the current opcode, not frame.ip: handlers may advance ip past
@@ -1326,16 +1333,18 @@ func (vm *VM) isOpCatchOrFinallyFoundInFrame(frame *Frame, errorMessage string) 
 		switch def.Name {
 		case "OpCatch":
 			frame.catchError = errorMessage
-			vm.pushNoErrorChecking(&object.Stringo{Value: errorMessage})
-			return i - 1, true
+			if err := vm.pushNoErrorChecking(&object.Stringo{Value: errorMessage}); err != nil {
+				return -1, false, err
+			}
+			return i - 1, true, nil
 		case "OpFinally":
 			frame.catchError = errorMessage
 			// Don't push errorMessage for finally blocks (no variable binding)
-			return i - 1, true
+			return i - 1, true, nil
 		}
 		i += read
 	}
-	return -1, false
+	return -1, false, nil
 }
 
 func (vm *VM) gotoCatchEnd() {
@@ -1391,7 +1400,7 @@ func (vm *VM) executeNegOperation() error {
 	case object.MAP_OBJ:
 		t := object.DunderNeg
 		if fn, ok := object.HasDunderFun(t, operand); ok {
-			resultObj := vm.applyFunctionFast(fn, nil)
+			resultObj := vm.applyFunctionFastRecovered(fn, nil)
 			if resultObj == nil {
 				return fmt.Errorf("failed to execute -%s", operand.Inspect())
 			}
@@ -1427,7 +1436,7 @@ func (vm *VM) executeBitwiseNotOperation() error {
 	case object.MAP_OBJ:
 		t := object.DunderInv
 		if fn, ok := object.HasDunderFun(t, operand); ok {
-			resultObj := vm.applyFunctionFast(fn, nil)
+			resultObj := vm.applyFunctionFastRecovered(fn, nil)
 			if resultObj == nil {
 				return fmt.Errorf("failed to execute ~%s", operand.Inspect())
 			}

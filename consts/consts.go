@@ -73,6 +73,8 @@ const INTERNAL_ERROR_PATTERN = "Filepath: \"<internal:"
 const BLUE_NO_COLOR = "BLUE_NO_COLOR"
 const BLUE_DISABLE_HTTP_SERVER_DEBUG = "BLUE_DISABLE_HTTP_SERVER_DEBUG"
 
+const MAX_LIST_ELEMS = 1_000_000_000
+
 const EMBED_FILES_PREFIX = "embed_files/"
 
 const NORMAL_EXIT_ON_RETURN = "normal exit on return"

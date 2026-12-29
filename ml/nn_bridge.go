@@ -15,10 +15,11 @@ type Param = nn.Parameter[tensor.Backend]
 
 // NNLinear builds a borncgo Linear layer (weight [out, in], Xavier init) on the
 // requested device.
-func NNLinear(inFeatures, outFeatures int, device Device) (Module, error) {
-	be, err := backendFor(device)
-	if err != nil {
-		return nil, err
+func NNLinear(inFeatures, outFeatures int, device Device) (module Module, err error) {
+	defer recoverAsError(&err)
+	be, beErr := backendFor(device)
+	if beErr != nil {
+		return nil, beErr
 	}
 	return nn.NewLinear(inFeatures, outFeatures, be), nil
 }
@@ -28,19 +29,21 @@ func NNSigmoid() Module { return nn.NewSigmoid[tensor.Backend]() }
 
 // NNConv2D builds a 2D convolution on the requested device. The kernel is
 // square (kernelH == kernelW), matching the common PyTorch default.
-func NNConv2D(inChannels, outChannels, kernelSize, stride, padding int, useBias bool, device Device) (Module, error) {
-	be, err := backendFor(device)
-	if err != nil {
-		return nil, err
+func NNConv2D(inChannels, outChannels, kernelSize, stride, padding int, useBias bool, device Device) (module Module, err error) {
+	defer recoverAsError(&err)
+	be, beErr := backendFor(device)
+	if beErr != nil {
+		return nil, beErr
 	}
 	return nn.NewConv2D(inChannels, outChannels, kernelSize, kernelSize, stride, padding, useBias, be), nil
 }
 
 // NNMaxPool2D builds a 2D max pooling layer on the requested device.
-func NNMaxPool2D(kernelSize, stride int, device Device) (Module, error) {
-	be, err := backendFor(device)
-	if err != nil {
-		return nil, err
+func NNMaxPool2D(kernelSize, stride int, device Device) (module Module, err error) {
+	defer recoverAsError(&err)
+	be, beErr := backendFor(device)
+	if beErr != nil {
+		return nil, beErr
 	}
 	return nn.NewMaxPool2D(kernelSize, stride, be), nil
 }
@@ -72,7 +75,8 @@ type matMulBiasBackend interface {
 // layer's own forward. This is the "compile" step for the common
 // Linear -> ReLU pattern: one dispatch instead of matmul + add + relu, with no
 // materialized activation in between.
-func NNLinearForwardAct(m Module, x *Tensor, relu bool) (*Tensor, error) {
+func NNLinearForwardAct(m Module, x *Tensor, relu bool) (result *Tensor, err error) {
+	defer recoverAsError(&err)
 	l, ok := m.(*nn.Linear[tensor.Backend])
 	if !ok || l.Bias() == nil {
 		out := m.Forward(x.t)
@@ -107,10 +111,11 @@ func NNLinearForwardAct(m Module, x *Tensor, relu bool) (*Tensor, error) {
 
 // NNTo moves a module's parameters to the requested device, like PyTorch's
 // Module.to. Parameters are rebound, so the module runs on the new device.
-func NNTo(m Module, device Device) error {
-	be, err := backendFor(device)
-	if err != nil {
-		return err
+func NNTo(m Module, device Device) (err error) {
+	defer recoverAsError(&err)
+	be, beErr := backendFor(device)
+	if beErr != nil {
+		return beErr
 	}
 	for _, p := range m.Parameters() {
 		cur := p.Tensor()

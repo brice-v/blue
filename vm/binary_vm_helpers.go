@@ -3,6 +3,7 @@ package vm
 import (
 	"blue/blueutil"
 	"blue/code"
+	"blue/consts"
 	"blue/ml"
 	"blue/object"
 	"blue/util"
@@ -145,8 +146,14 @@ func binaryIntegerOp(vm *VM, op code.Opcode, leftObj, rightObj object.Object) er
 	case code.OpCarat:
 		return vm.push(object.NewInteger(leftVal ^ rightVal))
 	case code.OpLshift:
+		if rightVal < 0 {
+			return vm.push(newError("negative shift count: %d", rightVal))
+		}
 		return vm.push(object.NewInteger(leftVal << rightVal))
 	case code.OpRshift:
+		if rightVal < 0 {
+			return vm.push(newError("negative shift count: %d", rightVal))
+		}
 		return vm.push(object.NewInteger(leftVal >> rightVal))
 	default:
 		return vm.push(newError("unknown operator: %s %s %s", leftObj.Type(), code.GetOpName(op), rightObj.Type()))
@@ -176,6 +183,9 @@ func binaryBigIntegerOp(vm *VM, op code.Opcode, left, right object.Object) error
 	case code.OpMinus:
 		return vm.push(&object.BigInteger{Value: result.Sub(leftVal, rightVal)})
 	case code.OpDiv:
+		if rightVal.Sign() == 0 {
+			return vm.push(newError("%s", divByZeroErr))
+		}
 		return vm.push(&object.BigInteger{Value: result.Div(leftVal, rightVal)})
 	case code.OpStar:
 		return vm.push(&object.BigInteger{Value: result.Mul(leftVal, rightVal)})
@@ -316,6 +326,9 @@ func binaryBigFloatOp(vm *VM, op code.Opcode, left, right object.Object) error {
 	case code.OpMinus:
 		return vm.push(&object.BigFloat{Value: leftVal.Sub(rightVal)})
 	case code.OpDiv:
+		if rightVal.Cmp(blueutil.DecimalZero) == 0 {
+			return vm.push(newError("%s", divByZeroErr))
+		}
 		return vm.push(&object.BigFloat{Value: leftVal.Div(rightVal)})
 	case code.OpStar:
 		return vm.push(&object.BigFloat{Value: leftVal.Mul(rightVal)})
@@ -776,7 +789,7 @@ func (vm *VM) executeBinaryOperationDifferentTypes(op code.Opcode, left, right o
 		t := GetBinaryOpDunderType(op)
 		if t != object.DunderInvalid && leftType == object.MAP_OBJ {
 			if fn, ok := object.HasDunderFun(t, left); ok {
-				resultObj := vm.applyFunctionFast(fn, right)
+				resultObj := vm.applyFunctionFastRecovered(fn, right)
 				if resultObj == nil {
 					return fmt.Errorf("failed to execute function on %s and %s", left.Inspect(), right.Inspect())
 				}
@@ -786,7 +799,7 @@ func (vm *VM) executeBinaryOperationDifferentTypes(op code.Opcode, left, right o
 			rt := t.GetRightVariant()
 			if rt != object.DunderInvalid {
 				if fn, ok := object.HasDunderFun(rt, right); ok {
-					resultObj := vm.applyFunctionFast(fn, left)
+					resultObj := vm.applyFunctionFastRecovered(fn, left)
 					if resultObj == nil {
 						return fmt.Errorf("failed to execute function on %s and %s", left.Inspect(), right.Inspect())
 					}
@@ -874,13 +887,19 @@ func (vm *VM) executeBinaryOperationDifferentTypes(op code.Opcode, left, right o
 	return vm.executeDefaultBinaryOperation(op, left, right)
 }
 
+
 func (vm *VM) executeListBinaryOperation(op code.Opcode, left, right object.Object) error {
 	if right.Type() == object.INTEGER_OBJ && op == code.OpStar {
 		listObj := left.(*object.List).Elements
 		intObj := right.(*object.Integer).Value
 		listLen := int64(len(listObj))
+		if intObj < 0 {
+			return vm.push(newError("list repeat count must be non-negative: %d", intObj))
+		}
+		if listLen > 0 && intObj > consts.MAX_LIST_ELEMS/listLen {
+			return vm.push(newError("list repeat too large: %d * %d exceeds %d elements", listLen, intObj, consts.MAX_LIST_ELEMS))
+		}
 		newSize := listLen * intObj
-		// this creates a new list with capacity of newSize but a length of 0 (we dont want it filling with nil)
 		newList := make([]object.Object, 0, newSize)
 		for i := 0; int64(i) < intObj; i++ {
 			newList = append(newList, listObj...)
@@ -942,6 +961,9 @@ func (vm *VM) executeBinaryStringAndIntOrUintOperation(op code.Opcode, left, rig
 	if s, ok := left.(*object.Stringo); ok {
 		strToBuild = s.Value
 	} else if lI, ok := left.(*object.Integer); ok {
+		if op == code.OpStar && lI.Value < 0 {
+			return vm.push(newError("string repeat count must be non-negative: %d", lI.Value))
+		}
 		amount = uint64(lI.Value)
 	} else {
 		amount = left.(*object.UInteger).Value
@@ -949,12 +971,18 @@ func (vm *VM) executeBinaryStringAndIntOrUintOperation(op code.Opcode, left, rig
 	if s, ok := right.(*object.Stringo); ok {
 		strToBuild = s.Value
 	} else if rI, ok := right.(*object.Integer); ok {
+		if op == code.OpStar && rI.Value < 0 {
+			return vm.push(newError("string repeat count must be non-negative: %d", rI.Value))
+		}
 		amount = uint64(rI.Value)
 	} else {
 		amount = right.(*object.UInteger).Value
 	}
 	switch op {
 	case code.OpStar:
+		if len(strToBuild) > 0 && amount > consts.MAX_LIST_ELEMS/uint64(len(strToBuild)) {
+			return vm.push(newError("string repeat too large: %d * %d exceeds %d bytes", len(strToBuild), amount, consts.MAX_LIST_ELEMS))
+		}
 		var out bytes.Buffer
 		var i uint64
 		for i = 0; i < amount; i++ {
@@ -1064,7 +1092,7 @@ func (vm *VM) executeMapBinaryOperation(op code.Opcode, left, right object.Objec
 	t := GetBinaryOpDunderType(op)
 	if fn, ok := object.HasDunderFun(t, left); ok {
 		if _, ok := object.HasDunderFun(t, right); ok {
-			resultObj := vm.applyFunctionFast(fn, right)
+			resultObj := vm.applyFunctionFastRecovered(fn, right)
 			if resultObj == nil {
 				return fmt.Errorf("failed to execute function on %s and %s", left.Inspect(), right.Inspect())
 			}

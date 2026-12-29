@@ -305,7 +305,7 @@ func createHttpHandleWSBuiltin(vm *VM) *object.Builtin {
 						fnArgs[i] = &object.Stringo{Value: c.Params(v)}
 					}
 				}
-				returnObj := connVm.applyFunctionFastWithMultipleArgs(connFn, fnArgs)
+				returnObj := connVm.applyFunctionFastWithMultipleArgsRecovered(connFn, fnArgs)
 				if isError(returnObj) {
 					if !disableHttpServerDebug {
 						fmt.Printf("%s`handle_ws` error: %s\n", consts.VM_ERROR_PREFIX, returnObj.(*object.Error).Message)
@@ -383,7 +383,7 @@ func createHttpHandleSSEBuiltin(vm *VM) *object.Builtin {
 						}
 					}
 					fnArgs[0] = object.NewSSEConnection(stream)
-					returnObj := connVm.applyFunctionFastWithMultipleArgs(connFn, fnArgs)
+					returnObj := connVm.applyFunctionFastWithMultipleArgsRecovered(connFn, fnArgs)
 					if isError(returnObj) {
 						if !disableHttpServerDebug {
 							fmt.Printf("%s`handle_sse` error: %s\n", consts.VM_ERROR_PREFIX, returnObj.(*object.Error).Message)

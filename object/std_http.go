@@ -27,7 +27,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/encryptcookie"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
 	"github.com/gofiber/fiber/v3/middleware/limiter"
-	"github.com/gofiber/fiber/v3/middleware/recover"
+	recovermw "github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/sse"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	ws "github.com/gorilla/websocket"
@@ -102,6 +102,11 @@ func listenForInterrupts() {
 		interruptCh := make(chan os.Signal, 1)
 		signal.Notify(interruptCh, os.Interrupt)
 		go func() {
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("http interrupt handler panic: %v", r)
+				}
+			}()
 			for range interruptCh {
 				shutdownServers()
 			}
@@ -729,7 +734,7 @@ var HttpBuiltins = []*Builtin{
 				IdleTimeout:  time.Duration(int(args[3].(*Integer).Value)) * time.Second,
 				BodyLimit:    int(args[4].(*Integer).Value) << 20,
 			})
-			app.Use(recover.New())
+			app.Use(recovermw.New())
 			app.State().Set(fiberNetworkStateKey, network)
 			return NewGoObj(app)
 		},

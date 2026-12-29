@@ -1,12 +1,14 @@
 package vm
 
 import (
+	"blue/consts"
 	"blue/ml"
 	"blue/object"
 	"blue/util"
 	"reflect"
 	"strings"
 )
+
 
 func (vm *VM) executeListIndexExpression(list, indx object.Object) error {
 	listObj := list.(*object.List)
@@ -61,6 +63,9 @@ func (vm *VM) executeListIndexExpression(list, indx object.Object) error {
 	// Support setting arbitrary index with value for list
 	if listObj.Elements == nil {
 		listObj.Elements = []object.Object{}
+	}
+	if idx > consts.MAX_LIST_ELEMS {
+		return vm.push(newError("list index too large: index=%d, max=%d", idx, consts.MAX_LIST_ELEMS))
 	}
 	for idx > int64(len(listObj.Elements)-1) {
 		listObj.Elements = append(listObj.Elements, object.NULL)

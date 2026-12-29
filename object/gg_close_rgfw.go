@@ -3,6 +3,7 @@
 package object
 
 import (
+	"log"
 	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -17,8 +18,13 @@ import (
 func closeGGWindow() {
 	done := make(chan struct{})
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("gg close panic: %v", r)
+			}
+			close(done)
+		}()
 		rl.CloseWindow()
-		close(done)
 	}()
 	select {
 	case <-done:

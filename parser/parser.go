@@ -2045,6 +2045,14 @@ func comprehensionSource(leading string, clauses []comprehensionClause, trailing
 	return sb.String()
 }
 
+func (p *Parser) parseComprehensionCondition() (string, ast.Expression) {
+	expCond := p.parseExpression(LOWEST)
+	if expCond == nil {
+		return "", nil
+	}
+	return expCond.String(), expCond
+}
+
 func (p *Parser) parseListComprehension(valueToBind ast.Expression) []ast.Expression {
 	p.nextToken()
 	clauses := []comprehensionClause{}
@@ -2091,9 +2099,10 @@ func (p *Parser) parseListComprehension(valueToBind ast.Expression) []ast.Expres
 				p.nextToken()
 			}
 		} else {
-			expCond := p.parseExpression(LOWEST)
-			condStr = expCond.String()
-			condition = expCond
+			condStr, condition = p.parseComprehensionCondition()
+			if condition == nil {
+				return nil
+			}
 		}
 		if shouldExpectRPAREN && !p.curTokenIs(token.RPAREN) {
 			p.error(fmt.Sprintf("expected %s got %s instead", token.RPAREN.UserFriendlyName(), p.curToken.Type.UserFriendlyName()), p.curToken)
@@ -2123,6 +2132,9 @@ func (p *Parser) parseListComprehension(valueToBind ast.Expression) []ast.Expres
 			continue
 		}
 		break
+	}
+	if valueToBind == nil {
+		return nil
 	}
 	source := comprehensionSource("["+valueToBind.String(), clauses, "]")
 	if !p.expectPeekIs(token.RBRACKET) {
@@ -2182,9 +2194,10 @@ func (p *Parser) parseMapComprehension(tok token.Token, key, value ast.Expressio
 				p.nextToken()
 			}
 		} else {
-			expCond := p.parseExpression(LOWEST)
-			condStr = expCond.String()
-			condition = expCond
+			condStr, condition = p.parseComprehensionCondition()
+			if condition == nil {
+				return nil
+			}
 		}
 		if shouldExpectRPAREN && !p.curTokenIs(token.RPAREN) {
 			p.error(fmt.Sprintf("expected %s got %s instead", token.RPAREN.UserFriendlyName(), p.curToken.Type.UserFriendlyName()), p.curToken)
@@ -2214,6 +2227,9 @@ func (p *Parser) parseMapComprehension(tok token.Token, key, value ast.Expressio
 			continue
 		}
 		break
+	}
+	if key == nil || value == nil {
+		return nil
 	}
 	source := comprehensionSource("{"+key.String()+": "+value.String(), clauses, "}")
 	if !p.expectPeekIs(token.RBRACE) {
@@ -2275,9 +2291,10 @@ func (p *Parser) parseSetComprehension(tok token.Token, value ast.Expression) as
 				p.nextToken()
 			}
 		} else {
-			expCond := p.parseExpression(LOWEST)
-			condStr = expCond.String()
-			condition = expCond
+			condStr, condition = p.parseComprehensionCondition()
+			if condition == nil {
+				return nil
+			}
 		}
 		if shouldExpectRPAREN && !p.curTokenIs(token.RPAREN) {
 			p.error(fmt.Sprintf("expected %s got %s instead", token.RPAREN.UserFriendlyName(), p.curToken.Type.UserFriendlyName()), p.curToken)
@@ -2307,6 +2324,9 @@ func (p *Parser) parseSetComprehension(tok token.Token, value ast.Expression) as
 			continue
 		}
 		break
+	}
+	if value == nil {
+		return nil
 	}
 	source := comprehensionSource("{"+value.String(), clauses, "}")
 	if !p.expectPeekIs(token.RBRACE) {

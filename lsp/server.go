@@ -217,8 +217,12 @@ func (s *session) sendNotification(method string, params any) {
 	}
 }
 
-// handleNotification deals with messages that never get a reply.
 func (s *session) handleNotification(msg *request) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(os.Stderr, "blue lsp: recovered panic handling %s: %v\n", msg.Method, r)
+		}
+	}()
 	switch msg.Method {
 	case "exit":
 		s.exited = true
@@ -379,12 +383,15 @@ func (s *session) changeDocument(params didChangeParams) {
 			text = change.Text
 			continue
 		}
-		from := doc.src.offsetOf(change.Range.Start)
-		to := doc.src.offsetOf(change.Range.End)
+		// Ranges are positions, and earlier changes may have shifted the
+		// buffer, so recompute offsets against the current text every time.
+		cur := newDocSource(doc.src.name, text)
+		from := cur.offsetOf(change.Range.Start)
+		to := cur.offsetOf(change.Range.End)
 		if from > to {
 			from, to = to, from
 		}
-		runes := []rune(text)
+		runes := cur.runes
 		text = string(runes[:from]) + change.Text + string(runes[to:])
 	}
 

@@ -805,3 +805,69 @@ func TestHeavyStringInterpolationSession(t *testing.T) {
 		t.Error("session did not end after the exit notification")
 	}
 }
+
+// Sequential ranged edits in one didChange used to compute offsets against the
+// original buffer while mutating a shrinking copy, panicking with slice bounds
+// out of range when a later range pointed past the new end.
+func TestChangeDocumentAppliesRangedEditsWithoutPanic(t *testing.T) {
+	s := newSession(nopRW{}, Options{DiagnosticsDelay: 0})
+	uri := "file:///tmp/ranged.b"
+	s.openDocument(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "blue", Version: 1,
+		Text: "abcd"}})
+
+	s.changeDocument(didChangeParams{
+		TextDocument: versionedTextDocumentIdentifier{URI: uri, Version: 2},
+		ContentChanges: []contentChange{
+			{Range: &rangeStruct{Start: position{Line: 0, Character: 0}, End: position{Line: 0, Character: 2}}, Text: ""},
+			{Range: &rangeStruct{Start: position{Line: 0, Character: 3}, End: position{Line: 0, Character: 4}}, Text: "x"},
+		},
+	})
+
+	s.mu.Lock()
+	doc := s.docs[uri]
+	got := ""
+	if doc != nil {
+		got = doc.src.text
+	}
+	s.mu.Unlock()
+	if got != "cdx" {
+		t.Fatalf("buffer after sequential ranged edits = %q, want %q", got, "cdx")
+	}
+}
+
+// A ranged edit pointing past the (shrunk) buffer must clamp instead of
+// panicking.
+func TestChangeDocumentClampsOutOfRangeRanges(t *testing.T) {
+	s := newSession(nopRW{}, Options{DiagnosticsDelay: 0})
+	uri := "file:///tmp/clamped.b"
+	s.openDocument(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "blue", Version: 1,
+		Text: "abcd"}})
+
+	s.changeDocument(didChangeParams{
+		TextDocument: versionedTextDocumentIdentifier{URI: uri, Version: 2},
+		ContentChanges: []contentChange{
+			{Range: &rangeStruct{Start: position{Line: 0, Character: 0}, End: position{Line: 0, Character: 4}}, Text: ""},
+			{Range: &rangeStruct{Start: position{Line: 5, Character: 9}, End: position{Line: 9, Character: 9}}, Text: "z"},
+		},
+	})
+
+	s.mu.Lock()
+	doc := s.docs[uri]
+	got := ""
+	if doc != nil {
+		got = doc.src.text
+	}
+	s.mu.Unlock()
+	if got != "z" {
+		t.Fatalf("buffer after clamped ranged edit = %q, want %q", got, "z")
+	}
+}
+
+// handleNotification must never let a panic escape the session; malformed
+// notification params are the reachable trigger for the unguarded paths.
+func TestHandleNotificationRecoversPanics(t *testing.T) {
+	s := newSession(nopRW{}, Options{DiagnosticsDelay: 0})
+	s.handleNotification(&request{Method: "textDocument/didChange", Params: json.RawMessage(`{"textDocument":{"uri":"file:///missing.b","version":"not-a-number"}}`)})
+	s.handleNotification(&request{Method: "textDocument/didOpen", Params: json.RawMessage(`not-json`)})
+	s.handleNotification(&request{Method: "textDocument/willSave", Params: json.RawMessage(`null`)})
+}

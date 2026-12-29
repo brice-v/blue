@@ -217,7 +217,11 @@ func decodeFromType(t iType, data []byte, depth int) (Object, error) {
 			Compiled string
 		}
 		if err := cbor.Unmarshal(data, &enc); err == nil {
-			return &Regex{Value: regexp.MustCompile(enc.Compiled), Pattern: enc.Pattern, Flags: enc.Flags}, nil
+			re, cerr := regexp.Compile(enc.Compiled)
+			if cerr != nil {
+				return nil, fmt.Errorf("decode regex %q: %w", enc.Pattern, cerr)
+			}
+			return &Regex{Value: re, Pattern: enc.Pattern, Flags: enc.Flags}, nil
 		}
 		var x string
 		diag("REGEX", data)
@@ -225,7 +229,11 @@ func decodeFromType(t iType, data []byte, depth int) (Object, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Regex{Value: regexp.MustCompile(x)}, nil
+		re, cerr := regexp.Compile(x)
+		if cerr != nil {
+			return nil, fmt.Errorf("decode regex: %w", cerr)
+		}
+		return &Regex{Value: re}, nil
 	case i_BYTES_OBJ:
 		var bs []byte
 		diag("BYTES", data)
@@ -277,6 +285,9 @@ func decodeFromType(t iType, data []byte, depth int) (Object, error) {
 			return nil, err
 		}
 		// /2 because length is keys+values
+		if len(ows)%2 != 0 {
+			return nil, fmt.Errorf("decode map: odd element count %d", len(ows))
+		}
 		pairs := NewPairsMapWithSize(len(ows) / 2)
 		for i := 0; i < len(ows); i += 2 {
 			kow := ows[i]
@@ -325,9 +336,20 @@ func decodeFromType(t iType, data []byte, depth int) (Object, error) {
 			}
 			elems[i] = obj
 		}
+		if len(elems) < 2 {
+			return nil, fmt.Errorf("decode go object: expected 2 elements, got %d", len(elems))
+		}
+		name, ok := elems[0].(*Stringo)
+		if !ok {
+			return nil, fmt.Errorf("decode go object: type name is %T", elems[0])
+		}
+		dataBytes, ok := elems[1].(*Bytes)
+		if !ok {
+			return nil, fmt.Errorf("decode go object: value is %T", elems[1])
+		}
 		return &GoObjectGob{
-			T:     elems[0].(*Stringo).Value,
-			Value: elems[1].(*Bytes).Value,
+			T:     name.Value,
+			Value: dataBytes.Value,
 		}, nil
 	case i_STRUCT_FIELDS_OBJ:
 		var fields []string

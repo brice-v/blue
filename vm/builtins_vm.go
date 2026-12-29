@@ -961,6 +961,36 @@ func (vm *VM) applyFunctionFastWithMultipleArgs(fun object.Object, args []object
 	return returnValue
 }
 
+func (vm *VM) applyFunctionFastRecovered(fun, arg object.Object) (obj object.Object) {
+	existingFrames := vm.frames
+	existingFrameIndex := vm.framesIndex
+	existingStackPointer := vm.sp
+	defer func() {
+		if r := recover(); r != nil {
+			vm.frames = existingFrames
+			vm.framesIndex = existingFrameIndex
+			vm.sp = existingStackPointer
+			obj = newError("function panic: %v", r)
+		}
+	}()
+	return vm.applyFunctionFast(fun, arg)
+}
+
+func (vm *VM) applyFunctionFastWithMultipleArgsRecovered(fun object.Object, args []object.Object) (obj object.Object) {
+	existingFrames := vm.frames
+	existingFrameIndex := vm.framesIndex
+	existingStackPointer := vm.sp
+	defer func() {
+		if r := recover(); r != nil {
+			vm.frames = existingFrames
+			vm.framesIndex = existingFrameIndex
+			vm.sp = existingStackPointer
+			obj = newError("function panic: %v", r)
+		}
+	}()
+	return vm.applyFunctionFastWithMultipleArgs(fun, args)
+}
+
 func (vm *VM) applyFunctionFast(fun, arg object.Object) object.Object {
 	var returnValue object.Object
 	if _, isClosure := fun.(*object.Closure); isClosure {

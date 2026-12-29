@@ -72,7 +72,7 @@ func createUIButtonBuiltin(vm *VM) *object.Builtin {
 			s := args[0].(*object.Stringo).Value
 			fn := args[1].(*object.Closure)
 			button := widget.NewButton(s, func() {
-				obj := vm.applyFunctionFast(fn, nil)
+				obj := vm.applyFunctionFastRecovered(fn, nil)
 				if isError(obj) {
 					err := obj.(*object.Error)
 					// var buf bytes.Buffer
@@ -109,7 +109,7 @@ func createUICheckBoxBuiltin(vm *VM) *object.Builtin {
 				return newError("`checkbox` error: handler needs 1 argument. got=%d", len(fn.Fun.Parameters))
 			}
 			checkBox := widget.NewCheck(lbl, func(value bool) {
-				obj := vm.applyFunctionFast(fn, nativeToBooleanObject(value))
+				obj := vm.applyFunctionFastRecovered(fn, nativeToBooleanObject(value))
 				if isError(obj) {
 					err := obj.(*object.Error)
 					// var buf bytes.Buffer
@@ -153,7 +153,7 @@ func createUIRadioBuiltin(vm *VM) *object.Builtin {
 				return newError("`radio_group` error: handler needs 1 argument. got=%d", len(fn.Fun.Parameters))
 			}
 			radio := widget.NewRadioGroup(options, func(value string) {
-				obj := vm.applyFunctionFast(fn, &object.Stringo{Value: value})
+				obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: value})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					// var buf bytes.Buffer
@@ -197,7 +197,7 @@ func createUIOptionSelectBuiltin(vm *VM) *object.Builtin {
 				return newError("`option_select` error: handler needs 1 argument. got=%d", len(fn.Fun.Parameters))
 			}
 			option := widget.NewSelect(options, func(value string) {
-				obj := vm.applyFunctionFast(fn, &object.Stringo{Value: value})
+				obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: value})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					// var buf bytes.Buffer
@@ -259,7 +259,7 @@ func createUIFormBuiltin(vm *VM) *object.Builtin {
 			form := &widget.Form{
 				Items: formItems,
 				OnSubmit: func() {
-					obj := vm.applyFunctionFast(fn, nil)
+					obj := vm.applyFunctionFastRecovered(fn, nil)
 					if isError(obj) {
 						err := obj.(*object.Error)
 						// var buf bytes.Buffer
@@ -297,7 +297,7 @@ func createUIToolbarAction(vm *VM) *object.Builtin {
 			}
 			fn := args[1].(*object.Closure)
 			return NewGoObj[widget.ToolbarItem](widget.NewToolbarAction(r.Value, func() {
-				obj := vm.applyFunctionFast(fn, nil)
+				obj := vm.applyFunctionFastRecovered(fn, nil)
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`toolbar_action` click handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -348,7 +348,7 @@ func createUISliderBuiltin(vm *VM) *object.Builtin {
 			slider := widget.NewSlider(min, max)
 			slider.Value = val
 			slider.OnChanged = func(v float64) {
-				obj := vm.applyFunctionFast(fn, &object.Float{Value: v})
+				obj := vm.applyFunctionFastRecovered(fn, &object.Float{Value: v})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`slider` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -389,7 +389,7 @@ func createUICheckGroupBuiltin(vm *VM) *object.Builtin {
 				for i, s := range selected {
 					listElems[i] = &object.Stringo{Value: s}
 				}
-				obj := vm.applyFunctionFast(fn, &object.List{Elements: listElems})
+				obj := vm.applyFunctionFastRecovered(fn, &object.List{Elements: listElems})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`check_group` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -427,7 +427,7 @@ func createUISelectEntryBuiltin(vm *VM) *object.Builtin {
 			}
 			se := widget.NewSelectEntry(opts)
 			se.OnChanged = func(value string) {
-				obj := vm.applyFunctionFast(fn, &object.Stringo{Value: value})
+				obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: value})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`select_entry` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -463,7 +463,7 @@ func createUIHyperlinkWithHandlerBuiltin(vm *VM) *object.Builtin {
 			fn := args[2].(*object.Closure)
 			hl := widget.NewHyperlink(text, u)
 			hl.OnTapped = func() {
-				obj := vm.applyFunctionFast(fn, nil)
+				obj := vm.applyFunctionFastRecovered(fn, nil)
 				if isError(obj) {
 					e := obj.(*object.Error)
 					fmt.Printf("%s`hyperlink_with_handler` handler error: %s\n", consts.VM_ERROR_PREFIX, e.Message)
@@ -510,7 +510,7 @@ func createUICalendarBuiltin(vm *VM) *object.Builtin {
 			}
 			cal := widget.NewCalendar(initial, func(t time.Time) {
 				ds := t.Format("2006-01-02")
-				obj := vm.applyFunctionFast(fn, &object.Stringo{Value: ds})
+				obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: ds})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`calendar` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -564,7 +564,7 @@ func createUIListBuiltin(vm *VM) *object.Builtin {
 				if id >= 0 && id < len(items) {
 					val = items[id]
 				}
-				obj := vm.applyFunctionFastWithMultipleArgs(fn, []object.Object{&object.Integer{Value: int64(id)}, &object.Stringo{Value: val}})
+				obj := vm.applyFunctionFastWithMultipleArgsRecovered(fn, []object.Object{&object.Integer{Value: int64(id)}, &object.Stringo{Value: val}})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`list` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -636,7 +636,7 @@ func createUITableBuiltin(vm *VM) *object.Builtin {
 				if id.Row >= 0 && id.Row < rows && id.Col >= 0 && id.Col < cols {
 					val = data[id.Row][id.Col]
 				}
-				obj := vm.applyFunctionFastWithMultipleArgs(fn, []object.Object{&object.Integer{Value: int64(id.Row)}, &object.Integer{Value: int64(id.Col)}, &object.Stringo{Value: val}})
+				obj := vm.applyFunctionFastWithMultipleArgsRecovered(fn, []object.Object{&object.Integer{Value: int64(id.Row)}, &object.Integer{Value: int64(id.Col)}, &object.Stringo{Value: val}})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`table` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -690,7 +690,7 @@ func createUIGridWrapBuiltin(vm *VM) *object.Builtin {
 				if id >= 0 && id < len(items) {
 					val = items[id]
 				}
-				obj := vm.applyFunctionFastWithMultipleArgs(fn, []object.Object{&object.Integer{Value: int64(id)}, &object.Stringo{Value: val}})
+				obj := vm.applyFunctionFastWithMultipleArgsRecovered(fn, []object.Object{&object.Integer{Value: int64(id)}, &object.Stringo{Value: val}})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`grid_wrap` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -750,7 +750,7 @@ func createUITreeBuiltin(vm *VM) *object.Builtin {
 				tr.Root = root
 			}
 			tr.OnSelected = func(uid widget.TreeNodeID) {
-				obj := vm.applyFunctionFast(fn, &object.Stringo{Value: uid})
+				obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: uid})
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`tree` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -794,7 +794,7 @@ func createUIDialogConfirmBuiltin(vm *VM) *object.Builtin {
 					container.NewHBox(
 						widget.NewButton("Yes", func() {
 							w.Close()
-							obj := vm.applyFunctionFast(fn, object.TRUE)
+							obj := vm.applyFunctionFastRecovered(fn, object.TRUE)
 							if isError(obj) {
 								err := obj.(*object.Error)
 								fmt.Printf("%s`dialog_confirm` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -802,7 +802,7 @@ func createUIDialogConfirmBuiltin(vm *VM) *object.Builtin {
 						}),
 						widget.NewButton("No", func() {
 							w.Close()
-							obj := vm.applyFunctionFast(fn, object.FALSE)
+							obj := vm.applyFunctionFastRecovered(fn, object.FALSE)
 							if isError(obj) {
 								err := obj.(*object.Error)
 								fmt.Printf("%s`dialog_confirm` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -847,7 +847,7 @@ func createUIDialogFileOpenBuiltin(vm *VM) *object.Builtin {
 						widget.NewButton("Open", func() {
 							path := entry.Text
 							w.Close()
-							obj := vm.applyFunctionFast(fn, &object.Stringo{Value: path})
+							obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: path})
 							if isError(obj) {
 								err := obj.(*object.Error)
 								fmt.Printf("%s`dialog_file_open` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -855,7 +855,7 @@ func createUIDialogFileOpenBuiltin(vm *VM) *object.Builtin {
 						}),
 						widget.NewButton("Cancel", func() {
 							w.Close()
-							obj := vm.applyFunctionFast(fn, &object.Stringo{Value: ""})
+							obj := vm.applyFunctionFastRecovered(fn, &object.Stringo{Value: ""})
 							if isError(obj) {
 								err := obj.(*object.Error)
 								fmt.Printf("%s`dialog_file_open` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)
@@ -887,7 +887,7 @@ func createUIMenuItemBuiltin(vm *VM) *object.Builtin {
 			label := args[0].(*object.Stringo).Value
 			fn := args[1].(*object.Closure)
 			mi := fyne.NewMenuItem(label, func() {
-				obj := vm.applyFunctionFast(fn, nil)
+				obj := vm.applyFunctionFastRecovered(fn, nil)
 				if isError(obj) {
 					err := obj.(*object.Error)
 					fmt.Printf("%s`menu_item` handler error: %s\n", consts.VM_ERROR_PREFIX, err.Message)

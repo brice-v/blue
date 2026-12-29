@@ -627,3 +627,64 @@ func TestDecodeGoObjectGobForm(t *testing.T) {
 		t.Errorf("T/Value = %q/%v", gob.T, gob.Value)
 	}
 }
+
+// Malformed but well-typed payloads from the panic audit must surface as
+// decode errors instead of panics (regexp.MustCompile, unchecked type
+// assertions, and odd-length map arrays).
+func TestDecodeMalformedPayloadsReturnErrors(t *testing.T) {
+	invalidRegex := cborOf(struct {
+		Pattern  string
+		Flags    string
+		Compiled string
+	}{Pattern: "a**", Flags: "", Compiled: "a**"})
+	invalidRegexPlain := cborOf("a**")
+
+	singleElem, err := cbor.Marshal([]ObjectWrapper{cborOfWrapper(t, NewString("only-name"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongGoObjElem, err := cbor.Marshal([]ObjectWrapper{
+		cborOfWrapper(t, NewString("name")),
+		cborOfWrapper(t, NewInteger(7)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oddMapElems, err := cbor.Marshal([]ObjectWrapper{
+		cborOfWrapper(t, NewString("k")),
+		cborOfWrapper(t, NewString("v")),
+		cborOfWrapper(t, NewString("lonely")),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		typ  iType
+		data []byte
+	}{
+		{"regex invalid compiled pattern", i_REGEX_OBJ, invalidRegex},
+		{"regex invalid plain pattern", i_REGEX_OBJ, invalidRegexPlain},
+		{"go object single element", i_GO_OBJ, singleElem},
+		{"go object wrong element types", i_GO_OBJ, wrongGoObjElem},
+		{"map odd element count", i_MAP_OBJ, oddMapElems},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			obj, err := decodeFromType(c.typ, c.data, 0)
+			if err == nil {
+				t.Fatalf("decodeFromType(%s) should fail, got %#+v", c.name, obj)
+			}
+		})
+	}
+}
+
+func cborOfWrapper(t *testing.T, obj Object) ObjectWrapper {
+	t.Helper()
+	w, err := marshalObject(obj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w
+}

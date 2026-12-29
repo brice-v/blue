@@ -1285,3 +1285,16 @@ func TestBuiltinsAreHashable(t *testing.T) {
 	}
 	_ = HashObject(builtinObj)
 }
+
+func TestExecStringCommandRejectsEmptyCommands(t *testing.T) {
+	for _, input := range []string{"", "   ", " \t "} {
+		got := ExecStringCommand(input)
+		errObj, ok := got.(*Error)
+		if !ok {
+			t.Fatalf("ExecStringCommand(%q) = %#+v, want error", input, got)
+		}
+		if errObj.Message == "" {
+			t.Fatalf("ExecStringCommand(%q) returned an empty error message", input)
+		}
+	}
+}

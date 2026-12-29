@@ -146,3 +146,17 @@ func TestStartVmReplCompilerErrorHasNoExtraNewlines(t *testing.T) {
 		t.Fatalf("valid line after compiler error should still run: %s", out.String())
 	}
 }
+
+func TestStartVmReplRecoversVmPanics(t *testing.T) {
+	var out bytes.Buffer
+	if err := startVmRepl(scriptedReplInput(t, "1 << -1\n2 + 3\n"), &out, "tester", "", ""); err != nil {
+		t.Fatalf("a vm error should not end the session, got %v", err)
+	}
+	s := out.String()
+	if !strings.Contains(s, "negative shift count: -1") {
+		t.Fatalf("expected the shift error in output, got: %s", s)
+	}
+	if !strings.Contains(s, "_1 => 5") {
+		t.Fatalf("valid line after an error should still be evaluated: %s", s)
+	}
+}
