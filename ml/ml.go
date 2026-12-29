@@ -348,12 +348,8 @@ func (t *Tensor) SetRequiresGrad(on bool) {
 	reg.mu.Lock()
 	if on {
 		reg.tracked[weak.Make(t)] = struct{}{}
-		reg.hasTracked.Store(true)
 	} else {
 		delete(reg.tracked, weak.Make(t))
-		if len(reg.tracked) == 0 {
-			reg.hasTracked.Store(false)
-		}
 	}
 	reg.mu.Unlock()
 }
@@ -385,11 +381,9 @@ func (t *Tensor) Clone() *Tensor {
 // by every leaf ever created. liveLeaves prunes entries whose tensor has been
 // collected. The mutex guards the map.
 type leafRegistry struct {
-	mu          sync.Mutex
-	tracked     map[weak.Pointer[Tensor]]struct{}
-	retained    map[weak.Pointer[Tensor]]struct{}
-	hasTracked  atomic.Bool
-	hasRetained atomic.Bool
+	mu       sync.Mutex
+	tracked  map[weak.Pointer[Tensor]]struct{}
+	retained map[weak.Pointer[Tensor]]struct{}
 }
 
 var leafRegistries sync.Map
@@ -420,9 +414,6 @@ func liveLeavesFor(reg *leafRegistry) []*Tensor {
 			delete(reg.tracked, wp)
 		}
 	}
-	if len(reg.tracked) == 0 {
-		reg.hasTracked.Store(false)
-	}
 	return out
 }
 
@@ -435,69 +426,9 @@ func liveLeaves() []*Tensor {
 	return out
 }
 
-func hasLiveTrackedLeaf(be tensor.Backend) bool {
-	reg := registryFor(be)
-	if !reg.hasTracked.Load() {
-		return false
-	}
-	reg.mu.Lock()
-	defer reg.mu.Unlock()
-	for wp := range reg.tracked {
-		if wp.Value() == nil {
-			delete(reg.tracked, wp)
-		} else {
-			return true
-		}
-	}
-	reg.hasTracked.Store(false)
-	return false
-}
-
 func needsGradient(a *Tensor) bool {
 	tp := tapeOf(a.be)
-	if tp == nil || !tp.IsRecording() {
-		return false
-	}
-	if a.requiresGrad.Load() {
-		return true
-	}
-	reg := registryFor(a.be)
-	if !reg.hasTracked.Load() {
-		return false
-	}
-	reg.mu.Lock()
-	leaves := make(map[*RawTensor]struct{}, len(reg.tracked))
-	for wp := range reg.tracked {
-		if t := wp.Value(); t != nil {
-			leaves[t.t.Raw()] = struct{}{}
-		} else {
-			delete(reg.tracked, wp)
-		}
-	}
-	reg.mu.Unlock()
-	if len(leaves) == 0 {
-		reg.hasTracked.Store(false)
-		return false
-	}
-	root := a.t.Raw()
-	if _, ok := leaves[root]; ok {
-		return true
-	}
-	reachable := map[*RawTensor]struct{}{root: {}}
-	ops := tp.Operations()
-	for _, op := range slices.Backward(ops) {
-
-		if _, ok := reachable[op.Output()]; !ok {
-			continue
-		}
-		for _, in := range op.Inputs() {
-			if _, ok := leaves[in]; ok {
-				return true
-			}
-			reachable[in] = struct{}{}
-		}
-	}
-	return false
+	return tp != nil && tp.IsRecording()
 }
 
 // retained holds a weak reference to tensors that asked for a non-leaf gradient
@@ -514,9 +445,6 @@ func liveRetainedFor(reg *leafRegistry) []*Tensor {
 			delete(reg.retained, wp)
 		}
 	}
-	if len(reg.retained) == 0 {
-		reg.hasRetained.Store(false)
-	}
 	return out
 }
 
@@ -527,7 +455,6 @@ func (t *Tensor) RetainGrad() {
 	reg := registryFor(t.be)
 	reg.mu.Lock()
 	reg.retained[weak.Make(t)] = struct{}{}
-	reg.hasRetained.Store(true)
 	reg.mu.Unlock()
 }
 
@@ -539,7 +466,6 @@ func (t *Tensor) RegisterHook(fn func(grad *Tensor) *Tensor) {
 	reg := registryFor(t.be)
 	reg.mu.Lock()
 	reg.retained[weak.Make(t)] = struct{}{}
-	reg.hasRetained.Store(true)
 	reg.mu.Unlock()
 }
 
